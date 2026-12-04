@@ -1,0 +1,25 @@
+<!-- ============ 區網連線：選擇角色（主機＝另一台電腦觀戰；玩家＝每台真人操控的無人機）============ -->
+<div id="lanOverlay">
+    <div class="lan-card glassmorphism">
+        <h1 class="tech-font" style="font-size:24px;font-weight:800;text-align:center;color:#93c5fd;margin-bottom:4px">無人機足球 區網連線對戰</h1>
+        <p id="lanGameDesc" style="text-align:center;color:#94a3b8;font-size:12px;margin-bottom:14px"></p>
+        <div style="font-size:12px;color:#cbd5e1;line-height:1.8;background:rgba(15,23,42,.8);border:1px solid #1e293b;border-radius:8px;padding:8px 12px;margin-bottom:12px">
+            <div><b style="color:#fde68a">① 主機電腦</b>：執行同資料夾的 <b>start_lan_server.bat</b>，視窗會顯示伺服器位址；再開啟本網頁，選「主機」</div>
+            <div><b style="color:#93c5fd">② 玩家電腦</b>：開啟本網頁（必須是同一個遊戲），輸入伺服器位址（例如 ws://192.168.1.10:8790）與主機相同的場地名稱，選自己的位置</div>
+            <div><b style="color:#c4b5fd">同時多場</b>：可共用同一個伺服器，每場用不同的場地名稱（例如 1、2）；不同遊戲即使場地名稱相同也不會互相影響</div>
+            <div><b style="color:#6ee7b7">③ 開賽</b>：主機按「開始比賽」</div>
+        </div>
+        <div class="lan-fields">
+            <div><label style="font-size:12px;color:#94a3b8">伺服器位址（伺服器電腦本身可用 ws://127.0.0.1:8790）</label>
+                <input id="lanServer" type="text" spellcheck="false" autocomplete="off"></div>
+            <div><label style="font-size:12px;color:#94a3b8">場地名稱（同一場比賽要相同）</label>
+                <input id="lanRoom" type="text" spellcheck="false" autocomplete="off" maxlength="20"></div>
+        </div>
+        <div class="lan-roles">
+            <div class="lan-role host" data-lan-role="host">主機（觀戰兼跑比賽）<small>顯示全場；控制開賽、重設、<span data-ai-only>AI 難度、</span>馬達與檔位</small></div>
+            <div id="lanPlayerRoles" class="lan-roles-players"></div>
+            <div class="lan-role local" data-lan-role="local">單機模式（不連線，同一台電腦分割畫面）</div>
+        </div>
+    </div>
+</div>
+<div id="lanChip" class="tech-font"><span id="lanChipText"></span></div>

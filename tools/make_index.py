@@ -1,0 +1,295 @@
+# -*- coding: utf-8 -*-
+"""產生專案根目錄的 index.html（遊戲選單網頁）與 README.md。
+新增或改名遊戲時，修改下方 GAMES／FOLDERS 後執行：python tools/make_index.py
+"""
+import html
+import os
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+AUTHOR, SITE = '法蘭斯 (台灣高雄)', 'https://github.com/fustyles'
+
+# ---------- 遊戲（四個版本資料夾共用同一份清單；區網連線版只有 Keyboard）----------
+GROUPS = [
+    ('practice', '入門練習', '先熟悉起飛、定高、轉向與移動'),
+    ('solo', '單人挑戰 AI', '一位玩家對抗電腦控制的無人機'),
+    ('multi', '多人同機對戰', '同一台電腦分割畫面，多位玩家一起玩'),
+    ('fai', 'FAI 正式賽制', '依 FAI 無人機足球規則：三局兩勝、局間休息、罰球與點球大戰'),
+    ('racing', '競速關卡', '穿越障礙計時挑戰'),
+    ('lan', '區網連線對戰', '每位玩家一台電腦（或平板、手機），另一台電腦當主機觀戰'),
+]
+# (檔名, 名稱, 說明, 人數標籤, 其他標籤, 分組)
+GAMES = [
+    ('drone_soccer_practise.html', '自由練習', '可選前鋒機或防守機，在正式球場自由飛行、熟悉操控。', '1 人', [], 'practice'),
+    ('drone_racing_base.html', '無人機競技場', '基本飛行場地，附姿態儀與遙測數據，練習油門、定高與各方向移動。', '1 人', [], 'practice'),
+    ('drone_soccer_competition.html', '前鋒機挑戰', '操控前鋒機穿越對方球門得分，對手是 2 台 AI 守門機；可選難度與隊伍。', '1 人', ['AI 對手'], 'solo'),
+    ('drone_soccer_defense.html', '防守機挑戰', '操控防守機和 AI 隊友一起守門，攔截並彈開來襲的 AI 前鋒機。', '1 人', ['AI 對手'], 'solo'),
+    ('drone_soccer_competition_ad.html', '雙人對戰：前鋒 vs 防守', '玩家 1 操控紅隊前鋒機進攻，玩家 2 操控藍隊防守機攔截。', '2 人', [], 'multi'),
+    ('drone_soccer_competition_dd.html', '雙人合作防守', '兩位玩家各操控一台防守機，合力阻擋 AI 前鋒機；可選 AI 難度。', '2 人', ['合作', 'AI 對手'], 'multi'),
+    ('drone_soccer_competition_add.html', '三人對戰：1 前鋒 vs 2 防守', '一位玩家當前鋒機，另外兩位玩家當防守機聯手攔截。', '3 人', [], 'multi'),
+    ('drone_soccer_competition_add_ai.html', '3v3：玩家隊 vs AI 隊', '藍隊 3 台（1 前鋒 + 2 防守）由三位玩家操控，對戰 AI 紅隊。', '3 人', ['AI 對手'], 'multi'),
+    ('drone_soccer_competition_addadd.html', '3v3 六人對戰', '紅藍兩隊各 3 台無人機，六位玩家完整 3 對 3 比賽。', '6 人', [], 'multi'),
+    ('drone_soccer_competition_add_ai_realgame.html', 'FAI 賽制：玩家隊 vs AI 隊', '三位玩家組成藍隊對戰 AI 紅隊，完整正式賽流程。', '3 人', ['AI 對手', 'FAI'], 'fai'),
+    ('drone_soccer_competition_addadd_realgame.html', 'FAI 賽制：六人對戰', '紅藍兩隊各 3 位玩家，依正式規則三局兩勝。', '6 人', ['FAI'], 'fai'),
+    ('drone_soccer_racing_1.html', '高低環競速', '3 個關卡（新手到高手），依序穿越高低不同的環圈並返回降落。', '1 人', ['計時'], 'racing'),
+    ('drone_soccer_racing_2.html', '立體迷宮競速', '3m 立方的水管晶格迷宮，易／中／難三種格數，從入口穿到對角出口。', '1 人', ['計時'], 'racing'),
+    ('drone_soccer_racing_3.html', '九宮格競速', '依 1→9 順序穿越九宮格框，6 個關卡跳躍距離逐步加大。', '1 人', ['計時'], 'racing'),
+    ('drone_soccer_racing_4.html', '單軌隧道穿越', '唯一路徑的水管隧道，6 個關卡場地由 3m 擴大到 8m 立方。', '1 人', ['計時'], 'racing'),
+    ('drone_soccer_competition_add_ai_lan.html', '連線：玩家隊 vs AI 隊', '藍隊 3 位玩家各用一台裝置，對戰 AI 紅隊。', '3 人', ['AI 對手', '連線'], 'lan'),
+    ('drone_soccer_competition_add_ai_realgame_lan.html', '連線：FAI 賽制 vs AI 隊', 'FAI 正式賽流程，藍隊 3 位玩家連線對戰 AI 紅隊。', '3 人', ['AI 對手', 'FAI', '連線'], 'lan'),
+    ('drone_soccer_competition_addadd_lan.html', '連線：3v3 六人對戰', '紅藍兩隊 6 位玩家各用一台裝置對戰。', '6 人', ['連線'], 'lan'),
+    ('drone_soccer_competition_addadd_realgame_lan.html', '連線：FAI 賽制六人對戰', 'FAI 正式賽流程，6 位玩家連線對戰。', '6 人', ['FAI', '連線'], 'lan'),
+]
+# (資料夾, 名稱, 一句話, 需要的設備, 注意事項)
+FOLDERS = [
+    ('Keyboard', '鍵盤／觸控版', '用鍵盤玩；平板、手機會自動顯示虛擬搖桿',
+     '電腦鍵盤，或平板／手機觸控',
+     ['任何新版瀏覽器都能玩（Chrome、Edge、Safari、Firefox）',
+      '多人同機對戰時，所有玩家共用同一個鍵盤，各用一組按鍵',
+      '區網連線版需要下載整個資料夾到電腦執行（見下方說明）']),
+    ('GamePad', 'USB 手把版', '用一般遊戲手把（Xbox、PS 或副廠 USB 手把）',
+     'USB 或藍牙遊戲手把，每位玩家一支',
+     ['建議使用 Chrome 或 Edge',
+      '瀏覽器最多同時讀 4 支手把；超過 4 位玩家時執行資料夾內「手把橋接／啟動手把橋接.bat」（需要 Python）',
+      '從網路開啟本頁時，瀏覽器可能詢問是否允許存取本機網路（手把橋接用），請按允許']),
+    ('WebBluetooth', '藍牙控制板版', 'PS2 手把接在控制板上，經藍牙（BLE UART）傳給網頁',
+     '控制板（ESP32、HM-10、JDY 等 BLE 透傳模組）＋ PS2 手把',
+     ['需使用 Chrome 或 Edge（電腦或 Android）；iPhone／iPad 不支援 Web Bluetooth',
+      '進入遊戲後點「手把」→「連接控制板」選擇裝置',
+      'PS2 手把需開啟 ANALOG 類比模式（紅燈亮）']),
+    ('WebSerial', '序列埠控制板版', 'PS2 手把接在控制板上，經 USB 序列埠傳給網頁',
+     '控制板（Arduino、ESP32 等，USB 連接電腦）＋ PS2 手把',
+     ['需使用電腦版 Chrome 或 Edge',
+      '控制板每行送出「左X,左Y,右X,右Y」（0～255），傳輸速率 115200',
+      'PS2 手把需開啟 ANALOG 類比模式（紅燈亮）']),
+]
+LAN_NOTES = [
+    '區網連線版不能直接從網路開啟（瀏覽器會擋下網頁連到區網內的電腦），請下載整個資料夾到每台電腦，在本機開啟網頁',
+    '主機電腦執行 Keyboard／start_lan_server.bat（需要 Python 3），其他電腦輸入主機畫面上顯示的位址',
+    '同一個區網可同時進行多場比賽，每場用不同的「場地名稱」',
+    '詳細步驟請看 Keyboard／連線版使用說明.txt',
+]
+
+
+def esc(s):
+    return html.escape(s, quote=True)
+
+
+def exists(folder, file):
+    return os.path.exists(os.path.join(ROOT, folder, file))
+
+
+# ============================ index.html ============================
+CSS = '''
+:root { color-scheme: dark; --bg:#020617; --card:#0f172a; --line:#1e293b; --text:#e2e8f0; --muted:#94a3b8; --dim:#64748b;
+  --accent:#34d399; --cyan:#22d3ee; --red:#fb7185; --blue:#60a5fa; --gold:#fbbf24; --violet:#a78bfa; }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body { margin:0; background:radial-gradient(1200px 600px at 50% -200px, rgba(16,185,129,.18), transparent), var(--bg); color:var(--text);
+  font-family:system-ui, -apple-system, 'Segoe UI', 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif; line-height:1.6; }
+a { color:inherit; }
+.wrap { max-width:1180px; margin:0 auto; padding:0 20px; }
+header.hero { padding:56px 0 28px; text-align:center; }
+.hero h1 { margin:0; font-size:clamp(28px, 5vw, 46px); letter-spacing:.04em; background:linear-gradient(90deg, var(--accent), var(--cyan)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.hero p { margin:10px auto 0; max-width:720px; color:var(--muted); }
+.hero .by { font-size:13px; color:var(--dim); margin-top:14px; }
+.hero .by a { color:var(--cyan); text-decoration:none; }
+.mono { font-family:ui-monospace, Consolas, 'Cascadia Mono', Menlo, monospace; }
+h2.pick { text-align:center; font-size:15px; font-weight:600; color:var(--muted); margin:28px 0 12px; letter-spacing:.08em; }
+.picker { display:grid; grid-template-columns:repeat(5, 1fr); gap:12px; }
+@media (max-width:1100px) { .picker { grid-template-columns:repeat(3, 1fr); } }
+@media (max-width:760px) { .picker { grid-template-columns:repeat(2, 1fr); } .pick-card { padding:12px 14px; } .pick-card span { font-size:12px; } .pick-card.lan { grid-column:span 2; } }
+.pick-card { display:block; text-decoration:none; padding:16px 18px; border-radius:14px; border:1px solid var(--line); background:rgba(15,23,42,.75); transition:.15s; }
+.pick-card:hover { border-color:var(--accent); transform:translateY(-2px); box-shadow:0 8px 30px rgba(16,185,129,.15); }
+.pick-card .ico { width:30px; height:30px; color:var(--accent); }
+.pick-card b { display:block; font-size:17px; margin-top:6px; }
+.pick-card span { font-size:13px; color:var(--muted); }
+.pick-card.lan .ico { color:var(--violet); } .pick-card.lan:hover { border-color:var(--violet); box-shadow:0 8px 30px rgba(167,139,250,.15); }
+.guide { margin:22px 0 0; padding:14px 18px; border-radius:12px; border:1px dashed #334155; color:var(--muted); font-size:14px; }
+.guide b { color:var(--text); }
+section.folder { margin-top:56px; scroll-margin-top:16px; }
+.folder-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 14px; border-bottom:1px solid var(--line); padding-bottom:10px; }
+.folder-head h2 { margin:0; font-size:26px; }
+.folder-head .path { color:var(--dim); font-size:13px; }
+.folder-head .lead { flex-basis:100%; color:var(--muted); }
+.need { margin:12px 0 4px; display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:14px; padding:12px 16px; border-radius:12px; background:rgba(15,23,42,.6); border:1px solid var(--line); }
+.need dt { color:var(--gold); font-weight:700; }
+.need dd { margin:0; color:var(--muted); }
+.need ul { margin:0; padding-left:18px; }
+.group { margin-top:22px; }
+.group h3 { margin:0; font-size:17px; display:flex; align-items:center; gap:10px; }
+.group h3::before { content:''; width:4px; height:18px; border-radius:2px; background:var(--accent); }
+.group.lan h3::before { background:var(--violet); } .group.fai h3::before { background:var(--gold); } .group.racing h3::before { background:var(--cyan); }
+.group .sub { color:var(--dim); font-size:13px; margin:2px 0 10px 14px; }
+.cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:10px; }
+.card { display:flex; flex-direction:column; text-decoration:none; padding:14px 16px; border-radius:12px; border:1px solid var(--line); background:var(--card); transition:.15s; }
+.card:hover { border-color:var(--accent); background:#111c33; }
+.card .t { font-weight:700; font-size:15.5px; }
+.card .d { font-size:13.5px; color:var(--muted); margin:4px 0 10px; flex:1; }
+.card .tags { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.tag { font-size:12px; padding:1px 8px; border-radius:999px; border:1px solid #334155; color:#cbd5e1; }
+.tag.n { border-color:rgba(52,211,153,.5); color:#6ee7b7; }
+.tag.ai { border-color:rgba(251,113,133,.45); color:#fda4af; }
+.tag.fai { border-color:rgba(251,191,36,.5); color:#fcd34d; }
+.tag.lan { border-color:rgba(167,139,250,.5); color:#c4b5fd; }
+.tag.co { border-color:rgba(96,165,250,.5); color:#93c5fd; }
+.tag.time { border-color:rgba(34,211,238,.45); color:#67e8f9; }
+.card .f { display:block; margin-top:8px; font-size:11px; color:var(--dim); overflow-wrap:anywhere; }
+.lan-note { margin:6px 0 12px; padding:10px 14px; border-radius:10px; background:rgba(167,139,250,.08); border:1px solid rgba(167,139,250,.3); font-size:13.5px; color:#ddd6fe; }
+.lan-note ul { margin:0; padding-left:18px; }
+.top { display:inline-block; margin-top:14px; font-size:13px; color:var(--dim); text-decoration:none; }
+.top:hover { color:var(--accent); }
+footer { margin:70px 0 30px; padding-top:18px; border-top:1px solid var(--line); text-align:center; color:var(--dim); font-size:13px; }
+footer a { color:var(--cyan); text-decoration:none; }
+@media (max-width:560px) { .need { grid-template-columns:1fr; } }
+'''
+
+ICONS = {   # 簡單線條圖示（currentColor）
+    'Keyboard': '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
+    'GamePad': '<path d="M6 9h4M8 7v4M15 10h.01M18 12h.01"/><path d="M7 5h10a5 5 0 0 1 4.8 6.4l-1.3 4.4a2.5 2.5 0 0 1-4.3.9L14 14h-4l-2.2 2.7a2.5 2.5 0 0 1-4.3-.9l-1.3-4.4A5 5 0 0 1 7 5z"/>',
+    'WebBluetooth': '<path d="M7 7l10 10-5 5V2l5 5L7 17"/>',
+    'WebSerial': '<path d="M12 2v13M8 6l4-4 4 4"/><rect x="7" y="15" width="10" height="7" rx="1.5"/><path d="M10 18h.01M14 18h.01"/>',
+    'lan': '<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-5h14v5"/>',
+}
+
+
+def icon(key):
+    return (f'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
+            f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{ICONS[key]}</svg>')
+
+
+TAG_CLASS = {'AI 對手': 'ai', 'FAI': 'fai', '連線': 'lan', '合作': 'co', '計時': 'time'}
+
+
+def card(folder, g):
+    file, name, desc, n, tags, _ = g
+    t = f'<span class="tag n">{esc(n)}</span>' + ''.join(f'<span class="tag {TAG_CLASS.get(x, "")}">{esc(x)}</span>' for x in tags)
+    return (f'<a class="card" href="{esc(folder)}/{esc(file)}">'
+            f'<span class="t">{esc(name)}</span><span class="d">{esc(desc)}</span>'
+            f'<span class="tags">{t}</span><span class="f mono">{esc(file)}</span></a>')
+
+
+def section(folder):
+    key, title, lead, need, notes = folder
+    out = [f'<section class="folder" id="{key}">',
+           f'<div class="folder-head"><h2>{esc(title)}</h2><span class="path mono">{esc(key)}/</span>'
+           f'<span class="lead">{esc(lead)}</span></div>',
+           '<dl class="need"><dt>需要</dt><dd>' + esc(need) + '</dd><dt>注意</dt><dd><ul>'
+           + ''.join(f'<li>{esc(x)}</li>' for x in notes) + '</ul></dd></dl>']
+    for gid, gname, gsub in GROUPS:
+        games = [g for g in GAMES if g[5] == gid and exists(key, g[0])]
+        if not games:
+            continue
+        gid_attr = f' id="{key}-lan"' if gid == 'lan' else ''
+        out.append(f'<div class="group {gid}"{gid_attr}><h3>{esc(gname)}</h3><div class="sub">{esc(gsub)}</div>')
+        if gid == 'lan':
+            out.append('<div class="lan-note"><ul>' + ''.join(f'<li>{esc(x)}</li>' for x in LAN_NOTES) + '</ul></div>')
+        out.append('<div class="cards">' + ''.join(card(key, g) for g in games) + '</div></div>')
+    out.append('<a class="top" href="#">↑ 回到頂端</a></section>')
+    return '\n'.join(out)
+
+
+def build_index():
+    picks = ''.join(
+        f'<a class="pick-card" href="#{k}">{icon(k)}<b>{esc(t)}</b><span>{esc(lead)}</span></a>' for k, t, lead, _, _ in FOLDERS)
+    picks += (f'<a class="pick-card lan" href="#Keyboard-lan">{icon("lan")}<b>區網連線對戰</b>'
+              f'<span>每位玩家一台電腦、平板或手機，在同一個區網連線比賽</span></a>')
+    count = sum(1 for k, *_ in FOLDERS for g in GAMES if exists(k, g[0]))
+    doc = f'''<!DOCTYPE html>
+<!--
+    作者：{AUTHOR}
+    網站：{SITE}
+    本頁由 tools/make_index.py 產生，請改該程式後重新產生
+-->
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>無人機足球 模擬遊戲</title>
+<meta name="description" content="無人機足球 3D 模擬遊戲：練習、AI 對戰、多人對戰、FAI 正式賽制、競速關卡與區網連線對戰，支援鍵盤、觸控、遊戲手把與控制板。">
+<style>{CSS}</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+  <h1>無人機足球 模擬遊戲</h1>
+  <p>在瀏覽器裡練習無人機足球：從自由飛行、AI 對戰、多人同機對戰、FAI 正式賽制，到競速關卡與區網連線比賽。不用安裝，點選下方遊戲即可開始。</p>
+  <div class="by">作者：{esc(AUTHOR)}　·　<a href="{SITE}">{SITE.replace("https://", "")}</a>　·　共 {count} 個遊戲網頁</div>
+</header>
+
+<h2 class="pick">第一步：選擇你的操控方式</h2>
+<nav class="picker">{picks}</nav>
+
+<div class="guide"><b>怎麼挑遊戲？</b>　第一次玩先從「入門練習」開始熟悉操控 → 再到「單人挑戰 AI」 → 和朋友一起玩選「多人同機對戰」或「區網連線對戰」 → 想體驗正式比賽選「FAI 正式賽制」。卡片上的標籤標示玩家人數與玩法。每個遊戲都能在地面切換有刷／無刷馬達與 3 段速度檔位（B／G 鍵；鍵盤多人版為 Shift+B／Shift+G），預設有刷、低速。</div>
+
+{chr(10).join(section(f) for f in FOLDERS)}
+
+<footer>無人機足球 模擬遊戲　·　作者：{esc(AUTHOR)}　·　<a href="{SITE}">{SITE}</a><br>3D 引擎：three.js（MIT 授權）</footer>
+</div>
+</body>
+</html>
+'''
+    open(os.path.join(ROOT, 'index.html'), 'w', encoding='utf-8', newline='\n').write(doc)
+    return count
+
+
+# ============================ README.md ============================
+def build_readme(count):
+    L = ['# 無人機足球 模擬遊戲', '',
+         f'作者：{AUTHOR}　', f'網站：{SITE}', '',
+         '在瀏覽器裡練習無人機足球的 3D 模擬遊戲：自由飛行、AI 對戰、多人同機對戰、FAI 正式賽制、競速關卡與區網連線對戰。'
+         '支援鍵盤、平板／手機觸控、USB 遊戲手把，以及接 PS2 手把的藍牙／序列埠控制板。',
+         '', f'共 {count} 個遊戲網頁，每個都是獨立的單一 html 檔，不需要安裝。', '',
+         '## 開始玩', '',
+         '- **線上**：開啟 [index.html](index.html)（建議在 GitHub 儲存庫設定中啟用 GitHub Pages，即可直接用網址開啟遊戲選單）',
+         '- **離線**：下載整個資料夾，用瀏覽器開啟 `index.html`。每個版本資料夾內附 `lib/three`（3D 引擎），沒有網路也能玩；'
+         '只拿單一 html 檔時會自動改從網路載入 3D 引擎', '',
+         '## 操控方式（資料夾）', '',
+         '| 資料夾 | 版本 | 需要 | 瀏覽器 |', '|---|---|---|---|']
+    browsers = {'Keyboard': '任何新版瀏覽器', 'GamePad': 'Chrome／Edge（建議）', 'WebBluetooth': 'Chrome／Edge（電腦、Android）', 'WebSerial': '電腦版 Chrome／Edge'}
+    for k, t, lead, need, notes in FOLDERS:
+        L.append(f'| [{k}/]({k}/) | {t} | {need} | {browsers[k]} |')
+    L += ['', '各版本的注意事項：', '']
+    for k, t, lead, need, notes in FOLDERS:
+        L.append(f'- **{t}（{k}）**：' + '；'.join(notes))
+    L += ['', '## 遊戲列表', '',
+          '同一個遊戲在每個資料夾都有一份，只差在操控方式。', '']
+    for gid, gname, gsub in GROUPS:
+        games = [g for g in GAMES if g[5] == gid]
+        L += [f'### {gname}', '', gsub, '']
+        if gid == 'lan':
+            L += ['| 遊戲 | 說明 | 人數 | 連結 |', '|---|---|---|---|']
+            for file, name, desc, n, tags, _ in games:
+                L.append(f'| {name} | {desc} | {n} | [Keyboard](Keyboard/{file}) |')
+            L += [''] + [f'- {x}' for x in LAN_NOTES] + ['']
+            continue
+        L += ['| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |', '|---|---|---|---|---|---|---|']
+        for file, name, desc, n, tags, _ in games:
+            links = ' | '.join(f'[開啟]({k}/{file})' if exists(k, file) else '—' for k, *_ in FOLDERS)
+            L.append(f'| {name} | {desc} | {n}{"、" + "、".join(tags) if tags else ""} | {links} |')
+        L.append('')
+    L += ['## 共通操控（鍵盤）', '',
+          '| 按鍵 | 功能 |', '|---|---|',
+          '| W／S | 油門上升／下降（放開維持高度） |', '| A／D | 向左／向右偏航旋轉 |', '| 方向鍵 | 前進、後退、左右側滾 |',
+          '| T／L | 一鍵起飛／降落 |', '| C | 切換鏡頭視角 |', '| R | 重設 |', '| M | 靜音 |',
+          '| B | 切換有刷／無刷馬達（在地面時；預設有刷） |', '| G | 切換速度檔位（低／中／高；預設低速） |', '',
+          '鍵盤多人同機版每位玩家使用不同的一組按鍵（開始畫面有完整按鍵表），馬達與檔位改用 Shift+B／Shift+G，全隊共用同一設定；'
+          '區網連線版每位玩家都用上表的按鍵，馬達與檔位由主機設定。平板、手機會顯示虛擬搖桿。', '',
+          '## 資料夾結構', '', '```',
+          'index.html       遊戲選單網頁',
+          'Keyboard/        鍵盤／觸控版 ＋ 區網連線版（*_lan.html、lan_server.py、start_lan_server.bat、連線版使用說明.txt）',
+          'GamePad/         USB 手把版（另含「手把橋接」程式、UsbTreeView）',
+          'WebBluetooth/    藍牙控制板版',
+          'WebSerial/       序列埠控制板版',
+          '  └ lib/three/   每個版本資料夾各一份 three.js r128',
+          'tools/           維護用程式（共用程式同步、圖示、樣式、連線版與本頁產生器）',
+          '維護說明.md       開發與維護說明', '```', '',
+          '## 使用的第三方程式庫', '',
+          '- [three.js](https://threejs.org/) r128（MIT 授權）：3D 繪圖引擎', '',
+          '圖示為自製 SVG，字型使用作業系統內建字型。', '']
+    open(os.path.join(ROOT, 'README.md'), 'w', encoding='utf-8', newline='\n').write('\n'.join(L))
+
+
+if __name__ == '__main__':
+    n = build_index()
+    build_readme(n)
+    print(f'index.html、README.md 已產生（{n} 個遊戲網頁）')
