@@ -7,6 +7,7 @@ import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AUTHOR, SITE = '法蘭斯 (台灣高雄)', 'https://github.com/fustyles'
+BASE = 'https://fustyles.github.io/drone_soccer_game/'   # GitHub Pages 網址：README.md 的遊戲連結以此為開頭（index.html 用相對路徑）
 
 # ---------- 遊戲（四個版本資料夾共用同一份清單；區網連線版只有 Keyboard）----------
 GROUPS = [
@@ -240,7 +241,7 @@ def build_readme(count):
          '支援鍵盤、平板／手機觸控、USB 遊戲手把，以及接 PS2 手把的藍牙／序列埠控制板。',
          '', f'共 {count} 個遊戲網頁，每個都是獨立的單一 html 檔，不需要安裝。', '',
          '## 開始玩', '',
-         '- **線上**：開啟 [index.html](index.html)（建議在 GitHub 儲存庫設定中啟用 GitHub Pages，即可直接用網址開啟遊戲選單）',
+         f'- **線上**：開啟遊戲選單 {BASE}',
          '- **離線**：下載整個資料夾，用瀏覽器開啟 `index.html`。每個版本資料夾內附 `lib/three`（3D 引擎），沒有網路也能玩；'
          '只拿單一 html 檔時會自動改從網路載入 3D 引擎', '',
          '## 操控方式（資料夾）', '',
@@ -259,12 +260,12 @@ def build_readme(count):
         if gid == 'lan':
             L += ['| 遊戲 | 說明 | 人數 | 連結 |', '|---|---|---|---|']
             for file, name, desc, n, tags, _ in games:
-                L.append(f'| {name} | {desc} | {n} | [Keyboard](Keyboard/{file}) |')
+                L.append(f'| {name} | {desc} | {n} | [Keyboard]({BASE}Keyboard/{file}) |')
             L += [''] + [f'- {x}' for x in LAN_NOTES] + ['']
             continue
         L += ['| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |', '|---|---|---|---|---|---|---|']
         for file, name, desc, n, tags, _ in games:
-            links = ' | '.join(f'[開啟]({k}/{file})' if exists(k, file) else '—' for k, *_ in FOLDERS)
+            links = ' | '.join(f'[開啟]({BASE}{k}/{file})' if exists(k, file) else '—' for k, *_ in FOLDERS)
             L.append(f'| {name} | {desc} | {n}{"、" + "、".join(tags) if tags else ""} | {links} |')
         L.append('')
     L += ['## 共通操控（鍵盤）', '',
