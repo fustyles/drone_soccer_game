@@ -63,7 +63,7 @@ const LAN = (function () {
         let ws;
         try { ws = new WebSocket(st.url); } catch (e) { setStatus('伺服器位址格式錯誤（範例：ws://192.168.1.10:8790）', true); return; }
         st.ws = ws;
-        ws.onopen = () => { ws.send(JSON.stringify({ t: 'hello', role: st.role, game: LAN_GAME.id, room: st.room, cid: tabId(), name: ROLE_NAMES[st.role], title: document.title.replace('區網連線｜', '') })); };
+        ws.onopen = () => { ws.send(JSON.stringify({ t: 'hello', role: st.role, game: LAN_GAME.id + LAN_INPUT.gameSuffix, room: st.room, cid: tabId(), name: ROLE_NAMES[st.role], title: document.title.replace('區網連線｜', '').replace(/\s*[—-][^—-]*$/, '') + (LAN_INPUT.gameSuffix ? '（手把／控制板版）' : '（鍵盤／觸控版）') })); };
         ws.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } onMessage(m); };
         ws.onclose = () => {
             if (st.ws !== ws) return;
@@ -142,7 +142,7 @@ const LAN = (function () {
         const ov = $('lanOverlay');
         if (role === 'local') {   // 單機模式：同一台電腦分割畫面
             ov.remove();
-            setupKeyboard();
+            LAN_INPUT.localSetup();
             return;
         }
         st.url = $('lanServer').value.trim();
@@ -175,6 +175,7 @@ const LAN = (function () {
     // 主機
     // ============================================================
     function becomeHost() {
+        LAN_INPUT.hostSetup();
         // 鍵盤：主機不操控無人機，只負責全場指令
         window.addEventListener('keydown', (e) => {
             const tag = e.target && e.target.tagName;
@@ -219,7 +220,7 @@ const LAN = (function () {
         const bar = document.createElement('div');
         bar.id = 'specBar';
         bar.innerHTML = '<div class="lan-roster tech-font"></div><div id="specStats" class="tech-font"></div>' +
-            '<div style="color:#64748b">滑鼠拖曳旋轉、滾輪縮放　<b style="color:#94a3b8">V</b> 全場／各玩家視角　<b style="color:#94a3b8">T／L</b> 全體起飛／降落　<b style="color:#94a3b8">R</b> 重設　<b style="color:#94a3b8">Shift+B／G</b> 馬達／檔位</div>';
+            '<div style="color:#64748b">滑鼠拖曳旋轉、滾輪縮放　<b style="color:#94a3b8">V</b> 全場／各玩家視角　<b style="color:#94a3b8">T／L</b> 全體起飛／降落　<b style="color:#94a3b8">R</b> 重設　<b style="color:#94a3b8">${LAN_INPUT.motorKeys}</b> 馬達／檔位</div>';
         document.body.appendChild(bar);
         renderRoster();
 
@@ -268,6 +269,7 @@ const LAN = (function () {
             rig.keys[k] = v;
         });
         applyRemoteTouch(rig, m.j);
+        LAN_INPUT.hostApply(rig, m.g);   // 手把／控制板版：玩家的搖桿數值
         rig.lanSeen = performance.now();
     }
     // 玩家的觸控搖桿：和本機觸控相同，寫入該機的觸控輸入，物理照常運算
@@ -291,6 +293,7 @@ const LAN = (function () {
         if (!rig) return;
         Object.keys(rig.keys).forEach(k => { rig.keys[k] = false; });
         applyRemoteTouch(rig, null);
+        LAN_INPUT.hostApply(rig, null);
         if (rig.position.y > 0.15) triggerLanding(rig);   // 玩家斷線：自動降落，等重新連線
         notifyLocal(rig, '玩家已斷線：自動降落');
     }
@@ -298,7 +301,7 @@ const LAN = (function () {
     function hostAfterFrame(delta) {
         const now = performance.now();
         PLAYERS.forEach(r => {   // 超過 1 秒沒收到某位玩家的按鍵（斷線或卡住），放開該機所有按鍵
-            if (r.lanSeen && now - r.lanSeen > 1000) { Object.keys(r.keys).forEach(k => { r.keys[k] = false; }); applyRemoteTouch(r, null); r.lanSeen = 0; }
+            if (r.lanSeen && now - r.lanSeen > 1000) { Object.keys(r.keys).forEach(k => { r.keys[k] = false; }); applyRemoteTouch(r, null); LAN_INPUT.hostApply(r, null); r.lanSeen = 0; }
         });
         if (!st.connected) return;
         st.sendAcc += delta;
@@ -312,7 +315,7 @@ const LAN = (function () {
                 r3(r.input.throttle || 0), r3(r.motorThrust || 0), r.readyToScore ? 1 : 0, r3(r.flightTime || 0), r.autoFlightState || 'none'];
         });
         send({ t: 's', go: matchStarted ? 1 : 0, sc: [scores.red, scores.blue],
-            mt: MOTOR.state.type, g: MOTOR.state.gear, x: LAN_GAME.hostState(), r: rigs });
+            mt: MOTOR.state.type, g: MOTOR.state.gear, fm: LAN_INPUT.state(), x: LAN_GAME.hostState(), r: rigs });
     }
     function updateSpecStats() {
         const el = $('specStats'); if (!el) return;
@@ -332,6 +335,7 @@ const LAN = (function () {
     function becomeClient(role) {
         st.myRig = findRig(role);
         st.myRig.__motor = true;   // 讓馬達模組在自己的面板顯示「有刷 · 低速 · 電量」標籤
+        LAN_INPUT.clientSetup(st.myRig);
         // 開場說明換成「等待主機開賽」畫面
         const so = $('startOverlay'); if (so) so.remove();
         // 只保留自己的面板，全螢幕
@@ -423,10 +427,8 @@ const LAN = (function () {
                 <div id="lanWaitMsg" style="color:#6ee7b7;font-weight:700;margin-bottom:10px"></div>
                 <div class="lan-roster tech-font" style="font-size:12px;margin-bottom:12px"></div>
                 <div class="tech-font" style="text-align:left;font-size:12px;color:#cbd5e1;line-height:1.9;background:rgba(15,23,42,.8);border:1px solid #1e293b;border-radius:8px;padding:10px 12px">
-                    <div><kbd>W</kbd>／<kbd>S</kbd> 油門上升／下降　<kbd>A</kbd>／<kbd>D</kbd> 偏航左／右</div>
-                    <div><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 前後左右移動</div>
-                    <div><kbd>T</kbd> 起飛　<kbd>L</kbd> 降落　<kbd>C</kbd> 切換視角　<kbd>[</kbd><kbd>]</kbd> 視野　<kbd>M</kbd> 靜音</div>
-                    <div style="color:#64748b">馬達類型、速度檔位${RIGS.some(r => r.ai) ? '、AI 難度' : ''}與重設比賽由主機控制</div>
+                    ${LAN_INPUT.waitHelp}
+                    <div style="color:#64748b">馬達類型、速度檔位${typeof LAN_INPUT.state() === 'number' ? '、飛行模式' : ''}${RIGS.some(r => r.ai) ? '、AI 難度' : ''}與重設比賽由主機控制</div>
                 </div>
                 <div id="lanWaitStatus" class="tech-font" style="font-size:11px;margin-top:10px;color:#94a3b8"></div></div>`;
             document.body.appendChild(w);
@@ -447,10 +449,12 @@ const LAN = (function () {
     function sendInput(now) {
         if (!st.connected) return;
         const touch = touchState();
-        const touchKey = JSON.stringify(touch);
-        if (st.keysDirty || touchKey !== st.lastTouchKey || now - st.lastKeySend > INPUT_HEARTBEAT) {
+        const pad = LAN_INPUT.clientPoll();   // 手把／控制板版：自己的搖桿數值（沒有則為 null）
+        const touchKey = JSON.stringify([touch, pad]);
+        // 按鍵變化立即送出；搖桿數值變化最多每 30 毫秒送一次（類比搖桿的微小雜訊不必每格都送）
+        if (st.keysDirty || (touchKey !== st.lastTouchKey && now - st.lastKeySend > 30) || now - st.lastKeySend > INPUT_HEARTBEAT) {
             const k = {}; Object.keys(GAME_KEYS).forEach(n => { if (st.keys[n]) k[n] = 1; });
-            send({ t: 'in', k, j: touch });
+            send({ t: 'in', k, j: touch, g: pad });
             st.keysDirty = false; st.lastKeySend = now; st.lastTouchKey = touchKey;
         }
         if (now - st.lastPing > 2000) { send({ t: 'ping', c: now }); st.lastPing = now; }
@@ -463,6 +467,7 @@ const LAN = (function () {
         // 不需要內插的資料：直接套用最新值
         if (scores.red !== m.sc[0] || scores.blue !== m.sc[1]) { scores.red = m.sc[0]; scores.blue = m.sc[1]; updateScoreboard(); }
         MOTOR.state.type = m.mt; MOTOR.state.gear = m.g;
+        LAN_INPUT.applyState(m.fm);
         LAN_GAME.applyState(m.x);
         if (m.go && !matchStarted) {
             matchStarted = true;
@@ -549,7 +554,7 @@ const LAN = (function () {
     function debug() {
         return { role: st.role, connected: st.connected, roster: st.roster, scores: [scores.red, scores.blue], x: LAN_GAME.hostState(), go: matchStarted,
             rtt: st.rtt, snaps: st.snaps.length, motor: [MOTOR.state.type, MOTOR.state.gear],
-            rigs: RIGS.map(r => ({ id: r.id, x: +r.position.x.toFixed(2), y: +r.position.y.toFixed(2), z: +r.position.z.toFixed(2), yaw: +new THREE.Euler().setFromQuaternion((r.mesh || r).quaternion, 'YXZ').y.toFixed(2), thr: +(r.input.throttle || 0).toFixed(2), keys: r.ai ? undefined : Object.keys(r.keys).filter(k => r.keys[k]) })) };
+            rigs: RIGS.map(r => ({ id: r.id, x: +r.position.x.toFixed(2), y: +r.position.y.toFixed(2), z: +r.position.z.toFixed(2), yaw: +new THREE.Euler().setFromQuaternion((r.mesh || r).quaternion, 'YXZ').y.toFixed(2), gp: r.gp && r.gp.connected ? [r.gp.lx, r.gp.ly, r.gp.rx, r.gp.ry].map(v => +v.toFixed(2)) : null, thr: +(r.input.throttle || 0).toFixed(2), keys: r.ai ? undefined : Object.keys(r.keys).filter(k => r.keys[k]) })) };
     }
     return {
         get role() { return st.role; }, isClient, initUI, clientFrame, hostAfterFrame, hostRender, debug, pack, unpack

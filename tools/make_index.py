@@ -32,9 +32,9 @@ GAMES = [
     ('drone_soccer_competition_add_ai_realgame.html', 'FAI 賽制：玩家隊 vs AI 隊', '三位玩家組成藍隊對戰 AI 紅隊，完整正式賽流程。', '3 人', ['AI 對手', 'FAI'], 'fai'),
     ('drone_soccer_competition_addadd_realgame.html', 'FAI 賽制：六人對戰', '紅藍兩隊各 3 位玩家，依正式規則三局兩勝。', '6 人', ['FAI'], 'fai'),
     ('drone_soccer_racing_1.html', '高低環競速', '3 個關卡（新手到高手），依序穿越高低不同的環圈並返回降落。', '1 人', ['計時'], 'racing'),
-    ('drone_soccer_racing_2.html', '立體迷宮競速', '3m 立方的水管晶格迷宮，易／中／難三種格數，從入口穿到對角出口。', '1 人', ['計時'], 'racing'),
+    ('drone_soccer_racing_2.html', '立體迷宮競速', '3m 立方的水管晶格迷宮，易／中／難三種格數，從入口穿到對角出口；可選撞網回彈或碰壁即失敗。', '1 人', ['計時'], 'racing'),
     ('drone_soccer_racing_3.html', '九宮格競速', '依 1→9 順序穿越九宮格框，6 個關卡跳躍距離逐步加大。', '1 人', ['計時'], 'racing'),
-    ('drone_soccer_racing_4.html', '單軌隧道穿越', '唯一路徑的水管隧道，6 個關卡場地由 3m 擴大到 8m 立方。', '1 人', ['計時'], 'racing'),
+    ('drone_soccer_racing_4.html', '單軌隧道穿越', '唯一路徑的水管隧道，6 個關卡場地由 3m 擴大到 8m 立方；可選撞網回彈或碰壁即失敗。', '1 人', ['計時'], 'racing'),
     ('drone_soccer_competition_add_ai_lan.html', '連線：玩家隊 vs AI 隊', '藍隊 3 位玩家各用一台裝置，對戰 AI 紅隊。', '3 人', ['AI 對手', '連線'], 'lan'),
     ('drone_soccer_competition_add_ai_realgame_lan.html', '連線：FAI 賽制 vs AI 隊', 'FAI 正式賽流程，藍隊 3 位玩家連線對戰 AI 紅隊。', '3 人', ['AI 對手', 'FAI', '連線'], 'lan'),
     ('drone_soccer_competition_addadd_lan.html', '連線：3v3 六人對戰', '紅藍兩隊 6 位玩家各用一台裝置對戰。', '6 人', ['連線'], 'lan'),
@@ -65,9 +65,10 @@ FOLDERS = [
 ]
 LAN_NOTES = [
     '區網連線版不能直接從網路開啟（瀏覽器會擋下網頁連到區網內的電腦），請下載整個資料夾到每台電腦，在本機開啟網頁',
-    '主機電腦執行 Keyboard／start_lan_server.bat（需要 Python 3），其他電腦輸入主機畫面上顯示的位址',
+    '主機電腦執行該資料夾內的 start_lan_server.bat（需要 Python 3），其他電腦輸入主機畫面上顯示的位址',
+    '手把、藍牙控制板、序列埠控制板三種版本可混在同一場；鍵盤版只能和鍵盤版同一場',
     '同一個區網可同時進行多場比賽，每場用不同的「場地名稱」',
-    '詳細步驟請看 Keyboard／連線版使用說明.txt',
+    '詳細步驟請看資料夾內的「連線版使用說明.txt」',
 ]
 
 
@@ -257,16 +258,12 @@ def build_readme(count):
     for gid, gname, gsub in GROUPS:
         games = [g for g in GAMES if g[5] == gid]
         L += [f'### {gname}', '', gsub, '']
-        if gid == 'lan':
-            L += ['| 遊戲 | 說明 | 人數 | 連結 |', '|---|---|---|---|']
-            for file, name, desc, n, tags, _ in games:
-                L.append(f'| {name} | {desc} | {n} | [Keyboard]({BASE}Keyboard/{file}) |')
-            L += [''] + [f'- {x}' for x in LAN_NOTES] + ['']
-            continue
         L += ['| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |', '|---|---|---|---|---|---|---|']
         for file, name, desc, n, tags, _ in games:
             links = ' | '.join(f'[開啟]({BASE}{k}/{file})' if exists(k, file) else '—' for k, *_ in FOLDERS)
             L.append(f'| {name} | {desc} | {n}{"、" + "、".join(tags) if tags else ""} | {links} |')
+        if gid == 'lan':
+            L += [''] + [f'- {x}' for x in LAN_NOTES]
         L.append('')
     L += ['## 共通操控（鍵盤）', '',
           '| 按鍵 | 功能 |', '|---|---|',
@@ -277,7 +274,7 @@ def build_readme(count):
           '區網連線版每位玩家都用上表的按鍵，馬達與檔位由主機設定。平板、手機會顯示虛擬搖桿。', '',
           '## 資料夾結構', '', '```',
           'index.html       遊戲選單網頁',
-          'Keyboard/        鍵盤／觸控版 ＋ 區網連線版（*_lan.html、lan_server.py、start_lan_server.bat、連線版使用說明.txt）',
+          'Keyboard/        鍵盤／觸控版（每個版本資料夾都含區網連線版 *_lan.html、lan_server.py、start_lan_server.bat、連線版使用說明.txt）',
           'GamePad/         USB 手把版（另含「手把橋接」程式、UsbTreeView）',
           'WebBluetooth/    藍牙控制板版',
           'WebSerial/       序列埠控制板版',

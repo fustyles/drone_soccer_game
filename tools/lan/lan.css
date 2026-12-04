@@ -1,5 +1,5 @@
 /* ---------- 區網連線版 ---------- */
-#lanOverlay { position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; background:rgba(2,6,23,.97); padding:12px; overflow:auto; }
+#lanOverlay { position:fixed; inset:0; z-index:65; display:flex; align-items:center; justify-content:center; background:rgba(2,6,23,.97); padding:12px; overflow:auto; }
 #lanOverlay .lan-card { max-width:680px; width:100%; border-radius:16px; border:1px solid rgba(16,185,129,.3); padding:20px; box-shadow:0 0 60px rgba(16,185,129,.15); }
 #lanOverlay input { width:100%; background:#0f172a; border:1px solid #334155; border-radius:8px; padding:8px 10px; color:#e2e8f0; font-family:ui-monospace, Consolas, 'Cascadia Mono', Menlo, monospace; font-size:14px; }
 .lan-roles { display:grid; grid-template-columns:1fr; gap:8px; margin-top:12px; }
