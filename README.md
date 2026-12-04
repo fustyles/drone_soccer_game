@@ -9,7 +9,7 @@
 
 ## 開始玩
 
-- **線上**：開啟 [index.html](index.html)（建議在 GitHub 儲存庫設定中啟用 GitHub Pages，即可直接用網址開啟遊戲選單）
+- **線上**：開啟遊戲選單 https://fustyles.github.io/drone_soccer_game/
 - **離線**：下載整個資料夾，用瀏覽器開啟 `index.html`。每個版本資料夾內附 `lib/three`（3D 引擎），沒有網路也能玩；只拿單一 html 檔時會自動改從網路載入 3D 引擎
 
 ## 操控方式（資料夾）
@@ -38,8 +38,8 @@
 
 | 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |
 |---|---|---|---|---|---|---|
-| 自由練習 | 可選前鋒機或防守機，在正式球場自由飛行、熟悉操控。 | 1 人 | [開啟](Keyboard/drone_soccer_practise.html) | [開啟](GamePad/drone_soccer_practise.html) | [開啟](WebBluetooth/drone_soccer_practise.html) | [開啟](WebSerial/drone_soccer_practise.html) |
-| 無人機競技場 | 基本飛行場地，附姿態儀與遙測數據，練習油門、定高與各方向移動。 | 1 人 | [開啟](Keyboard/drone_racing_base.html) | [開啟](GamePad/drone_racing_base.html) | [開啟](WebBluetooth/drone_racing_base.html) | [開啟](WebSerial/drone_racing_base.html) |
+| 自由練習 | 可選前鋒機或防守機，在正式球場自由飛行、熟悉操控。 | 1 人 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_practise.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_practise.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_practise.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_practise.html) |
+| 無人機競技場 | 基本飛行場地，附姿態儀與遙測數據，練習油門、定高與各方向移動。 | 1 人 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_racing_base.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_racing_base.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_racing_base.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_racing_base.html) |
 
 ### 單人挑戰 AI
 
@@ -47,8 +47,8 @@
 
 | 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |
 |---|---|---|---|---|---|---|
-| 前鋒機挑戰 | 操控前鋒機穿越對方球門得分，對手是 2 台 AI 守門機；可選難度與隊伍。 | 1 人、AI 對手 | [開啟](Keyboard/drone_soccer_competition.html) | [開啟](GamePad/drone_soccer_competition.html) | [開啟](WebBluetooth/drone_soccer_competition.html) | [開啟](WebSerial/drone_soccer_competition.html) |
-| 防守機挑戰 | 操控防守機和 AI 隊友一起守門，攔截並彈開來襲的 AI 前鋒機。 | 1 人、AI 對手 | [開啟](Keyboard/drone_soccer_defense.html) | [開啟](GamePad/drone_soccer_defense.html) | [開啟](WebBluetooth/drone_soccer_defense.html) | [開啟](WebSerial/drone_soccer_defense.html) |
+| 前鋒機挑戰 | 操控前鋒機穿越對方球門得分，對手是 2 台 AI 守門機；可選難度與隊伍。 | 1 人、AI 對手 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition.html) |
+| 防守機挑戰 | 操控防守機和 AI 隊友一起守門，攔截並彈開來襲的 AI 前鋒機。 | 1 人、AI 對手 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_defense.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_defense.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_defense.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_defense.html) |
 
 ### 多人同機對戰
 
@@ -56,11 +56,11 @@
 
 | 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |
 |---|---|---|---|---|---|---|
-| 雙人對戰：前鋒 vs 防守 | 玩家 1 操控紅隊前鋒機進攻，玩家 2 操控藍隊防守機攔截。 | 2 人 | [開啟](Keyboard/drone_soccer_competition_ad.html) | [開啟](GamePad/drone_soccer_competition_ad.html) | [開啟](WebBluetooth/drone_soccer_competition_ad.html) | [開啟](WebSerial/drone_soccer_competition_ad.html) |
-| 雙人合作防守 | 兩位玩家各操控一台防守機，合力阻擋 AI 前鋒機；可選 AI 難度。 | 2 人、合作、AI 對手 | [開啟](Keyboard/drone_soccer_competition_dd.html) | [開啟](GamePad/drone_soccer_competition_dd.html) | [開啟](WebBluetooth/drone_soccer_competition_dd.html) | [開啟](WebSerial/drone_soccer_competition_dd.html) |
-| 三人對戰：1 前鋒 vs 2 防守 | 一位玩家當前鋒機，另外兩位玩家當防守機聯手攔截。 | 3 人 | [開啟](Keyboard/drone_soccer_competition_add.html) | [開啟](GamePad/drone_soccer_competition_add.html) | [開啟](WebBluetooth/drone_soccer_competition_add.html) | [開啟](WebSerial/drone_soccer_competition_add.html) |
-| 3v3：玩家隊 vs AI 隊 | 藍隊 3 台（1 前鋒 + 2 防守）由三位玩家操控，對戰 AI 紅隊。 | 3 人、AI 對手 | [開啟](Keyboard/drone_soccer_competition_add_ai.html) | [開啟](GamePad/drone_soccer_competition_add_ai.html) | [開啟](WebBluetooth/drone_soccer_competition_add_ai.html) | [開啟](WebSerial/drone_soccer_competition_add_ai.html) |
-| 3v3 六人對戰 | 紅藍兩隊各 3 台無人機，六位玩家完整 3 對 3 比賽。 | 6 人 | [開啟](Keyboard/drone_soccer_competition_addadd.html) | [開啟](GamePad/drone_soccer_competition_addadd.html) | [開啟](WebBluetooth/drone_soccer_competition_addadd.html) | [開啟](WebSerial/drone_soccer_competition_addadd.html) |
+| 雙人對戰：前鋒 vs 防守 | 玩家 1 操控紅隊前鋒機進攻，玩家 2 操控藍隊防守機攔截。 | 2 人 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_ad.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_ad.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_ad.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_ad.html) |
+| 雙人合作防守 | 兩位玩家各操控一台防守機，合力阻擋 AI 前鋒機；可選 AI 難度。 | 2 人、合作、AI 對手 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_dd.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_dd.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_dd.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_dd.html) |
+| 三人對戰：1 前鋒 vs 2 防守 | 一位玩家當前鋒機，另外兩位玩家當防守機聯手攔截。 | 3 人 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_add.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_add.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_add.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_add.html) |
+| 3v3：玩家隊 vs AI 隊 | 藍隊 3 台（1 前鋒 + 2 防守）由三位玩家操控，對戰 AI 紅隊。 | 3 人、AI 對手 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_add_ai.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_add_ai.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_add_ai.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_add_ai.html) |
+| 3v3 六人對戰 | 紅藍兩隊各 3 台無人機，六位玩家完整 3 對 3 比賽。 | 6 人 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_addadd.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_addadd.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_addadd.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_addadd.html) |
 
 ### FAI 正式賽制
 
@@ -68,8 +68,8 @@
 
 | 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |
 |---|---|---|---|---|---|---|
-| FAI 賽制：玩家隊 vs AI 隊 | 三位玩家組成藍隊對戰 AI 紅隊，完整正式賽流程。 | 3 人、AI 對手、FAI | [開啟](Keyboard/drone_soccer_competition_add_ai_realgame.html) | [開啟](GamePad/drone_soccer_competition_add_ai_realgame.html) | [開啟](WebBluetooth/drone_soccer_competition_add_ai_realgame.html) | [開啟](WebSerial/drone_soccer_competition_add_ai_realgame.html) |
-| FAI 賽制：六人對戰 | 紅藍兩隊各 3 位玩家，依正式規則三局兩勝。 | 6 人、FAI | [開啟](Keyboard/drone_soccer_competition_addadd_realgame.html) | [開啟](GamePad/drone_soccer_competition_addadd_realgame.html) | [開啟](WebBluetooth/drone_soccer_competition_addadd_realgame.html) | [開啟](WebSerial/drone_soccer_competition_addadd_realgame.html) |
+| FAI 賽制：玩家隊 vs AI 隊 | 三位玩家組成藍隊對戰 AI 紅隊，完整正式賽流程。 | 3 人、AI 對手、FAI | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_add_ai_realgame.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_add_ai_realgame.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_add_ai_realgame.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_add_ai_realgame.html) |
+| FAI 賽制：六人對戰 | 紅藍兩隊各 3 位玩家，依正式規則三局兩勝。 | 6 人、FAI | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_addadd_realgame.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_addadd_realgame.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_addadd_realgame.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_addadd_realgame.html) |
 
 ### 競速關卡
 
@@ -77,10 +77,10 @@
 
 | 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |
 |---|---|---|---|---|---|---|
-| 高低環競速 | 3 個關卡（新手到高手），依序穿越高低不同的環圈並返回降落。 | 1 人、計時 | [開啟](Keyboard/drone_soccer_racing_1.html) | [開啟](GamePad/drone_soccer_racing_1.html) | [開啟](WebBluetooth/drone_soccer_racing_1.html) | [開啟](WebSerial/drone_soccer_racing_1.html) |
-| 立體迷宮競速 | 3m 立方的水管晶格迷宮，易／中／難三種格數，從入口穿到對角出口。 | 1 人、計時 | [開啟](Keyboard/drone_soccer_racing_2.html) | [開啟](GamePad/drone_soccer_racing_2.html) | [開啟](WebBluetooth/drone_soccer_racing_2.html) | [開啟](WebSerial/drone_soccer_racing_2.html) |
-| 九宮格競速 | 依 1→9 順序穿越九宮格框，6 個關卡跳躍距離逐步加大。 | 1 人、計時 | [開啟](Keyboard/drone_soccer_racing_3.html) | [開啟](GamePad/drone_soccer_racing_3.html) | [開啟](WebBluetooth/drone_soccer_racing_3.html) | [開啟](WebSerial/drone_soccer_racing_3.html) |
-| 單軌隧道穿越 | 唯一路徑的水管隧道，6 個關卡場地由 3m 擴大到 8m 立方。 | 1 人、計時 | [開啟](Keyboard/drone_soccer_racing_4.html) | [開啟](GamePad/drone_soccer_racing_4.html) | [開啟](WebBluetooth/drone_soccer_racing_4.html) | [開啟](WebSerial/drone_soccer_racing_4.html) |
+| 高低環競速 | 3 個關卡（新手到高手），依序穿越高低不同的環圈並返回降落。 | 1 人、計時 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_racing_1.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_racing_1.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_racing_1.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_racing_1.html) |
+| 立體迷宮競速 | 3m 立方的水管晶格迷宮，易／中／難三種格數，從入口穿到對角出口。 | 1 人、計時 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_racing_2.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_racing_2.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_racing_2.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_racing_2.html) |
+| 九宮格競速 | 依 1→9 順序穿越九宮格框，6 個關卡跳躍距離逐步加大。 | 1 人、計時 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_racing_3.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_racing_3.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_racing_3.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_racing_3.html) |
+| 單軌隧道穿越 | 唯一路徑的水管隧道，6 個關卡場地由 3m 擴大到 8m 立方。 | 1 人、計時 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_racing_4.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_racing_4.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_racing_4.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_racing_4.html) |
 
 ### 區網連線對戰
 
@@ -88,10 +88,10 @@
 
 | 遊戲 | 說明 | 人數 | 連結 |
 |---|---|---|---|
-| 連線：玩家隊 vs AI 隊 | 藍隊 3 位玩家各用一台裝置，對戰 AI 紅隊。 | 3 人 | [Keyboard](Keyboard/drone_soccer_competition_add_ai_lan.html) |
-| 連線：FAI 賽制 vs AI 隊 | FAI 正式賽流程，藍隊 3 位玩家連線對戰 AI 紅隊。 | 3 人 | [Keyboard](Keyboard/drone_soccer_competition_add_ai_realgame_lan.html) |
-| 連線：3v3 六人對戰 | 紅藍兩隊 6 位玩家各用一台裝置對戰。 | 6 人 | [Keyboard](Keyboard/drone_soccer_competition_addadd_lan.html) |
-| 連線：FAI 賽制六人對戰 | FAI 正式賽流程，6 位玩家連線對戰。 | 6 人 | [Keyboard](Keyboard/drone_soccer_competition_addadd_realgame_lan.html) |
+| 連線：玩家隊 vs AI 隊 | 藍隊 3 位玩家各用一台裝置，對戰 AI 紅隊。 | 3 人 | [Keyboard](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_add_ai_lan.html) |
+| 連線：FAI 賽制 vs AI 隊 | FAI 正式賽流程，藍隊 3 位玩家連線對戰 AI 紅隊。 | 3 人 | [Keyboard](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_add_ai_realgame_lan.html) |
+| 連線：3v3 六人對戰 | 紅藍兩隊 6 位玩家各用一台裝置對戰。 | 6 人 | [Keyboard](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_addadd_lan.html) |
+| 連線：FAI 賽制六人對戰 | FAI 正式賽流程，6 位玩家連線對戰。 | 6 人 | [Keyboard](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_addadd_realgame_lan.html) |
 
 - 區網連線版不能直接從網路開啟（瀏覽器會擋下網頁連到區網內的電腦），請下載整個資料夾到每台電腦，在本機開啟網頁
 - 主機電腦執行 Keyboard／start_lan_server.bat（需要 Python 3），其他電腦輸入主機畫面上顯示的位址
