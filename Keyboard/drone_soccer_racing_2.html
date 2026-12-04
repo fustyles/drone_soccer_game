@@ -107,6 +107,13 @@
             #touchControls { bottom: clamp(10px, calc(env(safe-area-inset-bottom, 0px) + 2vh + 8px), 60px); }
             #touchControls .joystick-zone { width: 4.5rem; height: 4.5rem; }
         }
+        /* 碰壁規則選擇（開始畫面） */
+        .wall-mode-opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+        .wall-mode-btn { padding:8px 10px; border-radius:10px; border:1px solid rgba(100,116,139,.45); background:rgba(15,23,42,.7); color:#cbd5e1; font-weight:700; font-size:13px; cursor:pointer; transition:all .2s; }
+        .wall-mode-btn small { display:block; font-size:10px; font-weight:400; color:#94a3b8; margin-top:2px; }
+        .wall-mode-btn:hover { border-color:rgba(148,163,184,.8); }
+        .wall-mode-btn.active[data-wall-mode="bounce"] { border-color:#22d3ee; background:rgba(6,182,212,.18); color:#a5f3fc; box-shadow:0 0 12px rgba(6,182,212,.3); }
+        .wall-mode-btn.active[data-wall-mode="fail"] { border-color:#fb7185; background:rgba(244,63,94,.18); color:#fecdd3; box-shadow:0 0 12px rgba(244,63,94,.3); }
         .level-btn {
             background: rgba(15, 23, 42, 0.8);
             border: 1px solid rgba(255,255,255,0.15);
@@ -221,6 +228,14 @@ html.touch-device #gameClockPanel {
                 </button>
             </div>
 
+            <!-- 碰壁規則：回彈繼續飛（預設）／碰壁即失敗 -->
+            <div class="mb-5 text-left">
+                <p class="text-[11px] text-slate-400 mb-1.5 tech-font">碰到護網時</p>
+                <div class="wall-mode-opts">
+                    <button type="button" class="wall-mode-btn" data-wall-mode="bounce">回彈繼續飛<small>撞到護網會彈開，可繼續挑戰（預設）</small></button>
+                    <button type="button" class="wall-mode-btn" data-wall-mode="fail">碰壁即失敗<small>起飛後碰到任何護網，本次挑戰立即結束</small></button>
+                </div>
+            </div>
             <div class="grid grid-cols-2 gap-2 sm:gap-4 mb-4 text-left text-[10px] sm:text-xs md:text-sm text-slate-300">
                 <!-- 觸控裝置（手機／平板）專用操作說明 -->
                 <div class="touch-only p-2 sm:p-3 bg-slate-900/80 rounded-lg border border-slate-800">
@@ -251,7 +266,7 @@ html.touch-device #gameClockPanel {
                         <li>需從 <span class="text-emerald-400 font-bold">入口 IN</span>（迷宮前方右下角）穿入</li>
                         <li>再從對角 <span class="text-cyan-400 font-bold">出口 OUT</span>（後方左上角）穿出</li>
                         <li>完全 <span class="text-rose-400 font-bold">穿越出口</span> 即完成計時，無需返航降落</li>
-                        <li>玻璃護網禁止穿越，碰到會卡住無法前進，請小心繞行</li>
+                        <li>護網無法穿越，碰到會回彈；選「碰壁即失敗」時，碰到就結束挑戰</li>
                     </ul>
                 </div>
             </div>
@@ -262,14 +277,14 @@ html.touch-device #gameClockPanel {
     <!-- 結束畫面：完成任務結果 -->
     <div id="endScreen" class="absolute inset-0 z-[60] hidden flex-col items-center justify-center bg-slate-950/92 transition-all duration-500">
         <div class="max-w-md w-full mx-4 px-6 sm:px-10 py-8 text-center glassmorphism rounded-2xl border border-emerald-500/40 shadow-[0_0_60px_rgba(16,185,129,0.25)]">
-            <div class="text-5xl mb-2">🏁</div>
-            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-cyan-400 to-blue-400 mb-1">
+            <div id="endIcon" class="text-5xl mb-2">🏁</div>
+            <h2 id="endTitle" class="text-2xl sm:text-3xl font-extrabold tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-cyan-400 to-blue-400 mb-1">
                 任務完成！
             </h2>
             <p id="endLevelVal" class="text-xs text-slate-400 mb-5 tech-font">難度：-</p>
 
             <div class="bg-slate-900/80 rounded-xl border border-emerald-500/20 py-4 mb-2">
-                <p class="text-[10px] text-slate-400 uppercase tracking-widest mb-1">完成時間</p>
+                <p class="text-[10px] text-slate-400 uppercase tracking-widest mb-1"><span id="endTimeLabel">完成時間</span></p>
                 <p id="endTimeVal" class="tech-font text-4xl sm:text-5xl font-extrabold text-emerald-300">00:00:00</p>
             </div>
             <p id="endBestVal" class="text-xs text-yellow-300 tech-font mb-6">最佳成績：--:--:--</p>
@@ -300,6 +315,7 @@ html.touch-device #gameClockPanel {
                     <span class="text-slate-500">關卡</span><span id="missionLevelVal" class="text-right tech-font">-</span>
                     <span class="text-slate-500">計時</span><span id="missionTimerVal" class="text-right tech-font text-cyan-300 font-bold">00:00.00</span>
                     <span class="text-slate-500">最佳</span><span id="missionBestVal" class="text-right tech-font text-yellow-300">--:--.--</span>
+                    <span class="text-slate-500">碰壁</span><span id="missionWallModeVal" class="text-right tech-font text-cyan-300">回彈繼續</span>
                 </div>
                 <div class="flex flex-col gap-1 mt-2 text-[10px] text-slate-300">
                     <span id="missionEnterVal"><i class="ic ic-circle text-slate-500"></i> 尚未穿入</span>
@@ -1333,6 +1349,7 @@ const mission = {
     entered: false,
     exited: false,
     completed: false,
+    failed: false,       // 碰壁即失敗模式下撞到護網
     timerRunning: false,
     startTime: 0,
     elapsed: 0,
@@ -2212,6 +2229,61 @@ function setupTouchControls() {
     }
 }
 
+// ==================== 護網碰撞：物理回彈與碰壁規則 ====================
+// 碰壁規則：'bounce' 回彈繼續飛（預設）／'fail' 碰壁即失敗；選擇會記在瀏覽器（兩個迷宮類遊戲共用）
+const WALL_MODE_KEY = 'droneMazeWallMode';
+let wallMode = (() => { try { return localStorage.getItem(WALL_MODE_KEY) === 'fail' ? 'fail' : 'bounce'; } catch (e) { return 'bounce'; } })();
+const WALL_RESTITUTION = 0.4;   // 護網彈性係數（與足球場充氣網牆相同）：撞擊速度的 40% 反彈回來
+const WALL_BOUNCE_MIN = 0.3;    // m/s：低於這個撞擊速度就只「貼住」不反彈，避免在窄通道轉角兩面來回彈跳抖動
+const WALL_FRICTION = 0.85;     // 撞擊時沿網面方向的速度也會被網子拖慢
+let lastWallBumpNotice = 0;
+
+function setWallMode(mode) {
+    wallMode = mode === 'fail' ? 'fail' : 'bounce';
+    try { localStorage.setItem(WALL_MODE_KEY, wallMode); } catch (e) { }
+    document.querySelectorAll('[data-wall-mode]').forEach(b => b.classList.toggle('active', b.dataset.wallMode === wallMode));
+    const el = document.getElementById('missionWallModeVal');
+    if (el) {
+        el.innerText = wallMode === 'fail' ? '碰壁即失敗' : '回彈繼續';
+        el.className = 'text-right tech-font ' + (wallMode === 'fail' ? 'text-rose-300' : 'text-cyan-300');
+    }
+}
+function bindWallModeUI() {
+    document.querySelectorAll('[data-wall-mode]').forEach(b => b.addEventListener('click', () => setWallMode(b.dataset.wallMode)));
+    setWallMode(wallMode);
+}
+
+// 無人機撞到某一面護網：axis 為撞擊方向的座標軸，side 為無人機位在護網的哪一側（+1／-1，護網把無人機往這個方向推）
+function onMazeWallHit(axis, side) {
+    const speedIn = Math.max(0, -side * drone.velocity[axis]);   // 朝護網方向的速度
+    if (wallMode === 'fail' && failOnWallHit()) { drone.velocity[axis] = 0; return; }   // 挑戰失敗：停在原地，不再反彈
+    if (speedIn > WALL_BOUNCE_MIN) {
+        drone.velocity[axis] = side * speedIn * WALL_RESTITUTION;
+        ['x', 'y', 'z'].forEach(k => { if (k !== axis) drone.velocity[k] *= WALL_FRICTION; });
+        const now = performance.now();
+        if (wallMode === 'bounce' && speedIn > 0.8 && now - lastWallBumpNotice > 1500) {
+            lastWallBumpNotice = now;
+            showSystemNotification('撞到護網，彈開！');
+        }
+    } else {
+        drone.velocity[axis] = 0;
+    }
+}
+
+// 碰壁即失敗：起飛計時中碰到任何護網就結束本次挑戰（無人機停住並自動降落）
+function failOnWallHit() {
+    if (!mission.timerRunning || mission.completed || mission.failed) return mission.failed;
+    mission.failed = true;
+    mission.timerRunning = false;
+    mission.elapsed = (performance.now() - mission.startTime) / 1000;
+    drone.velocity.set(0, 0, 0);
+    triggerLanding();
+    showSystemNotification(`💥 碰到護網，挑戰失敗！飛行 ${mission.elapsed.toFixed(2)} 秒`);
+    updateMissionHUD();
+    showEndScreen(true);
+    return true;
+}
+
 // ==================== 立體迷宮碰撞與任務判定 ====================
 function resolveMazeWallCollisions(prevPos) {
     if (!maze) return;
@@ -2243,10 +2315,9 @@ function resolveMazeWallCollisions(prevPos) {
 
     // X 方向平面：同時檢查「本幀是否直接跨越平面」(防止高速移動直接穿透護網)
     // 以及「是否仍停留在平面緩衝帶內」(維持貼牆時的碰撞判定)
-    // 護網一律採「軟停止」：只吸收朝牆面方向的速度分量、完全不反彈。
-    // 在狹窄通道與轉彎處，若採用彈開（restitution）回饋，兩個面同時碰撞時
-    // 會互相拉扯彈跳，玩家操控時會感覺無人機自己亂飄、劇烈上下或左右跳動而不受控；
-    // 軟停止則是碰到哪一面就卡住那個方向，其餘方向仍可正常操控，手感更可預期。
+    // 撞到護網時的速度處理交給 onMazeWallHit：撞擊速度夠快就依彈性係數反彈（並受網面摩擦），
+    // 很慢的接觸則只吸收朝牆面的速度（貼住不彈），避免在狹窄通道轉角兩面來回彈跳；
+    // 「碰壁即失敗」模式下，計時中碰到任何一面就結束本次挑戰。
     // 另外只有在「真的穿透平面」或「正朝牆面移動（含靜止）」時才夾回邊界並吸收速度；
     // 若無人機已經在緩衝帶內但速度是朝遠離牆面的方向，就不強制拉回同一個位置，
     // 否則會卡住幾幀、放開後速度已經蓄積，一放開就是一次明顯的跳動。
@@ -2264,7 +2335,7 @@ function resolveMazeWallCollisions(prevPos) {
         const movingIntoWall = drone.velocity.x === 0 || Math.sign(drone.velocity.x) === -sign;
         if (crossed || movingIntoWall) {
             drone.position.x = planeX + sign * r;
-            drone.velocity.x = 0;
+            onMazeWallHit('x', sign);
         }
     }
 
@@ -2285,7 +2356,7 @@ function resolveMazeWallCollisions(prevPos) {
         const movingIntoWall = drone.velocity.y === 0 || Math.sign(drone.velocity.y) === -sign;
         if (crossed || movingIntoWall) {
             drone.position.y = planeY + sign * r;
-            drone.velocity.y = 0;
+            onMazeWallHit('y', sign);
             // 同步定高目標：若定高系統想去的高度已經被天花板/地板護網擋住，
             // 讓目標高度貼齊目前碰撞後的高度，避免定高控制持續朝牆面加力，
             // 造成無人機看似靜止卻上下抖動的問題
@@ -2314,7 +2385,7 @@ function resolveMazeWallCollisions(prevPos) {
         const movingIntoWall = drone.velocity.z === 0 || Math.sign(drone.velocity.z) === -sign;
         if (crossed || movingIntoWall) {
             drone.position.z = planeZ + sign * r;
-            drone.velocity.z = 0;
+            onMazeWallHit('z', sign);
         }
     }
 }
@@ -2533,9 +2604,10 @@ function updateDronePhysics(delta) {
     // ---- 任務計時：離地即開始計時 ----
     const wasOnGround = prevPosFrameStart.y <= groundLimit + 0.02;
     const isOnGround = drone.position.y <= groundLimit + 0.02;
-    if (wasOnGround && !isOnGround && !mission.timerRunning) {
+    if (wasOnGround && !isOnGround && !mission.timerRunning && !mission.failed) {
         mission.timerRunning = true;
         mission.completed = false;
+        mission.failed = false;
         mission.startTime = performance.now();
         mission.entered = false;
         mission.exited = false;
@@ -2638,7 +2710,10 @@ function updateMissionHUD() {
 
     const statusEl = document.getElementById('missionStatusVal');
     if (statusEl) {
-        if (mission.completed) {
+        if (mission.failed) {
+            statusEl.innerText = '挑戰失敗 💥';
+            statusEl.className = 'text-[10px] bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2 py-0.5 rounded-full tech-font';
+        } else if (mission.completed) {
             statusEl.innerText = '任務完成 🏁';
             statusEl.className = 'text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-full tech-font';
         } else if (mission.timerRunning) {
@@ -2770,6 +2845,7 @@ function resetGame() {
     mission.entered = false;
     mission.exited = false;
     mission.completed = false;
+    mission.failed = false;
     mission.timerRunning = false;
     mission.elapsed = 0;
     updateHUD();
@@ -2783,13 +2859,17 @@ function onWindowResize() {
 }
 
 // ==================== 結束畫面 ====================
-function showEndScreen() {
+function showEndScreen(failed = false) {
     const s = document.getElementById('endScreen');
     if (!s) return;
     document.getElementById('endLevelVal').innerText = `難度：${MAZE_LEVELS[mission.level] ? MAZE_LEVELS[mission.level].label : '-'}`;
     document.getElementById('endTimeVal').innerText = formatBigTime(mission.elapsed);
     const best = mission.bestTimes[mission.level];
     document.getElementById('endBestVal').innerText = `最佳成績：${best ? formatBigTime(best) : '--:--:--'}`;
+    document.getElementById('endIcon').innerText = failed ? '💥' : '🏁';
+    document.getElementById('endTitle').innerText = failed ? '挑戰失敗' : '任務完成！';
+    document.getElementById('endTimeLabel').innerText = failed ? '失敗前飛行時間' : '完成時間';
+    document.getElementById('endTimeVal').className = 'tech-font text-4xl sm:text-5xl font-extrabold ' + (failed ? 'text-rose-300' : 'text-emerald-300');
     s.classList.remove('hidden');
     s.classList.add('flex');
     s.style.pointerEvents = 'auto';
@@ -2809,6 +2889,7 @@ function playAgainSameLevel() {
     mission.entered = false;
     mission.exited = false;
     mission.completed = false;
+    mission.failed = false;
     mission.timerRunning = false;
     mission.elapsed = 0;
     placeDroneAtPad();
@@ -2847,6 +2928,7 @@ function selectLevel(key) {
     mission.entered = false;
     mission.exited = false;
     mission.completed = false;
+    mission.failed = false;
     mission.timerRunning = false;
     mission.elapsed = 0;
     placeDroneAtPad();
@@ -2870,6 +2952,7 @@ function returnToMenu() {
     mission.entered = false;
     mission.exited = false;
     mission.completed = false;
+    mission.failed = false;
     mission.timerRunning = false;
     mission.elapsed = 0;
     updateHUD();
@@ -2880,6 +2963,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 function bindUIEvents() {
+    bindWallModeUI();
     document.getElementById('levelEasyBtn').addEventListener('click', () => selectLevel('easy'));
     document.getElementById('levelMediumBtn').addEventListener('click', () => selectLevel('medium'));
     document.getElementById('levelHardBtn').addEventListener('click', () => selectLevel('hard'));
