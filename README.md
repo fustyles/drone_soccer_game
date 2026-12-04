@@ -5,7 +5,7 @@
 
 在瀏覽器裡練習無人機足球的 3D 模擬遊戲：自由飛行、AI 對戰、多人同機對戰、FAI 正式賽制、競速關卡與區網連線對戰。支援鍵盤、平板／手機觸控、USB 遊戲手把，以及接 PS2 手把的藍牙／序列埠控制板。
 
-共 64 個遊戲網頁，每個都是獨立的單一 html 檔，不需要安裝。
+共 76 個遊戲網頁，每個都是獨立的單一 html 檔，不需要安裝。
 
 ## 開始玩
 
@@ -86,17 +86,18 @@
 
 每位玩家一台電腦（或平板、手機），另一台電腦當主機觀戰
 
-| 遊戲 | 說明 | 人數 | 連結 |
-|---|---|---|---|
-| 連線：玩家隊 vs AI 隊 | 藍隊 3 位玩家各用一台裝置，對戰 AI 紅隊。 | 3 人 | [Keyboard](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_add_ai_lan.html) |
-| 連線：FAI 賽制 vs AI 隊 | FAI 正式賽流程，藍隊 3 位玩家連線對戰 AI 紅隊。 | 3 人 | [Keyboard](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_add_ai_realgame_lan.html) |
-| 連線：3v3 六人對戰 | 紅藍兩隊 6 位玩家各用一台裝置對戰。 | 6 人 | [Keyboard](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_addadd_lan.html) |
-| 連線：FAI 賽制六人對戰 | FAI 正式賽流程，6 位玩家連線對戰。 | 6 人 | [Keyboard](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_addadd_realgame_lan.html) |
+| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |
+|---|---|---|---|---|---|---|
+| 連線：玩家隊 vs AI 隊 | 藍隊 3 位玩家各用一台裝置，對戰 AI 紅隊。 | 3 人、AI 對手、連線 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_add_ai_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_add_ai_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_add_ai_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_add_ai_lan.html) |
+| 連線：FAI 賽制 vs AI 隊 | FAI 正式賽流程，藍隊 3 位玩家連線對戰 AI 紅隊。 | 3 人、AI 對手、FAI、連線 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_add_ai_realgame_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_add_ai_realgame_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_add_ai_realgame_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_add_ai_realgame_lan.html) |
+| 連線：3v3 六人對戰 | 紅藍兩隊 6 位玩家各用一台裝置對戰。 | 6 人、連線 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_addadd_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_addadd_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_addadd_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_addadd_lan.html) |
+| 連線：FAI 賽制六人對戰 | FAI 正式賽流程，6 位玩家連線對戰。 | 6 人、FAI、連線 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_addadd_realgame_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_addadd_realgame_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_addadd_realgame_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_addadd_realgame_lan.html) |
 
 - 區網連線版不能直接從網路開啟（瀏覽器會擋下網頁連到區網內的電腦），請下載整個資料夾到每台電腦，在本機開啟網頁
-- 主機電腦執行 Keyboard／start_lan_server.bat（需要 Python 3），其他電腦輸入主機畫面上顯示的位址
+- 主機電腦執行該資料夾內的 start_lan_server.bat（需要 Python 3），其他電腦輸入主機畫面上顯示的位址
+- 手把、藍牙控制板、序列埠控制板三種版本可混在同一場；鍵盤版只能和鍵盤版同一場
 - 同一個區網可同時進行多場比賽，每場用不同的「場地名稱」
-- 詳細步驟請看 Keyboard／連線版使用說明.txt
+- 詳細步驟請看資料夾內的「連線版使用說明.txt」
 
 ## 共通操控（鍵盤）
 
@@ -118,7 +119,7 @@
 
 ```
 index.html       遊戲選單網頁
-Keyboard/        鍵盤／觸控版 ＋ 區網連線版（*_lan.html、lan_server.py、start_lan_server.bat、連線版使用說明.txt）
+Keyboard/        鍵盤／觸控版（每個版本資料夾都含區網連線版 *_lan.html、lan_server.py、start_lan_server.bat、連線版使用說明.txt）
 GamePad/         USB 手把版（另含「手把橋接」程式、UsbTreeView）
 WebBluetooth/    藍牙控制板版
 WebSerial/       序列埠控制板版
