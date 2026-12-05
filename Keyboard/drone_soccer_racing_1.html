@@ -257,7 +257,7 @@ html.touch-device #gameClockPanel {
                     <span class="text-slate-400 text-[11px] tech-font">立體通道・6 個障礙</span>
                 </button>
             </div>
-            <p class="text-[10px] text-slate-500 mt-2 tech-font">選擇關卡後，起飛瞬間開始計時，返回起點降落並穿越全部障礙即完成</p>
+            <p class="text-[10px] text-slate-500 mt-2 tech-font">選擇關卡後，起飛瞬間開始計時，依序穿越最後一個障礙即完成（不必返回降落）；未完成就降落視為出局</p>
         </div>
     </div>
 
@@ -1352,9 +1352,8 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
         // 每個障礙(gate)的 normal 為「正向穿越方向」向量，pos 為中心點座標 [x,y,z]，
         // r 為淨開口安全半徑(公尺)。所有障礙皆為圓形光環：越往場地後段（越晚穿越）半徑越小、難度越高，
         // 最靠近鏡頭（起點）的第一個光環半徑加大，讓玩家熱身。
-        // 起點往後移至場地近端，讓前方留出較大的飛行與布局空間；起降圈半徑用於判定降落是否有效停止計時。
+        // 起點往後移至場地近端，讓前方留出較大的飛行與布局空間（地面不畫起降圈；通過最後一個障礙即完賽）。
         const HOME_POS = new THREE.Vector3(0, 0.10, -2.2);
-        const HOME_RADIUS = 0.5;
 
         const LEVEL_DEFS = {
             1: {
@@ -1400,7 +1399,6 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
         let penaltySeconds = 0;
         // 這一趟是否已真正升空（高於 0.3m）：按下起飛的瞬間無人機還在地上，要先離地過，之後再觸地才算「降落」
         let raceAirborne = false;
-        let landedIncompleteNotified = false;
         // ==================== 穿越障礙競速賽：關卡資料結束 ====================
 
 
@@ -2001,24 +1999,6 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             return plane;
         }
 
-        // 建立起降圈地面標記 (固定於場地，與關卡無關)
-        function buildLandingPadMarker() {
-            const ringGeo = new THREE.RingGeometry(HOME_RADIUS - 0.025, HOME_RADIUS, 48);
-            const ringMat = new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
-            const ring = new THREE.Mesh(ringGeo, ringMat);
-            ring.rotation.x = -Math.PI / 2;
-            ring.position.set(HOME_POS.x, 0.015, HOME_POS.z);
-            scene.add(ring);
-
-            // 內側淡色填色，讓起降圈在地板上更明顯
-            const fillGeo = new THREE.CircleGeometry(HOME_RADIUS - 0.025, 48);
-            const fillMat = new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.08, side: THREE.DoubleSide });
-            const fill = new THREE.Mesh(fillGeo, fillMat);
-            fill.rotation.x = -Math.PI / 2;
-            fill.position.set(HOME_POS.x, 0.01, HOME_POS.z);
-            scene.add(fill);
-        }
-
         // 建立單一障礙(gate)的 3D 網格與碰撞資料（所有障礙統一為圓形光環造型）
         function buildGateMesh(ob, orderNumber) {
             const tubeR = 0.024;
@@ -2098,7 +2078,6 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             penaltySeconds = 0;
             raceElapsedMs = 0;
             raceState = 'idle';
-            landedIncompleteNotified = false;
 
             drone.position.copy(HOME_POS);
             drone.velocity.set(0, 0, 0);
@@ -2205,31 +2184,15 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             });
         }
 
-        // 降落規則（固定規則）：
-        //   1. 尚未依序完成全部障礙時，只要降落在「任何位置」，立即視為違規出局，終止計時、結束比賽。
-        //   2. 已依序完成全部障礙時，必須降落在起降圈內才會結束比賽並顯示成績；
-        //      降落在圈外則僅提示、不停止計時，讓玩家自行飛回圈內完賽。
+        // 完賽規則：
+        //   1. 依序通過最後一個障礙（宮格）的瞬間即完賽、停止計時，不必返回降落
+        //   2. 尚未完成全部障礙就降落在地面（任何位置）→ 違規出局、結束比賽
         function checkRaceFinish() {
             if (raceState !== 'racing') return;
-            const distHome = Math.hypot(drone.position.x - HOME_POS.x, drone.position.z - HOME_POS.z);
+            if (nextExpectedGateIndex >= totalGates) { finishRace(); return; }
             const speed = drone.velocity.length();
-            const cleared = nextExpectedGateIndex >= totalGates; // 必須依序穿越全部障礙才算完成
-
             if (drone.position.y > 0.3) raceAirborne = true;
-            if (raceAirborne && drone.position.y < 0.15 && speed < 0.3) {
-                if (!cleared) {
-                    // 尚未完成所有關卡就降落 → 違規出局，立即終止比賽
-                    finishRace();
-                } else if (distHome < HOME_RADIUS) {
-                    // 已完成所有關卡且降落於起降圈內 → 正常結束比賽
-                    finishRace();
-                } else if (!landedIncompleteNotified) {
-                    landedIncompleteNotified = true;
-                    showSystemNotification("請降落於起降圈內才能結束比賽");
-                }
-            } else {
-                landedIncompleteNotified = false;
-            }
+            if (raceAirborne && drone.position.y < 0.15 && speed < 0.3) finishRace();
         }
 
         function finishRace() {
@@ -2356,7 +2319,6 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             penaltySeconds = 0;
             gatesPassed = 0;
             nextExpectedGateIndex = 0;
-            landedIncompleteNotified = false;
             currentGates.forEach(ob => {
                 ob.passed = false;
                 ob.prevLz = undefined;
@@ -3007,7 +2969,6 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             setupLights();
             createSoccerField();
             buildInflatableCage(); // 充氣柱骨架與防護網
-            buildLandingPadMarker(); // 起降圈地面標記
             buildDrone();
             setupKeyboard();
             setupTouchControls();
