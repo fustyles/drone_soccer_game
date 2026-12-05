@@ -31,7 +31,7 @@ GAMES = [
     ('drone_soccer_competition_addadd.html', '3v3 六人對戰', '紅藍兩隊各 3 台無人機，六位玩家完整 3 對 3 比賽。', '6 人', [], 'multi'),
     ('drone_soccer_competition_add_ai_realgame.html', 'FAI 賽制：玩家隊 vs AI 隊', '三位玩家組成藍隊對戰 AI 紅隊，完整正式賽流程。', '3 人', ['AI 對手', 'FAI'], 'fai'),
     ('drone_soccer_competition_addadd_realgame.html', 'FAI 賽制：六人對戰', '紅藍兩隊各 3 位玩家，依正式規則三局兩勝。', '6 人', ['FAI'], 'fai'),
-    ('drone_soccer_racing_1.html', '高低環競速', '3 個關卡（新手到高手），依序穿越高低不同的環圈並返回降落。', '1 人', ['計時'], 'racing'),
+    ('drone_soccer_racing_1.html', '高低環競速', '3 個關卡（新手到高手），依序穿越高低不同的環圈，通過最後一環即完賽；中途降落可再起飛繼續。', '1 人', ['計時'], 'racing'),
     ('drone_soccer_racing_2.html', '立體迷宮競速', '3m 立方的水管晶格迷宮，易／中／難三種格數，從入口穿到對角出口；可選撞網回彈或碰壁即失敗。', '1 人', ['計時'], 'racing'),
     ('drone_soccer_racing_3.html', '九宮格競速', '依 1→9 順序穿越九宮格框，6 個關卡跳躍距離逐步加大。', '1 人', ['計時'], 'racing'),
     ('drone_soccer_racing_4.html', '單軌隧道穿越', '唯一路徑的水管隧道，6 個關卡場地由 3m 擴大到 8m 立方；可選撞網回彈或碰壁即失敗。', '1 人', ['計時'], 'racing'),

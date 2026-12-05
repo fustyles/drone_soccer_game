@@ -277,7 +277,7 @@ html.touch-device #gameClockPanel {
                 <div class="p-2 sm:p-3 bg-slate-900/80 rounded-lg border border-slate-800 flex flex-col justify-between">
                     <p class="font-bold text-orange-400 mb-2 flex items-center gap-1.5"><i class="ic ic-route"></i>任務規則</p>
                     <ul class="space-y-1 text-slate-400 tech-font text-[10px] sm:text-[11px]">
-                        <li>從 <span class="text-emerald-400 font-bold">綠色起降圈</span> 起飛即開始計時</li>
+                        <li>起飛即開始計時</li>
                         <li>場內只保留 <span class="text-cyan-400 font-bold">唯一一條固定通道</span> 所需的晶格，其餘全數移除</li>
                         <li>需從 <span class="text-emerald-400 font-bold">入口 IN</span>（隧道前方右下角）穿入</li>
                         <li>沿隧道逐格穿越，直到對角 <span class="text-cyan-400 font-bold">出口 OUT</span>（後方左上角）穿出</li>
@@ -1345,7 +1345,6 @@ const keys = {
 
 // ==================== 立體迷宮場地參數 ====================
 // 晶格邊長固定 1 公尺；場地外框尺寸 = n × 1m，隨關卡（3×3×3 ~ 8×8×8）動態變化
-const PAD_RADIUS = 0.45;
 const DRONE_CAGE_RADIUS = 0.10;
 
 // 依外框邊長計算場地安全飛行邊界（維持與原版相同的邊界留白比例）
@@ -1377,7 +1376,6 @@ const MAZE_LEVELS = {
 
 let maze = null;
 let mazeGroup = null;
-let padGroup = null;
 let arenaFloorGroup = null;
 let arenaLightsGroup = null;
 let launchPad = { x: 0, z: -(CAGE_SIZE / 2) - 1.2 };
@@ -2018,26 +2016,6 @@ function buildMazeGeometry(mazeData) {
     return { group, launchX: enWorldX };
 }
 
-function buildLaunchPad() {
-    if (padGroup) disposeGroupDeep(padGroup);
-    padGroup = new THREE.Group();
-
-    const ringGeo = new THREE.RingGeometry(PAD_RADIUS - 0.04, PAD_RADIUS, 48);
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
-    const ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(launchPad.x, 0.015, launchPad.z);
-    padGroup.add(ring);
-
-    const discMat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.12, side: THREE.DoubleSide });
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(PAD_RADIUS - 0.05, 48), discMat);
-    disc.rotation.x = -Math.PI / 2;
-    disc.position.set(launchPad.x, 0.012, launchPad.z);
-    padGroup.add(disc);
-
-    scene.add(padGroup);
-}
-
 function buildMaze(levelKey) {
     applyLevelDimensions(levelKey);
     if (mazeGroup) disposeGroupDeep(mazeGroup);
@@ -2048,7 +2026,6 @@ function buildMaze(levelKey) {
 
     launchPad.x = built.launchX;
     launchPad.z = -(CAGE_SIZE / 2) - 1.2;
-    buildLaunchPad();
 }
 
 

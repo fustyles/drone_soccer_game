@@ -1646,10 +1646,14 @@ function setRingFlash(ring, on, flashColor = GOAL_FLASH_COLOR) {
     }
 }
 
-// ---- 球門上方的得分顯示器 ----
-// 小型顯示器：螢幕 26×12 公分，含外框 29×15 公分，高度遠小於門環直徑（外徑 70 公分）
-const GOAL_DISPLAY_W = 0.26, GOAL_DISPLAY_H = 0.12, GOAL_DISPLAY_D = 0.05, GOAL_DISPLAY_BEZEL = 0.015;
-const GOAL_DISPLAY_EMBED = 0.03; // 顯示器底部嵌入圓環管內的深度
+// ---- 內嵌在球門圓環頂端的得分顯示器 ----
+// 計分顯示器內嵌在圓環頂端：圓環頂端留一段缺口，由扁平的顯示器外殼補滿，前後兩面是隨圓弧彎曲的螢幕；
+// 外殼完全落在圓環管的輪廓內（不突出圓環、不縮小 40 公分淨開口），看起來就是圓環的一部分
+const GOAL_DISPLAY_R_IN = RING_CLEAR_RADIUS + 0.012;                    // 螢幕內緣半徑（留 1.2 公分邊框）
+const GOAL_DISPLAY_R_OUT = RING_CENTER_RADIUS + RING_TUBE_RADIUS - 0.012; // 螢幕外緣半徑
+const GOAL_DISPLAY_ARC = (GOAL_DISPLAY_R_OUT - GOAL_DISPLAY_R_IN) * (512 / 240) / ((GOAL_DISPLAY_R_IN + GOAL_DISPLAY_R_OUT) / 2); // 螢幕弧角：讓畫面中線的長寬比與畫布相同
+const GOAL_DISPLAY_SHELL_ARC = GOAL_DISPLAY_ARC + 0.05 / RING_CENTER_RADIUS; // 外殼弧角（螢幕左右各留約 2.5 公分）
+const GOAL_DISPLAY_HALF_T = RING_TUBE_RADIUS;                           // 外殼半厚度（與圓管同厚，補滿圓環頂端的缺口）
 const goalDisplayFlashUntil = { red: 0, blue: 0 };
 
 function drawGoalDisplay(ring) {
@@ -1712,6 +1716,23 @@ function drawGoalDisplay(ring) {
 }
 function updateGoalDisplays() { RING_LIST.forEach(drawGoalDisplay); }
 
+// 沿圓弧彎曲的螢幕面：u 沿圓弧由左到右、v 由內緣到外緣（畫布上方＝圓環外側），從 +Z 方向看
+function arcScreenGeometry(rIn, rOut, arc, segs) {
+    const pos = [], uv = [], idx = [];
+    for (let i = 0; i <= segs; i++) {
+        const t = i / segs, a = Math.PI / 2 + arc / 2 - arc * t;
+        pos.push(rIn * Math.cos(a), rIn * Math.sin(a), 0, rOut * Math.cos(a), rOut * Math.sin(a), 0);
+        uv.push(t, 0, t, 1);
+        if (i < segs) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 2, k + 3, k + 1); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+}
+
 function buildGoalDisplay(ringData) {
     const canvas = document.createElement('canvas');
     canvas.width = 512; canvas.height = 240;
@@ -1719,34 +1740,43 @@ function buildGoalDisplay(ringData) {
     texture.anisotropy = 4;
 
     const group = new THREE.Group();
-    // 顯示器外殼（乳白色，與圓環一致）
+    // 外殼：圓環頂端一段扁平的圓弧（乳白色，與圓環同材質），內外緣與圓環管齊平
+    const a0 = Math.PI / 2 - GOAL_DISPLAY_SHELL_ARC / 2, a1 = Math.PI / 2 + GOAL_DISPLAY_SHELL_ARC / 2;
+    const bevel = 0.006;
+    const rIn = RING_CLEAR_RADIUS + bevel, rOut = RING_CENTER_RADIUS + RING_TUBE_RADIUS - bevel;
+    const shape = new THREE.Shape();
+    shape.absarc(0, 0, rOut, a0, a1, false);
+    shape.absarc(0, 0, rIn, a1, a0, true);
+    shape.closePath();
+    const shellGeo = new THREE.ExtrudeGeometry(shape, { depth: GOAL_DISPLAY_HALF_T * 2 - bevel * 2, curveSegments: 32,
+                                                         bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2 });
+    shellGeo.translate(0, 0, -(GOAL_DISPLAY_HALF_T - bevel));
     const shellMat = new THREE.MeshPhysicalMaterial({ color: GOAL_RING_WHITE, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.12,
                                                       emissive: GOAL_RING_GLOW, emissiveIntensity: GOAL_RING_GLOW_INTENSITY });
-    const shell = new THREE.Mesh(new THREE.BoxGeometry(GOAL_DISPLAY_W + GOAL_DISPLAY_BEZEL * 2, GOAL_DISPLAY_H + GOAL_DISPLAY_BEZEL * 2, GOAL_DISPLAY_D), shellMat);
+    const shell = new THREE.Mesh(shellGeo, shellMat);
     shell.castShadow = true; shell.receiveShadow = true;
     group.add(shell);
-    // 前後兩面螢幕（自發光，不受場地燈光影響），背面旋轉 180° 避免文字左右顛倒
+    // 前後兩面彎曲螢幕（自發光，不受場地燈光影響）；背面旋轉 180°，從後方看文字方向一樣正確
     const screenMat = new THREE.MeshBasicMaterial({ map: texture, toneMapped: false });
-    const screenGeo = new THREE.PlaneGeometry(GOAL_DISPLAY_W, GOAL_DISPLAY_H);
+    const screenGeo = arcScreenGeometry(GOAL_DISPLAY_R_IN, GOAL_DISPLAY_R_OUT, GOAL_DISPLAY_ARC, 40);
     const front = new THREE.Mesh(screenGeo, screenMat);
-    front.position.z = GOAL_DISPLAY_D / 2 + 0.001;
+    front.position.z = GOAL_DISPLAY_HALF_T + 0.001;
     group.add(front);
     const back = new THREE.Mesh(screenGeo, screenMat);
-    back.position.z = -GOAL_DISPLAY_D / 2 - 0.001;
+    back.position.z = -GOAL_DISPLAY_HALF_T - 0.001;
     back.rotation.y = Math.PI;
     group.add(back);
 
-    // 直接嵌在圓環頂端：外殼底部埋入圓環管內，看起來像圓環本身的一部分
-    const ringTop = ringData.pos.y + RING_CENTER_RADIUS + RING_TUBE_RADIUS;
-    const shellHalfH = (GOAL_DISPLAY_H + GOAL_DISPLAY_BEZEL * 2) / 2;
-    group.position.set(ringData.pos.x, ringTop - GOAL_DISPLAY_EMBED + shellHalfH, ringData.pos.z);
+    group.position.copy(ringData.pos);
     // 正面朝向場地中央（紅門在 -Z，正面朝 +Z；藍門在 +Z，正面朝 -Z）
     group.rotation.y = ringData.pos.z > 0 ? Math.PI : 0;
     scene.add(group);
 
+    // 顯示器已併入圓環、不再突出：碰撞與飛越高度都以圓環本身為準
+    // （保留 center／half 供原本的碰撞與飛越判定使用：大小為 0、位於圓環頂端管中心，等同不另外佔空間）
     ringData.display = { canvas, ctx: canvas.getContext('2d'), texture, group, key: null,
-                         center: group.position.clone(),
-                         half: new THREE.Vector3((GOAL_DISPLAY_W + GOAL_DISPLAY_BEZEL * 2) / 2, shellHalfH, GOAL_DISPLAY_D / 2) };
+                         center: ringData.pos.clone().add(new THREE.Vector3(0, RING_CENTER_RADIUS, 0)),
+                         half: new THREE.Vector3(0, 0, 0) };
     drawGoalDisplay(ringData);
 }
 
@@ -1765,7 +1795,9 @@ function goalBypassAltitude(ring) {
 function setupTargetRings() {
     RING_LIST.forEach((ringData) => {
         // 立體乳白色圓環：加粗管徑＋高細分，搭配清漆材質呈現光亮飽滿的立體感
-        const ringGeo = new THREE.TorusGeometry(ringData.size / 2, RING_TUBE_RADIUS, 40, 120);
+        // 圓環頂端留出一段缺口給內嵌的計分顯示器（缺口弧角與顯示器外殼相同，外殼剛好補滿缺口）
+        const ringGeo = new THREE.TorusGeometry(ringData.size / 2, RING_TUBE_RADIUS, 40, 120, Math.PI * 2 - GOAL_DISPLAY_SHELL_ARC);
+        ringGeo.rotateZ(Math.PI / 2 + GOAL_DISPLAY_SHELL_ARC / 2);   // 圓環從缺口右端開始畫，缺口置中在正上方
         const ringMat = new THREE.MeshPhysicalMaterial({
             color: GOAL_RING_WHITE,
             roughness: 0.28,
@@ -2942,7 +2974,8 @@ function updateSingleAIDrone(rig, delta) {
     if (rig.altitudeState === 'landing') {
         rig.velocity.multiplyScalar(0.8);
         rig.position.x = THREE.MathUtils.lerp(rig.position.x, homeX, delta * 1.5);
-        rig.position.z = THREE.MathUtils.lerp(rig.position.z, homeZ, delta * 1.5);
+        // 降落回到球門正前方的待命點（不回到球門平面上，避免下降途中擦撞圓環下緣）
+        rig.position.z = THREE.MathUtils.lerp(rig.position.z, homeZ - ring.forwardSign * GUARD_HOME_STANDOFF, delta * 1.5);
         rig.position.y = THREE.MathUtils.lerp(rig.position.y, 0.10, delta * 2.0);
         rig.mesh.position.copy(rig.position);
         if (Math.abs(rig.position.y - 0.10) < 0.02) {

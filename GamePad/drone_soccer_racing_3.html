@@ -322,7 +322,7 @@ html.touch-device #gameClockPanel {
                     <span class="text-slate-400 text-[9px] sm:text-[10px] tech-font">極限跳躍宮格</span>
                 </button>
             </div>
-            <p class="text-[10px] text-slate-500 mt-2 tech-font leading-relaxed">九宮格共 9 個小方框，須依 1→9 順序通過才會轉為綠圈；未通過時奇數編號(1,3,5,7,9)為紅圈、偶數編號(2,4,6,8)為橙圈。方向固定：奇數須由前向後穿越，偶數須由後向前穿越。若穿越到非目前應穿越的編號，只會提示應穿越的編號，不會扣除已完成的進度。起飛開始計時，依序穿越第 9 號宮格即完成計時，不必降落；未完成就降落視為出局。</p>
+            <p class="text-[10px] text-slate-500 mt-2 tech-font leading-relaxed">九宮格共 9 個小方框，須依 1→9 順序通過才會轉為綠圈；未通過時奇數編號(1,3,5,7,9)為紅圈、偶數編號(2,4,6,8)為橙圈。方向固定：奇數須由前向後穿越，偶數須由後向前穿越。若穿越到非目前應穿越的編號，只會提示應穿越的編號，不會扣除已完成的進度。起飛開始計時，依序穿越第 9 號宮格即完成計時，不必降落；中途降落可再起飛繼續，計時不中斷。</p>
         </div>
     </div>
 
@@ -1582,8 +1582,6 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
         let raceStartTime = 0;
         let raceElapsedMs = 0;
         let penaltySeconds = 0;
-        // 這一趟是否已真正升空（高於 0.3m）：按下起飛的瞬間無人機還在地上，要先離地過，之後再觸地才算「降落」
-        let raceAirborne = false;
         // ==================== 九宮格穿越計時賽：關卡資料結束 ====================
 
 
@@ -2990,22 +2988,17 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             });
         }
 
-        // 完賽規則：
-        //   1. 依序通過最後一個障礙（宮格）的瞬間即完賽、停止計時，不必返回降落
-        //   2. 尚未完成全部障礙就降落在地面（任何位置）→ 違規出局、結束比賽
+        // 完賽規則：依序通過最後一個障礙（宮格）的瞬間即完賽、停止計時，不必返回降落；
+        // 中途降落觸地不影響比賽（計時照常進行），再次起飛即可接著穿越下一個障礙
         function checkRaceFinish() {
             if (raceState !== 'racing') return;
-            if (nextExpectedGateIndex >= totalGates) { finishRace(); return; }
-            const speed = drone.velocity.length();
-            if (drone.position.y > 0.3) raceAirborne = true;
-            if (raceAirborne && drone.position.y < 0.15 && speed < 0.3) finishRace();
+            if (nextExpectedGateIndex >= totalGates) finishRace();
         }
 
         function finishRace() {
             raceState = 'finished';
             raceElapsedMs = performance.now() - raceStartTime;
             const totalSec = (raceElapsedMs / 1000) + penaltySeconds;
-            const cleared = nextExpectedGateIndex >= totalGates; // 必須依序穿越全部 9 個宮格才算過關
 
             document.getElementById('finishLevelName').innerText = LEVEL_DEFS[currentLevelId].name;
             document.getElementById('finishTime').innerText = totalSec.toFixed(1);
@@ -3018,27 +3011,16 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             const nextBtn = document.getElementById('btnNextLevel');
             const hasNextLevel = !!LEVEL_DEFS[currentLevelId + 1];
 
-            if (cleared) {
-                titleEl.innerText = '關卡完成！';
-                titleEl.className = 'text-2xl font-extrabold text-yellow-300 tracking-wider mb-1';
-                iconEl.innerHTML = '<i class="ic ic-flag-checkered"></i>';
-                iconEl.className = 'flex justify-center mb-4 text-yellow-400 text-5xl';
-                hintEl.innerText = '';
-                hintEl.classList.add('hidden');
-                showSystemNotification(`關卡完成！總時間 ${totalSec.toFixed(1)} 秒`);
-                if (hasNextLevel) {
-                    nextBtn.classList.remove('hidden');
-                } else {
-                    nextBtn.classList.add('hidden');
-                }
+            titleEl.innerText = '關卡完成！';
+            titleEl.className = 'text-2xl font-extrabold text-yellow-300 tracking-wider mb-1';
+            iconEl.innerHTML = '<i class="ic ic-flag-checkered"></i>';
+            iconEl.className = 'flex justify-center mb-4 text-yellow-400 text-5xl';
+            hintEl.innerText = '';
+            hintEl.classList.add('hidden');
+            showSystemNotification(`關卡完成！總時間 ${totalSec.toFixed(1)} 秒`);
+            if (hasNextLevel) {
+                nextBtn.classList.remove('hidden');
             } else {
-                titleEl.innerText = '違規出局';
-                titleEl.className = 'text-2xl font-extrabold text-rose-400 tracking-wider mb-1';
-                iconEl.innerHTML = '<i class="ic ic-triangle-exclamation"></i>';
-                iconEl.className = 'flex justify-center mb-4 text-rose-400 text-5xl';
-                hintEl.innerText = '尚未依序穿越全部 9 個宮格即降落，已違規出局，比賽終止';
-                hintEl.classList.remove('hidden');
-                showSystemNotification(`尚未完成全部宮格即降落，違規出局 (${gatesPassed}/${totalGates})`);
                 nextBtn.classList.add('hidden');
             }
 
@@ -3073,11 +3055,10 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
 
 
 
-        // 每次從地面起飛都視為全新一次計時挑戰：計時、罰時、障礙進度、通過順序全部歸零重來
+        // 開始全新一次計時挑戰（尚未開始或已完賽後起飛時）：計時、罰時、障礙進度、通過順序全部歸零重來
         // （抽成獨立函式，讓一鍵起飛與搖桿／鍵盤手動起飛共用同一套開賽流程）
         function startRaceRun() {
             raceState = 'racing';
-            raceAirborne = false;   // 這一趟還沒真正離地
             raceStartTime = performance.now();
             raceElapsedMs = 0;
             penaltySeconds = 0;
@@ -3106,8 +3087,12 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             } else if (wasOnGround && drone.position.y > 0.2) {
                 wasOnGround = false;
                 if (currentLevelId !== null && drone.autoFlightState !== 'takingoff') {
-                    startRaceRun();
-                    showSystemNotification("計時開始！");
+                    if (raceState === 'racing') {
+                        showSystemNotification("再次起飛，比賽繼續！");
+                    } else {
+                        startRaceRun();
+                        showSystemNotification("計時開始！");
+                    }
                 }
             }
         }
@@ -3120,8 +3105,11 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
                 drone.gpAltArmed = false; // 起飛完成後，油門要先推到中間才接手
                 wasOnGround = false; // 已由一鍵起飛開始計時，避免下方的「手動離地偵測」重複觸發
 
-                if (currentLevelId !== null) {
-                    // 每次起飛都視為全新一次計時挑戰：計時、罰時、障礙進度、通過順序全部歸零重來
+                if (currentLevelId !== null && raceState === 'racing') {
+                    // 比賽進行中降落後再起飛：計時與障礙進度照常接續
+                    showSystemNotification("再次起飛，比賽繼續！自動駕駛：起飛中...");
+                } else if (currentLevelId !== null) {
+                    // 尚未開始或已完賽後起飛：開始全新一次計時挑戰（計時、障礙進度、通過順序全部歸零）
                     startRaceRun();
                     showSystemNotification("計時開始！自動駕駛：起飛中...");
                 } else {
