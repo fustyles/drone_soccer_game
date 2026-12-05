@@ -322,7 +322,7 @@ html.touch-device #gameClockPanel {
                     <span class="text-slate-400 text-[9px] sm:text-[10px] tech-font">極限跳躍宮格</span>
                 </button>
             </div>
-            <p class="text-[10px] text-slate-500 mt-2 tech-font leading-relaxed">九宮格共 9 個小方框，須依 1→9 順序通過才會轉為綠圈；未通過時奇數編號(1,3,5,7,9)為紅圈、偶數編號(2,4,6,8)為橙圈。方向固定：奇數須由前向後穿越，偶數須由後向前穿越。若穿越到非目前應穿越的編號(不論由前向後或由後向前)，一律視為穿錯，會扣除前一個編號、退回未穿越狀態。起飛開始計時，降落地面(任何位置)即完成計時，不需飛回特定地點。</p>
+            <p class="text-[10px] text-slate-500 mt-2 tech-font leading-relaxed">九宮格共 9 個小方框，須依 1→9 順序通過才會轉為綠圈；未通過時奇數編號(1,3,5,7,9)為紅圈、偶數編號(2,4,6,8)為橙圈。方向固定：奇數須由前向後穿越，偶數須由後向前穿越。若穿越到非目前應穿越的編號，只會提示應穿越的編號，不會扣除已完成的進度。起飛開始計時，降落地面(任何位置)即完成計時，不需飛回特定地點。</p>
         </div>
     </div>
 
@@ -1005,8 +1005,11 @@ window.PERF = (function () {
 //   tauAttitude    機身傾斜到目標角度的時間常數 (秒)；馬達越慢、傾斜越鈍，煞車也越容易滑過頭
 //   batterySag     整場（matchSeconds 秒）電池壓降造成的最大推力衰減比例
 //   gears          速度檔位：飛控限制的最大傾角、升降速度、偏航速度
-// 空氣阻力 = -(LINEAR_DRAG + QUAD_DRAG × 速度) × 速度向量：
-//   使無刷高速檔（傾角 55°）極速約 25 km/h、有刷高速檔（30°）約 15 km/h
+// 空氣阻力 = -(LINEAR_DRAG + QUAD_DRAG × 速度) × 速度向量（單位：牛頓）：
+//   LINEAR_DRAG 旋翼阻力：旋翼在水平移動時產生、與速度成正比的阻力，小型四軸的主要減速來源；
+//               放開搖桿後靠它在數秒內停下（無刷高速約滑 4.8m／4 秒、有刷低速約 1.9m／3.6 秒）
+//   QUAD_DRAG   機身與球籠的空氣阻力（與速度平方成正比），限制極速
+//   使無刷高速檔（傾角 55°）極速約 25 km/h、有刷高速檔（30°）約 13 km/h
 // ============================================================
 window.MOTOR = (function () {
     'use strict';
@@ -1034,7 +1037,7 @@ window.MOTOR = (function () {
             ]
         }
     };
-    const LINEAR_DRAG = 0.10, QUAD_DRAG = 0.075;
+    const LINEAR_DRAG = 0.36, QUAD_DRAG = 0.035;
     const PHYS_STEP = 1 / 480;   // 物理子步長：馬達延遲加上定高 PD 屬於較「硬」的動態，大步長會震盪
 
     const state = { type: 'brushed', gear: 0 };     // 預設有刷、低速檔
@@ -1587,6 +1590,8 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
         let raceStartTime = 0;
         let raceElapsedMs = 0;
         let penaltySeconds = 0;
+        // 這一趟是否已真正升空（高於 0.3m）：按下起飛的瞬間無人機還在地上，要先離地過，之後再觸地才算「降落」
+        let raceAirborne = false;
         // ==================== 九宮格穿越計時賽：關卡資料結束 ====================
 
 
@@ -3230,8 +3235,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
 
         // 每幀檢查每個宮格是否被穿越：
         //   - 若是目前應穿越的宮格(nextExpectedGateIndex)，須符合該編號規定的方向才算通過；方向錯誤僅提示、不計入。
-        //   - 若是「非目前應穿越」的宮格，不論由前向後或由後向前穿越，只要穿過開口就一律視為「穿錯編號」，
-        //     不需符合該宮格原本設定的方向。
+        //   - 若是「非目前應穿越」的宮格：只提示應穿越的編號，不扣除進度（再次穿過已完成的宮格則不理會）
         function updateGates() {
             if (!drone.mesh) return;
             currentGates.forEach((ob, idx) => {
@@ -3250,22 +3254,13 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
                 const matchesAssignedDir = ob.dir === 1 ? crossedForward : crossedBackward;
 
                 if (crossedAny && inOpening) {
-                    if (idx !== nextExpectedGateIndex) {
-                        // 穿錯編號：不論方向為何，一律扣除「前一個」已完成的編號，退回未穿越(紅/橙牌)狀態
-                        if (nextExpectedGateIndex > 0) {
-                            const prevOb = currentGates[nextExpectedGateIndex - 1];
-                            prevOb.passed = false;
-                            resetGateBadge(prevOb);
-                            nextExpectedGateIndex--;
-                            gatesPassed = Math.max(0, gatesPassed - 1);
-                            playErrorSound();
-                            showBigFeedback(`✗ 穿錯編號！第 ${nextExpectedGateIndex + 1} 號已扣除`, 'error');
-                            showSystemNotification(`穿錯編號！第 ${nextExpectedGateIndex + 1} 號已扣除，退回未穿越，請重新依序穿越`);
-                        } else {
-                            playErrorSound();
-                            showBigFeedback(`✗ 順序錯誤！請先穿越第 ${nextExpectedGateIndex + 1} 號`, 'error');
-                            showSystemNotification(`順序錯誤！請先穿越第 ${nextExpectedGateIndex + 1} 號宮格`);
-                        }
+                    if (idx < nextExpectedGateIndex) {
+                        // 再次穿過已完成（綠圈）的宮格：不影響進度，也不提示
+                    } else if (idx !== nextExpectedGateIndex) {
+                        // 穿錯編號：只提示應穿越的編號，不扣除已完成的進度
+                        playErrorSound();
+                        showBigFeedback(`✗ 順序錯誤！請穿越第 ${nextExpectedGateIndex + 1} 號`, 'error');
+                        showSystemNotification(`順序錯誤！目前應穿越第 ${nextExpectedGateIndex + 1} 號宮格（進度不扣除）`);
                     } else if (matchesAssignedDir) {
                         ob.passed = true;
                         nextExpectedGateIndex++;
@@ -3290,7 +3285,8 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
         function checkRaceFinish() {
             if (raceState !== 'racing') return;
             const speed = drone.velocity.length();
-            if (drone.position.y < 0.15 && speed < 0.3) {
+            if (drone.position.y > 0.3) raceAirborne = true;
+            if (raceAirborne && drone.position.y < 0.15 && speed < 0.3) {
                 finishRace();
             }
         }
@@ -3371,6 +3367,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
         // （抽成獨立函式，讓一鍵起飛與搖桿／鍵盤手動起飛共用同一套開賽流程）
         function startRaceRun() {
             raceState = 'racing';
+            raceAirborne = false;   // 這一趟還沒真正離地
             raceStartTime = performance.now();
             raceElapsedMs = 0;
             penaltySeconds = 0;

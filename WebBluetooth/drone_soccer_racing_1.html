@@ -980,8 +980,11 @@ window.PERF = (function () {
 //   tauAttitude    機身傾斜到目標角度的時間常數 (秒)；馬達越慢、傾斜越鈍，煞車也越容易滑過頭
 //   batterySag     整場（matchSeconds 秒）電池壓降造成的最大推力衰減比例
 //   gears          速度檔位：飛控限制的最大傾角、升降速度、偏航速度
-// 空氣阻力 = -(LINEAR_DRAG + QUAD_DRAG × 速度) × 速度向量：
-//   使無刷高速檔（傾角 55°）極速約 25 km/h、有刷高速檔（30°）約 15 km/h
+// 空氣阻力 = -(LINEAR_DRAG + QUAD_DRAG × 速度) × 速度向量（單位：牛頓）：
+//   LINEAR_DRAG 旋翼阻力：旋翼在水平移動時產生、與速度成正比的阻力，小型四軸的主要減速來源；
+//               放開搖桿後靠它在數秒內停下（無刷高速約滑 4.8m／4 秒、有刷低速約 1.9m／3.6 秒）
+//   QUAD_DRAG   機身與球籠的空氣阻力（與速度平方成正比），限制極速
+//   使無刷高速檔（傾角 55°）極速約 25 km/h、有刷高速檔（30°）約 13 km/h
 // ============================================================
 window.MOTOR = (function () {
     'use strict';
@@ -1009,7 +1012,7 @@ window.MOTOR = (function () {
             ]
         }
     };
-    const LINEAR_DRAG = 0.10, QUAD_DRAG = 0.075;
+    const LINEAR_DRAG = 0.36, QUAD_DRAG = 0.035;
     const PHYS_STEP = 1 / 480;   // 物理子步長：馬達延遲加上定高 PD 屬於較「硬」的動態，大步長會震盪
 
     const state = { type: 'brushed', gear: 0 };     // 預設有刷、低速檔
@@ -1517,6 +1520,8 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
         let raceStartTime = 0;
         let raceElapsedMs = 0;
         let penaltySeconds = 0;
+        // 這一趟是否已真正升空（高於 0.3m）：按下起飛的瞬間無人機還在地上，要先離地過，之後再觸地才算「降落」
+        let raceAirborne = false;
         let landedIncompleteNotified = false;
         // ==================== 穿越障礙競速賽：關卡資料結束 ====================
 
@@ -3180,7 +3185,8 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             const speed = drone.velocity.length();
             const cleared = nextExpectedGateIndex >= totalGates; // 必須依序穿越全部障礙才算完成
 
-            if (drone.position.y < 0.15 && speed < 0.3) {
+            if (drone.position.y > 0.3) raceAirborne = true;
+            if (raceAirborne && drone.position.y < 0.15 && speed < 0.3) {
                 if (!cleared) {
                     // 尚未完成所有關卡就降落 → 違規出局，立即終止比賽
                     finishRace();
@@ -3263,6 +3269,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
         // （抽成獨立函式，讓一鍵起飛與搖桿／鍵盤手動起飛共用同一套開賽流程）
         function startRaceRun() {
             raceState = 'racing';
+            raceAirborne = false;   // 這一趟還沒真正離地
             raceStartTime = performance.now();
             raceElapsedMs = 0;
             penaltySeconds = 0;
