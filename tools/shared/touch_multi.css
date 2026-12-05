@@ -5,7 +5,7 @@
 /* 觸控裝置（手機、平板）多人分割畫面版面：
    · 每位玩家的兩個虛擬搖桿放在「自己畫面」最底部的左右兩角，大小依該畫面的寬高盡量放大
      （用容器查詢單位 cqw／cqh：以每個玩家畫面為準，而不是整個螢幕）
-   · 該畫面的飛行數據移到兩個搖桿中間 */
+   · 顯示虛擬搖桿時隱藏該畫面的飛行數據，避免遮住球機 */
 html.touch-device [id$="-root"]:has([id$="-touchControls"]) { container-type: size; }
 html.touch-device [id$="-touchControls"] {
     display: flex !important;
@@ -27,20 +27,9 @@ html.touch-device [id$="-touchControls"] .joystick-zone > div {
     width: 40% !important; height: 40% !important;
     top: 50% !important; left: 50% !important; margin: -20% 0 0 -20% !important;
 }
-/* 飛行數據：放在兩個搖桿中間（窄的時候自動換行） */
+/* 飛行數據（速度／高度／油門）：顯示虛擬搖桿時隱藏，避免遮住球機 */
 html.touch-device [id$="-root"] footer,
-html.touch-device :has(+ [id$="-touchControls"]) {
-    position: absolute !important;
-    left: calc(min(40cqh, 31cqw, 12rem) + 12px) !important;
-    right: calc(min(40cqh, 31cqw, 12rem) + 12px) !important;
-    bottom: max(6px, env(safe-area-inset-bottom, 0px)) !important;
-    width: auto !important; min-width: 0 !important;
-    flex-wrap: wrap; justify-content: center; row-gap: 2px;
-}
-html.touch-device [id$="-root"] footer > div { min-width: 0 !important; width: 100% !important; }
-/* 遙測面板標題讓位（保留馬達／檔位／電量標籤） */
-html.touch-device [id$="-root"] footer > div > :first-child { flex-wrap: wrap; justify-content: center; gap: 2px 6px; }
-html.touch-device [id$="-root"] footer > div > :first-child > :first-child { display: none !important; }
+html.touch-device :has(+ [id$="-touchControls"]) { display: none !important; }
 /* 每個畫面的比賽計時：放到右搖桿上方 */
 html.touch-device [id$="-gameClockPanel"] {
     top: auto !important; left: auto !important; right: 6px !important;
@@ -58,11 +47,4 @@ html.touch-device [id$="-gameClockPanel"] {
 @container (max-width: 480px) {
     html.touch-device [id$="-gameUI"] > :first-child { flex-wrap: wrap; gap: 4px; }
     html.touch-device [id$="-root"] [class~="right-2"][class~="top-16"] { display: none !important; }
-    html.touch-device [id$="-root"] footer > div { padding: 4px 6px !important; gap: 2px !important; }
-    html.touch-device [id$="-root"] footer > div > :first-child > :not(:first-child):not(:nth-child(2)) { display: none !important; }
-    html.touch-device [id$="-root"] footer .grid { grid-template-columns: 1fr !important; gap: 0 !important; }
-    html.touch-device [id$="-root"] footer .grid > div { flex-direction: row !important; align-items: baseline; gap: 4px; }
-    html.touch-device [id$="-root"] footer .grid > div > :last-child { display: none !important; }
-    html.touch-device [id$="-root"] footer .text-base { font-size: 12px !important; line-height: 1.3 !important; }
-    html.touch-device [id$="-root"] footer > div > :first-child > :nth-child(2) { font-size: 9px !important; white-space: normal !important; text-align: center; }
 }
