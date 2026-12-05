@@ -2798,6 +2798,52 @@ function checkRingFrameCollision(rig) {
 }
 
 // AI 前鋒機與光環框架的碰撞（反彈），以及穿越藍方球門中心的計分判定
+// 任一無人機（AI 守門機、AI 前鋒機…）與所有球門的實體碰撞：圓環管與球門上方顯示器，推出並反彈
+// （與玩家機的球門碰撞相同的判定與彈性係數）。skipRing：已由專屬函式處理的球門——
+// AI 前鋒機的進攻目標球門另有「撞框後重新瞄準」的邏輯，這裡略過以免重複處理
+function collideWithGoals(ent, skipRing) {
+    if (!ent.mesh) return;
+    const R = RING_CENTER_RADIUS;
+    const threshold = RING_TUBE_RADIUS + DRONE_CAGE_RADIUS;
+    goalRings.forEach((ring) => {
+        if (ring === skipRing) return;
+        // 球門上方顯示器（球體對方塊）
+        if (ring.display) {
+            const c = ring.display.center, h = ring.display.half;
+            const dx = ent.position.x - THREE.MathUtils.clamp(ent.position.x, c.x - h.x, c.x + h.x);
+            const dy = ent.position.y - THREE.MathUtils.clamp(ent.position.y, c.y - h.y, c.y + h.y);
+            const dz = ent.position.z - THREE.MathUtils.clamp(ent.position.z, c.z - h.z, c.z + h.z);
+            const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (d < DRONE_CAGE_RADIUS && d > 1e-4) {
+                const nx = dx / d, ny = dy / d, nz = dz / d, push = DRONE_CAGE_RADIUS - d;
+                ent.position.x += nx * push; ent.position.y += ny * push; ent.position.z += nz * push;
+                const dot = ent.velocity.x * nx + ent.velocity.y * ny + ent.velocity.z * nz;
+                if (dot < 0) {
+                    ent.velocity.x -= 1.6 * dot * nx; ent.velocity.y -= 1.6 * dot * ny; ent.velocity.z -= 1.6 * dot * nz;
+                    createExplosion(ent.position.clone(), 0xfacc15);
+                }
+            }
+        }
+        // 圓環管：找出圓環中心線上離無人機最近的點，距離小於「管半徑＋球籠半徑」即相撞
+        const px = ent.position.x - ring.pos.x, py = ent.position.y - ring.pos.y, pz = ent.position.z - ring.pos.z;
+        const dXY = Math.sqrt(px * px + py * py);
+        if (dXY < 0.01) return;
+        const vx = px - R * px / dXY, vy = py - R * py / dXY, vz = pz;
+        const dist = Math.sqrt(vx * vx + vy * vy + vz * vz);
+        if (dist >= threshold || dist < 1e-6) return;
+        const nx = vx / dist, ny = vy / dist, nz = vz / dist, push = threshold - dist;
+        ent.position.x += nx * push; ent.position.y += ny * push; ent.position.z += nz * push;
+        const dot = ent.velocity.x * nx + ent.velocity.y * ny + ent.velocity.z * nz;
+        if (dot < 0) {
+            const restitution = 0.7;
+            ent.velocity.x -= (1 + restitution) * dot * nx;
+            ent.velocity.y -= (1 + restitution) * dot * ny;
+            ent.velocity.z -= (1 + restitution) * dot * nz;
+            createExplosion(ent.position.clone(), 0xfacc15);
+        }
+    });
+}
+
 function checkAttackerRingCollisions() {
     if (!attacker.mesh || !attacker.targetRing || attacker.altitudeState !== 'flying') return;
     const ring = attacker.targetRing;
@@ -3789,6 +3835,7 @@ function animate() {
     checkRingFrameCollision(D1);
     checkRingFrameCollision(D2);
     checkAttackerRingCollisions();
+    collideWithGoals(attacker, attacker.targetRing);   // AI 前鋒機與其他球門（進攻目標球門由上一行處理）
     checkAttackerVsDefenderCollisions();
     checkPlayerVsTeammateCollision();
     updateParticles(delta);
