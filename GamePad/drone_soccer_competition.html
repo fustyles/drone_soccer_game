@@ -979,8 +979,11 @@ window.PERF = (function () {
 //   tauAttitude    機身傾斜到目標角度的時間常數 (秒)；馬達越慢、傾斜越鈍，煞車也越容易滑過頭
 //   batterySag     整場（matchSeconds 秒）電池壓降造成的最大推力衰減比例
 //   gears          速度檔位：飛控限制的最大傾角、升降速度、偏航速度
-// 空氣阻力 = -(LINEAR_DRAG + QUAD_DRAG × 速度) × 速度向量：
-//   使無刷高速檔（傾角 55°）極速約 25 km/h、有刷高速檔（30°）約 15 km/h
+// 空氣阻力 = -(LINEAR_DRAG + QUAD_DRAG × 速度) × 速度向量（單位：牛頓）：
+//   LINEAR_DRAG 旋翼阻力：旋翼在水平移動時產生、與速度成正比的阻力，小型四軸的主要減速來源；
+//               放開搖桿後靠它在數秒內停下（無刷高速約滑 4.8m／4 秒、有刷低速約 1.9m／3.6 秒）
+//   QUAD_DRAG   機身與球籠的空氣阻力（與速度平方成正比），限制極速
+//   使無刷高速檔（傾角 55°）極速約 25 km/h、有刷高速檔（30°）約 13 km/h
 // ============================================================
 window.MOTOR = (function () {
     'use strict';
@@ -1008,7 +1011,7 @@ window.MOTOR = (function () {
             ]
         }
     };
-    const LINEAR_DRAG = 0.10, QUAD_DRAG = 0.075;
+    const LINEAR_DRAG = 0.36, QUAD_DRAG = 0.035;
     const PHYS_STEP = 1 / 480;   // 物理子步長：馬達延遲加上定高 PD 屬於較「硬」的動態，大步長會震盪
 
     const state = { type: 'brushed', gear: 0 };     // 預設有刷、低速檔
