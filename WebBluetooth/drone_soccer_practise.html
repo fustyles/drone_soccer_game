@@ -178,8 +178,8 @@
     <style>
 /* 觸控裝置（手機、平板）單人遊戲版面：
    · 兩個虛擬搖桿固定在畫面最底部的左右兩角，依螢幕大小盡量放大
-   · 橫向：遙測面板放在兩個搖桿中間，比賽計時放在右搖桿上方
-   · 直向：遙測面板放在搖桿上方，比賽計時放在兩個搖桿中間 */
+   · 顯示虛擬搖桿時隱藏底部遙測面板（速度／高度／油門），避免遮住球機
+   · 橫向：比賽計時放在右搖桿上方；直向：比賽計時放在兩個搖桿中間 */
 html.touch-device {
     --joy: min(36vh, 34vw, 13rem);
     --joy-edge: max(12px, env(safe-area-inset-left, 0px) + 8px);
@@ -200,15 +200,8 @@ html.touch-device #touchControls .joystick-zone { width: var(--joy) !important; 
 html.touch-device #touchControls .joystick-zone > div { width: 40% !important; height: 40% !important; }
 html.touch-device #touchControls .joystick-zone > span { font-size: calc(var(--joy) * 0.075) !important; letter-spacing: .05em; }
 
-/* 遙測面板 */
-html.touch-device footer {
-    position: fixed !important;
-    left: calc(var(--joy-edge) + var(--joy) + 12px); right: calc(var(--joy-edge) + var(--joy) + 12px);
-    bottom: var(--joy-bottom);
-    width: auto !important;
-    z-index: 30;
-}
-html.touch-device footer > div { min-width: 0 !important; width: 100% !important; }
+/* 遙測面板：觸控版面隱藏（佔版面太大會遮住球機） */
+html.touch-device footer { display: none !important; }
 /* 比賽計時：橫向放在右搖桿上方 */
 html.touch-device #gameClockPanel {
     position: fixed !important; top: auto !important; left: auto !important;
@@ -219,10 +212,6 @@ html.touch-device #gameClockPanel {
 
 /* 直向（手機直拿、平板直拿） */
 @media (orientation: portrait) {
-    html.touch-device footer {
-        left: var(--joy-edge); right: var(--joy-edge);
-        bottom: calc(var(--joy-bottom) + var(--joy) + 10px);
-    }
     html.touch-device #gameClockPanel {
         right: auto !important; left: 50% !important;
         bottom: calc(var(--joy-bottom) + var(--joy) / 2) !important;
