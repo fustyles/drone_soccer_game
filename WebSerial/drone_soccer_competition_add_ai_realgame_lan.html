@@ -1174,6 +1174,77 @@ window.MOTOR = (function () {
 })();
 </script>
 <!-- shared:motor:end -->
+<!-- shared:goal-view:begin 共用區塊（由 tools/sync_shared.py 從 tools/shared/goal_view.js 產生，請勿直接修改） -->
+<script>
+// ============================================================
+// GOAL_VIEW：避免球門擋住球機的兩個畫面輔助（每個玩家畫面各自計算）
+//   1. fade(rings, 鏡頭位置)：鏡頭靠近球門時，整座球門（圓環＋內嵌記分板）逐漸變半透明，
+//      越近越透明（最低 FADE_MIN），可透過球門看到球機；reset(rings) 恢復不透明
+//   2. xray([[無人機, 隊伍], …])：球機被任何東西（球門、框架、其他球機）擋住時，
+//      在被擋住的位置畫出隊伍色的透視輪廓；沒被擋住時完全不顯示（只在「比前方物體更遠」處繪製）
+// ============================================================
+window.GOAL_VIEW = (function () {
+    'use strict';
+    const FADE_FAR = 1.4;    // 鏡頭離球門中心這麼近時開始變淡（公尺）
+    const FADE_NEAR = 0.6;   // 這麼近時降到最透明
+    const FADE_MIN = 0.25;   // 最透明時的不透明度
+    const TEAM_XRAY = { red: 0xff5a6e, blue: 0x5aa9ff };
+    const XRAY_DEFAULT = 0x67e8f9;
+    let xrayGeo = null;
+
+    // 一座球門的所有材質（圓環與記分板外殼、螢幕）；第一次使用時改成可透明（不透明度 1 時外觀不變）
+    function goalMaterials(ring) {
+        if (ring.__fadeMats) return ring.__fadeMats;
+        const list = [];
+        const add = (o) => {
+            if (!o.material) return;
+            (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+                if (list.indexOf(m) < 0) { m.transparent = true; list.push(m); }
+            });
+        };
+        if (ring.mesh) ring.mesh.traverse(add);
+        if (ring.display && ring.display.group) ring.display.group.traverse(add);
+        ring.__fadeMats = list;
+        return list;
+    }
+    function setGoalOpacity(ring, opacity) {
+        goalMaterials(ring).forEach(m => { m.opacity = opacity; });
+    }
+    function fade(rings, camPos) {
+        rings.forEach(ring => {
+            const d = camPos.distanceTo(ring.pos);
+            const t = Math.min(1, Math.max(0, (d - FADE_NEAR) / (FADE_FAR - FADE_NEAR)));
+            setGoalOpacity(ring, FADE_MIN + (1 - FADE_MIN) * t);
+        });
+    }
+    function reset(rings) {
+        rings.forEach(ring => setGoalOpacity(ring, 1));
+    }
+
+    // 透視輪廓：比球籠略小的球體，只在「被其他物體擋住」的像素繪製（GreaterDepth），永遠畫在最後
+    function xray(pairs) {
+        if (!xrayGeo) xrayGeo = new THREE.SphereGeometry(0.085, 20, 14);
+        pairs.forEach(([ent, team]) => {
+            if (!ent || !ent.mesh) return;
+            let m = ent.mesh.userData.xray;
+            if (!m) {
+                const mat = new THREE.MeshBasicMaterial({ color: XRAY_DEFAULT, transparent: true, opacity: 0.55,
+                                                          depthFunc: THREE.GreaterDepth,
+                                                          depthWrite: false, toneMapped: false });
+                m = new THREE.Mesh(xrayGeo, mat);
+                m.renderOrder = 999;
+                m.castShadow = false; m.receiveShadow = false;
+                ent.mesh.add(m);
+                ent.mesh.userData.xray = m;
+            }
+            m.material.color.setHex(TEAM_XRAY[team] || XRAY_DEFAULT);
+        });
+    }
+
+    return { fade, reset, xray, FADE_FAR, FADE_NEAR, FADE_MIN };
+})();
+</script>
+<!-- shared:goal-view:end -->
 <!-- shared:models:begin 共用區塊（由 tools/sync_shared.py 從 tools/shared/models.js 產生，請勿直接修改） -->
 <script>
 // ============================================================
@@ -3727,15 +3798,16 @@ function prepareRenderFor(rig) {
     const hideOwn = !(rig.pilotBack > 0) && pilotBack < 0.3 && (v === 'center' || v === 'left' || v === 'right');
     RING_LIST.forEach(r => {
         setGoalVisible(r, !(hideOwn && r.team === rig.team));
-        // 鏡頭貼近球門顯示器（例如追蹤視角從己方球門後方跟拍）時暫時不畫它，避免整個畫面被顯示器擋住
-        if (r.display && r.display.group.visible) r.display.group.visible = rig.camera.position.distanceTo(r.display.center) > 0.9;
     });
+    GOAL_VIEW.fade(RING_LIST, rig.camera.position);   // 鏡頭靠近的球門（圓環＋記分板）變半透明，可看到後方的球機
+    GOAL_VIEW.xray(RIGS.map(r => [r, r.team]));   // 球機被擋住時顯示隊伍色透視輪廓
 }
 // 效能：把各視窗暫時隱藏的物件全部恢復顯示（每格算陰影前呼叫，讓陰影不受任何一個視窗的隱藏影響）
 function restoreViewVisibility() {
     HUMAN_RIGS.forEach(r => { if (r.mesh) r.mesh.visible = true; });
     setEndNetsVisible(0);
     RING_LIST.forEach(r => setGoalVisible(r, true));
+    GOAL_VIEW.reset(RING_LIST);
 }
 
 // ---------------- 音效 ----------------
