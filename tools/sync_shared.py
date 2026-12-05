@@ -30,6 +30,7 @@ BLOCKS = {
     'touch-multi':  ('touch_multi.css',   'style'),
     'perf':         ('perf.js',           'script'),
     'motor':        ('motor.js',          'script'),
+    'goal-view':    ('goal_view.js',      'script'),
     'models':       ('models.js',         'script'),
     'tailwind':     ('tailwind.css',      'style'),
 }
