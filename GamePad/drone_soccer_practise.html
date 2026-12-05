@@ -1512,6 +1512,9 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             { pos: new THREE.Vector3(0, GOAL_HEIGHT, 2.25), color: 0x3b82f6, team: 'blue', passes: 0, size: RING_CENTER_RADIUS * 2, lastPassTime: 0, forwardSign: 1, prevSide: null }   // 藍色方框球門線正上方，高度置中；正向穿越方向為 +Z（由場地中央飛向藍方球門外）
         ];
         let score = 0;
+        // 得分後須「整機」退回中線另一側（球心距中線 ≥ 護籠半徑）才能再次得分，與正式比賽規則相同
+        let readyToScore = true;
+        let lastScoreSide = 0;   // 上次得分的球門在場地哪一端（+1／-1）
         let particles = [];
 
         // 5. 雙搖桿手把輸入
@@ -2729,12 +2732,21 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
         const GOAL_DISPLAY_HALF_T = RING_TUBE_RADIUS;                           // 外殼半厚度（與圓管同厚，補滿圓環頂端的缺口）
         const goalDisplayFlashUntil = { red: 0, blue: 0 };
 
+        // 得分後整機退回中線另一側（遠離剛得分的球門那一半）即恢復得分資格
+        function checkReturnPastCenter() {
+            if (readyToScore || !drone.mesh) return;
+            if (drone.position.z * lastScoreSide <= -DRONE_CAGE_RADIUS) {
+                readyToScore = true;
+                showSystemNotification("已完整退回中線另一側 - 可再次得分");
+            }
+        }
+
         function drawGoalDisplay(ring) {
             const gd = ring.display;
             if (!gd) return;
             const passes = ring.passes || 0;
             const flashing = performance.now() < goalDisplayFlashUntil[ring.team];
-            const key = [ring.team, passes, score, flashing].join('|');
+            const key = [ring.team, passes, score, flashing, readyToScore].join('|');
             if (gd.key === key) return;
             gd.key = key;
 
@@ -2778,8 +2790,8 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             g.fillStyle = 'rgba(148,163,184,0.15)';
             g.fillRect(0, H - 40, W, 40);
             g.font = 'bold 22px "Noto Sans TC","Microsoft JhengHei",sans-serif';
-            g.fillStyle = '#34d399';
-            g.fillText(`總計穿越 ${score} 次`, W / 2, H - 20);
+            g.fillStyle = readyToScore ? '#34d399' : '#f87171';
+            g.fillText(readyToScore ? `總計穿越 ${score} 次 · 可以得分` : `總計 ${score} 次 · 須先退回中線另一側`, W / 2, H - 20);
             gd.texture.needsUpdate = true;
         }
         function updateGoalDisplays() { goalRings.forEach(drawGoalDisplay); }
@@ -3345,8 +3357,12 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
                 if (ring.pendingForward && clearedBack) {
                     ring.pendingForward = false;
                     const currentTime = clock.getElapsedTime();
-                    if (!ring.lastPassTime || (currentTime - ring.lastPassTime > 1.5)) {
+                    if (!readyToScore) {
+                        showSystemNotification("須先整機退回中線另一側，才能再次得分");
+                    } else if (!ring.lastPassTime || (currentTime - ring.lastPassTime > 1.5)) {
                         ring.lastPassTime = currentTime;
+                        readyToScore = false;   // 得分後鎖定，須先退回中線另一側
+                        lastScoreSide = Math.sign(ring.pos.z);
                         score++;
                         ring.passes = (ring.passes || 0) + 1;
 
@@ -3595,6 +3611,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             pollGamepad();
             updateDronePhysics(delta);
             checkRingCollisions();
+            checkReturnPastCenter();
             updateParticles(delta);
             updateCamera(delta);
             updateDroneSound();
@@ -3620,6 +3637,8 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             drone.gpAltArmed = false;
 
             score = 0;
+            readyToScore = true;
+            lastScoreSide = 0;
             goalRings.forEach(ring => {
                 ring.lastPassTime = 0;
                 ring.prevSide = null; // 重置方向追蹤，避免沿用重設前的側邊狀態
