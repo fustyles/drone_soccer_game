@@ -45,6 +45,8 @@ FOLDERS = [
     ('Keyboard', '鍵盤／觸控版', '用鍵盤玩；平板、手機會自動顯示虛擬搖桿',
      '電腦鍵盤，或平板／手機觸控',
      ['任何新版瀏覽器都能玩（Chrome、Edge、Safari、Firefox）',
+      '虛擬搖桿的出現時機：用手機、平板（含 iPad）開啟時自動出現在畫面最底部左右兩角（左搖桿：上推上升、下拉下降、左右偏航旋轉；'
+      '右搖桿：前後左右移動），同時隱藏底部的飛行數據面板，避免擋住球機；用電腦開啟時（含以滑鼠操作的觸控筆電）不顯示，改用鍵盤操控',
       '多人同機對戰時，所有玩家共用同一個鍵盤，各用一組按鍵',
       '區網連線版需要下載整個資料夾到電腦執行（見下方說明）']),
     ('GamePad', 'USB 手把版', '用一般遊戲手把（Xbox、PS 或副廠 USB 手把）',
@@ -55,6 +57,9 @@ FOLDERS = [
     ('WebBluetooth', '藍牙控制板版', 'PS2 手把接在控制板上，經藍牙（BLE UART）傳給網頁',
      '控制板（ESP32、HM-10、JDY 等 BLE 透傳模組）＋ PS2 手把',
      ['需使用 Chrome 或 Edge（電腦或 Android）；iPhone／iPad 不支援 Web Bluetooth',
+      '控制板經藍牙 UART（BLE 透傳，例如 ESP32 的 Nordic UART 服務、HM-10／JDY 模組的 FFE0／FFE1）送出「左X,左Y,右X,右Y」（0～255）；'
+      '每筆可用換行結尾，也可以一次通知送一筆不加換行',
+      '只支援 BLE 低功耗藍牙，HC-05／HC-06 這類傳統藍牙模組無法使用',
       '進入遊戲後點「手把」→「連接控制板」選擇裝置',
       'PS2 手把需開啟 ANALOG 類比模式（紅燈亮）']),
     ('WebSerial', '序列埠控制板版', 'PS2 手把接在控制板上，經 USB 序列埠傳給網頁',
@@ -63,6 +68,69 @@ FOLDERS = [
       '控制板每行送出「左X,左Y,右X,右Y」（0～255），傳輸速率 115200',
       'PS2 手把需開啟 ANALOG 類比模式（紅燈亮）']),
 ]
+# PS2 控制板範例程式（PS2 資料夾）：(資料夾, 說明, 接腳)
+PS2_EXAMPLES = {
+    'WebBluetooth': [('PS2/PS2_WebBluetooth/WebBluebooth_PS2_droneSoccer_ESP32/', 'ESP32：藍牙 BLE（Nordic UART，裝置名稱 DroneSoccer）',
+                      'DAT 19、CMD 23、SEL 5、CLK 18')],
+    'WebSerial': [('PS2/PS2_WebSerial/WebSerial_PS2_droneSoccer_ESP32/', 'ESP32：USB 序列埠 115200', 'DAT 19、CMD 23、SEL 5、CLK 18'),
+                  ('PS2/PS2_WebSerial/WebSerial_PS2_droneSoccer_UNO/', 'Arduino UNO：USB 序列埠 115200', 'DAT 12、CMD 11、SEL 10、CLK 13')],
+}
+PS2_PROMPTS = {'WebBluetooth': 'PS2/PS2_WebBluetooth/Claude 改寫遊戲提示詞.txt', 'WebSerial': 'PS2/PS2_WebSerial/Claude 改寫遊戲提示詞.txt'}
+PS2_FILES = '每個範例資料夾內有 .ino（Arduino 程式，需安裝 PS2X_lib 函式庫）、.xml（積木程式檔，可匯入積木編輯器）、.png（積木程式截圖）'
+DATA_FORMAT = [
+    '每筆資料：左X,左Y,右X,右Y（文字，逗號分隔），範例程式每 10 毫秒送一筆',
+    'X：0（左）～127（中）～255（右）；Y：0（上）～128（中）～255（下）',
+    '左搖桿：上下控制升降、左右偏航旋轉；右搖桿：前後左右移動',
+]
+# PS2 無線接收器轉接板 ↔ 開發板接線（PS2/PS2_手把接線對照表.xlsx）
+WIRING_FILE = 'PS2/PS2_手把接線對照表.xlsx'
+WIRING_HEAD = ['開發板', 'GND', 'VCC', 'DAT (MISO、DATA)', 'CMD (MOSI)', 'CS (SS、ATT)', 'CLK']
+WIRING = [
+    ['NodeMCU-32S（ESP32）', 'GND', '5V', '19', '23', '5', '18'],
+    ['Web:Bit', 'GND', '3V3', '14', '15', '16', '13'],
+    ['Arduino UNO', 'GND', '5V', '12', '11', '10', '13'],
+    ['Arduino NANO', 'GND', '5V', 'D12 (PB4)', 'D11 (PB3)', 'D10 (PB2)', 'D13 (PB5)'],
+    ['Raspberry Pi Pico W', 'GND', '3V3 (OUT)', 'GP16', 'GP19', 'GP17', 'GP18'],
+    ['BBC micro:bit', 'GND', '3V', 'P14', 'P15', 'P16', 'P13'],
+]
+WIRING_PINS = [
+    'DAT：手把 → 開發板的資料線（對應 SPI 的 MISO）',
+    'CMD：開發板 → 手把的命令線（對應 SPI 的 MOSI）',
+    'CS：選取手把（又稱 SS、ATT；範例程式裡叫 PS2_SEL）',
+    'CLK：時脈線（對應 SPI 的 SCK）',
+    'VCC、GND：電源。VCC 依上表接 5V 或 3.3V（Web:Bit、Pico W、micro:bit 接 3.3V）；GND 一定要接，否則訊號不穩',
+    'BBC micro:bit 的預設 SPI 腳位是 P13（SCK）、P14（MISO）、P15（MOSI）；CS 由程式用一般數位腳位控制（拉低代表選取），常用 P16。'
+    'micro:bit 腳位在金手指邊緣，需搭配擴充板才好接杜邦線',
+]
+WIRING_STEPS = [
+    '開發板先拔掉 USB 斷電，再依上表用杜邦線把轉接板接到開發板，接好後把 PS2 無線接收器插上轉接板',
+    'Arduino IDE 安裝 PS2X_lib 函式庫，開啟 PS2 資料夾內對應的範例程式（ESP32 或 UNO）',
+    '使用其他開發板時，把程式開頭 PS2_DAT、PS2_CMD、PS2_SEL、PS2_CLK 四行改成上表的腳位編號（NANO 與 UNO 相同；Pico W 寫 GP 後面的數字）。'
+    'micro:bit 沒有附範例程式，接線照上表，讀取程式需另外撰寫（例如在 MakeCode 加入 PS2 手把擴充功能），送出的資料格式要與下方相同',
+    '上傳程式後打開 PS2 手把電源，等手把與接收器配對完成（指示燈由閃爍變恆亮），再按 ANALOG 鍵讓紅燈亮起（類比模式）',
+    '打開序列埠監控視窗（115200）確認：出現「連接成功」表示開發板已讀到接收器。序列埠版範例接著會一直送出 4 個數字，推動搖桿時數字跟著變化；'
+    '藍牙版範例的搖桿數值只經藍牙送出，監控視窗不會出現數字，直接開遊戲連接即可',
+    '確認後關閉序列埠監控視窗（序列埠版遊戲才能開啟同一個序列埠），再開遊戲連接控制板',
+]
+WIRING_FAQ = [
+    '監控視窗一直出現「重啟開發板」：開發板讀不到接收器，檢查 4 條訊號線是否接錯或鬆脫、GND 與 VCC 是否接上',
+    '數字都不會變：手把還沒配對，或沒有開啟 ANALOG 類比模式（紅燈沒亮）',
+    '序列埠版遊戲顯示序列埠已被開啟：先關閉 Arduino IDE 的序列埠監控視窗或其他開著遊戲的分頁',
+    '藍牙版找不到裝置：確認 ESP32 已上傳藍牙版範例（裝置名稱 DroneSoccer），或在連接畫面勾選「顯示所有藍牙裝置」',
+]
+
+EXTEND_NOTES = [
+    '控制板可以在 4 個搖桿值後面再加欄位，例如把「左X,左Y,右X,右Y」擴充為「左X,左Y,右X,右Y,R1,R2」（按鈕按下送 1、放開送 0）',
+    '遊戲只讀前 4 個搖桿值，後面多出來的欄位會自動略過，不會被當成錯誤資料，所以先改控制板程式也不影響現有遊戲',
+    '要讓 R1 起飛、R2 降落，除了控制板程式，也要修改遊戲網頁讀取第 5、6 個值：可把 PS2 資料夾內「Claude 改寫遊戲提示詞.txt」'
+    '的資料格式改成擴充後的格式，再加上按鈕要做的動作，連同遊戲網頁一起交給 Claude 改寫',
+]
+EXTEND_ARDUINO = ('Serial.println(String(ps2x.Analog(PSS_LX)) + "," + String(ps2x.Analog(PSS_LY)) + "," +\n'
+                  '               String(ps2x.Analog(PSS_RX)) + "," + String(ps2x.Analog(PSS_RY)) + "," +\n'
+                  '               String(ps2x.Button(PSB_R1) ? 1 : 0) + "," + String(ps2x.Button(PSB_R2) ? 1 : 0));')
+EXTEND_PROMPT = ('資料格式擴充為：左X,左Y,右X,右Y,R1,R2。R1、R2 是按鈕，按下為 1、放開為 0。'
+                 'R1 由 0 變成 1 時一鍵起飛，R2 由 0 變成 1 時一鍵降落。舊的 4 個值格式仍要能使用。')
+
 LAN_NOTES = [
     '區網連線版不能直接從網路開啟（瀏覽器會擋下網頁連到區網內的電腦），請下載整個資料夾到每台電腦，在本機開啟網頁',
     '主機電腦執行該資料夾內的 start_lan_server.bat（需要 Python 3），其他電腦輸入主機畫面上顯示的位址',
@@ -138,6 +206,19 @@ section.folder { margin-top:56px; scroll-margin-top:16px; }
 .card .f { display:block; margin-top:8px; font-size:11px; color:var(--dim); overflow-wrap:anywhere; }
 .lan-note { margin:6px 0 12px; padding:10px 14px; border-radius:10px; background:rgba(167,139,250,.08); border:1px solid rgba(167,139,250,.3); font-size:13.5px; color:#ddd6fe; }
 .lan-note ul { margin:0; padding-left:18px; }
+.board { margin:10px 0 4px; padding:10px 16px; border-radius:12px; background:rgba(34,211,238,.06); border:1px solid rgba(34,211,238,.28); font-size:14px; color:var(--muted); }
+.board summary { cursor:pointer; color:#67e8f9; font-weight:700; }
+.board h4 { margin:12px 0 4px; color:var(--gold); font-size:14px; }
+.board ul { margin:0; padding-left:18px; }
+.board p { margin:6px 0; }
+.board a { color:#67e8f9; }
+.board ol { margin:0; padding-left:20px; }
+.board .tbl { overflow-x:auto; margin:4px 0 8px; }
+.board table { border-collapse:collapse; font-size:13px; white-space:nowrap; }
+.board th, .board td { border:1px solid var(--line); padding:4px 10px; text-align:center; }
+.board th { color:#e2e8f0; background:rgba(2,6,23,.5); }
+.board td:first-child { text-align:left; color:#e2e8f0; }
+.board pre { margin:4px 0; padding:8px 10px; border-radius:8px; background:rgba(2,6,23,.7); white-space:pre-wrap; word-break:break-all; font-size:12.5px; color:#e2e8f0; }
 .top { display:inline-block; margin-top:14px; font-size:13px; color:var(--dim); text-decoration:none; }
 .top:hover { color:var(--accent); }
 footer { margin:70px 0 30px; padding-top:18px; border-top:1px solid var(--line); text-align:center; color:var(--dim); font-size:13px; }
@@ -177,6 +258,21 @@ def section(folder):
            f'<span class="lead">{esc(lead)}</span></div>',
            '<dl class="need"><dt>需要</dt><dd>' + esc(need) + '</dd><dt>注意</dt><dd><ul>'
            + ''.join(f'<li>{esc(x)}</li>' for x in notes) + '</ul></dd></dl>']
+    if key in PS2_EXAMPLES:
+        ex = ''.join(f'<li><a href="{esc(d)}">{esc(t)}</a>（PS2 接腳 {esc(pin)}）</li>' for d, t, pin in PS2_EXAMPLES[key])
+        out.append('<details class="board"><summary>控制板範例程式、資料格式與擴充說明</summary>'
+                   f'<h4>範例程式（PS2 資料夾）</h4><ul>{ex}</ul><p>{esc(PS2_FILES)}。'
+                   f'另附 <a href="{esc(PS2_PROMPTS[key])}">Claude 改寫遊戲提示詞.txt</a>：請 Claude 修改遊戲支援控制板時使用的說明。</p>'
+                   f'<h4>PS2 無線接收器轉接板接線（<a href="{esc(WIRING_FILE)}">接線對照表.xlsx</a>）</h4>'
+                   '<div class="tbl"><table><tr>' + ''.join(f'<th>{esc(h)}</th>' for h in WIRING_HEAD) + '</tr>'
+                   + ''.join('<tr>' + ''.join(f'<td>{esc(c)}</td>' for c in r) + '</tr>' for r in WIRING) + '</table></div>'
+                   '<ul>' + ''.join(f'<li>{esc(x)}</li>' for x in WIRING_PINS) + '</ul>'
+                   '<h4>接線與測試步驟</h4><ol>' + ''.join(f'<li>{esc(x)}</li>' for x in WIRING_STEPS) + '</ol>'
+                   '<h4>常見問題</h4><ul>' + ''.join(f'<li>{esc(x)}</li>' for x in WIRING_FAQ) + '</ul>'
+                   '<h4>資料格式</h4><ul>' + ''.join(f'<li>{esc(x)}</li>' for x in DATA_FORMAT) + '</ul>'
+                   '<h4>擴充資料（例如 R1 起飛、R2 降落）</h4><ul>' + ''.join(f'<li>{esc(x)}</li>' for x in EXTEND_NOTES) + '</ul>'
+                   f'<p>Arduino 送出範例：</p><pre class="mono">{esc(EXTEND_ARDUINO)}</pre>'
+                   f'<p>提示詞補充範例：</p><pre class="mono">{esc(EXTEND_PROMPT)}</pre></details>')
     for gid, gname, gsub in GROUPS:
         games = [g for g in GAMES if g[5] == gid and exists(key, g[0])]
         if not games:
@@ -265,6 +361,26 @@ def build_readme(count):
         if gid == 'lan':
             L += [''] + [f'- {x}' for x in LAN_NOTES]
         L.append('')
+    L += ['## PS2 控制板範例程式（PS2 資料夾）', '',
+          '藍牙控制板版與序列埠控制板版需要一塊控制板讀取 PS2 手把，再把搖桿值傳給遊戲網頁。[PS2/](PS2/) 資料夾內附範例程式：', '',
+          '| 範例 | 用於 | PS2 接腳 |', '|---|---|---|']
+    for k in ('WebBluetooth', 'WebSerial'):
+        for d, t, pin in PS2_EXAMPLES[k]:
+            L.append(f'| [{d.rstrip("/").split("/")[-1]}]({d.replace(" ", "%20")}) | {t} | {pin} |')
+    L += ['', f'- {PS2_FILES}',
+          '- 各資料夾另附「Claude 改寫遊戲提示詞.txt」：請 Claude 修改遊戲網頁支援控制板時使用的說明', '',
+          f'### PS2 無線接收器轉接板接線', '',
+          f'PS2 無線接收器插在轉接板上，轉接板用 6 條線接到開發板（完整表格：[接線對照表.xlsx]({WIRING_FILE.replace(" ", "%20")})）：', '',
+          '| ' + ' | '.join(WIRING_HEAD) + ' |', '|' + '---|' * len(WIRING_HEAD)] + [
+          '| ' + ' | '.join(r) + ' |' for r in WIRING] + [''] + [f'- {x}' for x in WIRING_PINS] + [
+          '', '### 接線與測試步驟', ''] + [f'{i}. {x}' for i, x in enumerate(WIRING_STEPS, 1)] + [
+          '', '### 常見問題', ''] + [f'- {x}' for x in WIRING_FAQ] + [
+          '', '### 資料格式', ''] + [f'- {x}' for x in DATA_FORMAT] + [
+          '- 序列埠：傳輸速率 115200，每筆以換行結尾（`Serial.println`）',
+          '- 藍牙：BLE UART 以通知（notify）送出，每筆可用換行結尾，也可以一次通知送一筆', '',
+          '### 擴充資料（例如 R1 起飛、R2 降落）', ''] + [f'- {x}' for x in EXTEND_NOTES] + [
+          '', 'Arduino 送出範例（序列埠版；藍牙版把同樣的字串交給 `characteristicTX->setValue()` 後 `notify()`）：', '',
+          '```cpp', EXTEND_ARDUINO, '```', '', '提示詞補充範例：', '', '```text', EXTEND_PROMPT, '```', '']
     L += ['## 共通操控（鍵盤）', '',
           '| 按鍵 | 功能 |', '|---|---|',
           '| W／S | 油門上升／下降（放開維持高度） |', '| A／D | 向左／向右偏航旋轉 |', '| 方向鍵 | 前進、後退、左右側滾 |',
@@ -278,6 +394,7 @@ def build_readme(count):
           'GamePad/         USB 手把版（另含「手把橋接」程式、UsbTreeView）',
           'WebBluetooth/    藍牙控制板版',
           'WebSerial/       序列埠控制板版',
+          'PS2/             PS2 手把控制板範例程式（藍牙 ESP32；序列埠 ESP32、Arduino UNO）、接線對照表與 Claude 改寫遊戲提示詞',
           '  └ lib/three/   每個版本資料夾各一份 three.js r128',
           'tools/           維護用程式（共用程式同步、圖示、樣式、連線版與本頁產生器）',
           '維護說明.md       開發與維護說明', '```', '',
