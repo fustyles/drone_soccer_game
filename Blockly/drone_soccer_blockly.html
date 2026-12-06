@@ -268,8 +268,11 @@
         /* Blockly 細節 */
         /* 共用 tailwind 的 svg{display:block} 會蓋過 Blockly 用 display="none" 隱藏的元素（例如彈出清單的捲軸），這裡改回來 */
         svg[display="none"], g[display="none"] { display: none !important; }
-        .blocklyToolboxDiv { padding-top: 6px; }
-        .blocklyTreeLabel { font-weight: 700; }
+        .blocklyToolboxCategoryLabel { font-weight: 700; }
+        /* 目錄圖示靠左緊排（覆蓋外掛的左內距） */
+        .blocklyToolbox .blocklyToolboxCategory { height: auto !important; min-height: 50px; padding: 5px 10px 5px 6px !important; box-sizing: border-box; }
+        .blocklyToolbox .blocklyToolboxCategory img { display: block; margin-right: 4px; }
+        .blocklyToolbox .blocklyToolboxCategory input[type="checkbox"] { margin: 0 8px 0 10px; }
 
         /* 窄螢幕／直向：上方 3D、下方積木 */
         @media (max-width: 900px), (orientation: portrait) and (max-width: 1100px) {
@@ -1308,15 +1311,17 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
     <script src="scenes/outdoor_city.js"></script>
     <script src="scenes/indoor_basic.js"></script>
 
-    <!-- Blockly 10.4.3：先讀同資料夾的 lib/blockly/，讀不到就改從網路載入 -->
+    <!-- Blockly 12.3.1（離線：全部讀同資料夾的 lib/blockly/，不使用網路連結） -->
     <script src="lib/blockly/blockly_compressed.js"></script>
-    <script>window.__blocklyLocal = !!window.Blockly; window.Blockly || document.write('<script src="https://cdn.jsdelivr.net/npm/blockly@10.4.3/blockly_compressed.js"><\/script>');</script>
     <script src="lib/blockly/blocks_compressed.js"></script>
-    <script>(window.Blockly && Blockly.libraryBlocks) || document.write('<script src="https://cdn.jsdelivr.net/npm/blockly@10.4.3/blocks_compressed.js"><\/script>');</script>
     <script src="lib/blockly/javascript_compressed.js"></script>
-    <script>(window.javascript && javascript.javascriptGenerator) || document.write('<script src="https://cdn.jsdelivr.net/npm/blockly@10.4.3/javascript_compressed.js"><\/script>');</script>
     <script src="lib/blockly/msg/zh-hant.js"></script>
-    <script>(window.Blockly && Blockly.Msg && Blockly.Msg.LOGIC_BOOLEAN_TRUE === '真') || document.write('<script src="https://cdn.jsdelivr.net/npm/blockly@10.4.3/msg/zh-hant.js"><\/script>');</script>
+    <!-- 連續工具箱外掛（ContinuousToolbox，作者：法蘭斯）-->
+    <script src="plugin/ContinuousToolbox/ContinuousCategory.js"></script>
+    <script src="plugin/ContinuousToolbox/ContinuousMetrics.js"></script>
+    <script src="plugin/ContinuousToolbox/ContinuousFlyout.js"></script>
+    <script src="plugin/ContinuousToolbox/ContinuousToolbox.js"></script>
+    <script src="plugin/ContinuousToolbox/ContinuousMetricsFlyout.js"></script>
 
 <script>
 'use strict';
@@ -2835,7 +2840,7 @@ function defineBlocks() {
     Blockly.defineBlocksWithJsonArray([
         { type: 'program_start', message0: '▶ 按下「執行程式」時', nextStatement: null, colour: '#e11d74', tooltip: '程式從這裡開始往下執行。可以放好幾個，每個都是一個獨立的腳本，按下執行後同時開始（例如一個讓人物移動、一個讓無人機追蹤）。變數各腳本共用；兩個腳本都下飛行指令時，以後下的為準' },
         // 起降
-        { type: 'set_start', message0: '設定起飛位置 X %1 Y %2 機頭航向 %3 度', args0: [{ type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'H', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_FLY, tooltip: '放在程式最前面：按下執行時無人機會放到這個位置的地面上。沒有這個積木時，預設從場地中央 (0, 0)、機頭朝北開始。這裡也是「回到起飛位置」的目的地。場地 X：-1.5（西）～1.5（東），Y：-3（南）～3（北）' },
+        { type: 'set_start', message0: '設定起飛位置 X %1 Y %2 機頭航向（度）%3', args0: [{ type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'H', check: 'Number' }], inputsInline: false, previousStatement: null, nextStatement: null, colour: C_FLY, tooltip: '放在程式最前面：按下執行時無人機會放到這個位置的地面上。沒有這個積木時，預設從場地中央 (0, 0)、機頭朝北開始。這裡也是「回到起飛位置」的目的地。場地 X：-1.5（西）～1.5（東），Y：-3（南）～3（北）' },
         { type: 'go_home', message0: '回到起飛位置 速度 %1 m/s 然後 %2', args0: [{ type: 'input_value', name: 'SPEED', check: 'Number' }, { type: 'field_dropdown', name: 'MODE', options: [['降落', 'land'], ['懸停', 'hover']] }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_FLY, tooltip: '直線飛回起飛位置上空（預判慣性煞停），轉回起飛時的機頭方向，再降落或懸停' },
         { type: 'drone_takeoff', message0: '起飛 到 %1 公尺', args0: [{ type: 'input_value', name: 'H', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_FLY, tooltip: '自動起飛並以氣壓定高停在指定高度（0.3～2.6 m）' },
         { type: 'drone_land', message0: '降落', previousStatement: null, nextStatement: null, colour: C_FLY, tooltip: '先煞停，再緩慢降落到地面並關閉馬達' },
@@ -2845,12 +2850,12 @@ function defineBlocks() {
         { type: 'drone_hover', message0: '懸停 %1 秒', args0: [{ type: 'input_value', name: 'SEC', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_FLY, tooltip: '主動煞停並原地懸停' },
         { type: 'drone_brake', message0: '煞停（等到完全停住）', previousStatement: null, nextStatement: null, colour: C_FLY, tooltip: '反向傾斜把水平速度降到 0' },
         // 移動
-        { type: 'move_dir_time', message0: '往 %1 移動 速度 %2 m/s 持續 %3 秒 結束後 %4', args0: [{ type: 'field_dropdown', name: 'DIR', options: DIRS_H }, { type: 'input_value', name: 'SPEED', check: 'Number' }, { type: 'input_value', name: 'TIME', check: 'Number' }, { type: 'field_dropdown', name: 'END', options: [['煞停', 'brake'], ['放開搖桿滑行', 'coast']] }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_MOVE, tooltip: '以機頭方向為準。速度控制會自動抵銷空氣阻力；「滑行」會馬上執行下一個積木，機體靠慣性繼續滑' },
-        { type: 'move_dir_dist', message0: '往 %1 移動 %2 公尺 速度 %3 m/s 停止方式 %4', args0: [{ type: 'field_dropdown', name: 'DIR', options: DIRS_H }, { type: 'input_value', name: 'DIST', check: 'Number' }, { type: 'input_value', name: 'SPEED', check: 'Number' }, { type: 'field_dropdown', name: 'STOP', options: [['主動煞停（預判慣性）', 'brake'], ['提前放桿滑行（預判慣性）', 'coast'], ['到點不減速（會衝過頭）', 'overshoot']] }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_MOVE, tooltip: '主動煞停：依煞車距離提前減速；提前放桿：在剩餘距離等於滑行距離時放開搖桿；到點不減速：用來觀察慣性。完成後在下方記錄實際距離與誤差' },
-        { type: 'move_to_xy', message0: '飛到場地座標 X %1 Y %2 速度 %3 m/s', args0: [{ type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'SPEED', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_MOVE, tooltip: '場地 X：-1.5（西）～ 1.5（東）；Y：-3（南）～ 3（北）。直線飛過去並預判慣性煞停，不改變機頭方向' },
+        { type: 'move_dir_time', message0: '往 %1 移動 速度（m/s）%2 持續（秒）%3 結束後 %4', args0: [{ type: 'field_dropdown', name: 'DIR', options: DIRS_H }, { type: 'input_value', name: 'SPEED', check: 'Number' }, { type: 'input_value', name: 'TIME', check: 'Number' }, { type: 'field_dropdown', name: 'END', options: [['煞停', 'brake'], ['放開搖桿滑行', 'coast']] }], inputsInline: false, previousStatement: null, nextStatement: null, colour: C_MOVE, tooltip: '以機頭方向為準。速度控制會自動抵銷空氣阻力；「滑行」會馬上執行下一個積木，機體靠慣性繼續滑' },
+        { type: 'move_dir_dist', message0: '往 %1 移動 距離（公尺）%2 速度（m/s）%3 停止方式 %4', args0: [{ type: 'field_dropdown', name: 'DIR', options: DIRS_H }, { type: 'input_value', name: 'DIST', check: 'Number' }, { type: 'input_value', name: 'SPEED', check: 'Number' }, { type: 'field_dropdown', name: 'STOP', options: [['主動煞停（預判慣性）', 'brake'], ['提前放桿滑行（預判慣性）', 'coast'], ['到點不減速（會衝過頭）', 'overshoot']] }], inputsInline: false, previousStatement: null, nextStatement: null, colour: C_MOVE, tooltip: '主動煞停：依煞車距離提前減速；提前放桿：在剩餘距離等於滑行距離時放開搖桿；到點不減速：用來觀察慣性。完成後在下方記錄實際距離與誤差' },
+        { type: 'move_to_xy', message0: '飛到場地座標 X %1 Y %2 速度（m/s）%3', args0: [{ type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'SPEED', check: 'Number' }], inputsInline: false, previousStatement: null, nextStatement: null, colour: C_MOVE, tooltip: '場地 X：-1.5（西）～ 1.5（東）；Y：-3（南）～ 3（北）。直線飛過去並預判慣性煞停，不改變機頭方向' },
         // 搖桿
-        { type: 'stick_xy_time', message0: '搖桿 左右X %1 前後Y %2 力道 %3 % 持續 %4 秒 結束後 %5', args0: [{ type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'POWER', check: 'Number' }, { type: 'input_value', name: 'TIME', check: 'Number' }, { type: 'field_dropdown', name: 'END', options: [['煞停', 'brake'], ['放開搖桿滑行', 'coast']] }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_STICK, tooltip: '模擬右搖桿類比值（-100～100）。實際傾角＝類比值 × 力道 × 檔位最大傾角；速度會一直加到與空氣阻力平衡' },
-        { type: 'stick_set', message0: '持續輸出搖桿 左右X %1 前後Y %2 旋轉 %3 升降 %4', args0: [{ type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'YAW', check: 'Number' }, { type: 'input_value', name: 'Z', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_STICK, tooltip: '取代鍵盤與虛擬搖桿：設定四個搖桿量（-100～100）後馬上往下執行，直到下一個指令改變它。旋轉：正值順時針；升降：正值上升（仍維持氣壓定高）' },
+        { type: 'stick_xy_time', message0: '搖桿 左右X %1 前後Y %2 力道（%%）%3 持續（秒）%4 結束後 %5', args0: [{ type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'POWER', check: 'Number' }, { type: 'input_value', name: 'TIME', check: 'Number' }, { type: 'field_dropdown', name: 'END', options: [['煞停', 'brake'], ['放開搖桿滑行', 'coast']] }], inputsInline: false, previousStatement: null, nextStatement: null, colour: C_STICK, tooltip: '模擬右搖桿類比值（-100～100）。實際傾角＝類比值 × 力道 × 檔位最大傾角；速度會一直加到與空氣阻力平衡' },
+        { type: 'stick_set', message0: '持續輸出搖桿 左右X %1 前後Y %2 旋轉 %3 升降 %4', args0: [{ type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'YAW', check: 'Number' }, { type: 'input_value', name: 'Z', check: 'Number' }], inputsInline: false, previousStatement: null, nextStatement: null, colour: C_STICK, tooltip: '取代鍵盤與虛擬搖桿：設定四個搖桿量（-100～100）後馬上往下執行，直到下一個指令改變它。旋轉：正值順時針；升降：正值上升（仍維持氣壓定高）' },
         { type: 'stick_release', message0: '放開搖桿（回中）', previousStatement: null, nextStatement: null, colour: C_STICK, tooltip: '搖桿全部歸零，機體靠空氣阻力慢慢停下（不主動煞車）' },
         { type: 'wait_sec', message0: '等待 %1 秒', args0: [{ type: 'input_value', name: 'SEC', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: '#64748b', tooltip: '只讓這個腳本暫停 N 秒（模擬時間），不會影響無人機與其他腳本：無人機維持目前的動作，其他腳本照常執行。可用在圖片物件、辨識或任何需要間隔的地方' },
         { type: 'wait_until', message0: '等待直到 %1', args0: [{ type: 'input_value', name: 'COND', check: 'Boolean' }], previousStatement: null, nextStatement: null, colour: '#64748b', tooltip: '只讓這個腳本暫停，每個物理畫面檢查一次條件，成立才往下執行；不會影響無人機與其他腳本' },
@@ -2859,7 +2864,7 @@ function defineBlocks() {
         { type: 'sensor_netdist', message0: '%1 方向到 %2 的距離 m', args0: [{ type: 'field_dropdown', name: 'DIR', options: [['前', 'F'], ['後', 'B'], ['左', 'L'], ['右', 'R'], ['上', 'U'], ['下（地面）', 'D'], ['最近（任何方向）', 'MIN']] }, { type: 'field_dropdown', name: 'T', options: [['護網', 'net'], ['護網或障礙物', 'all']] }], output: 'Number', colour: C_SENSE, tooltip: '以機身方向為準（水平量測，不受俯仰翻滾影響）。機頭正對網牆時＝球機中心到護網的最短距離減去球機半徑；斜向時是沿該方向還能移動多遠才會碰到。0 表示已經貼著。程式執行中撞到護網會判定任務失敗' },
         { type: 'sensor_inertia', message0: '%1', args0: [{ type: 'field_dropdown', name: 'S', options: [['放開搖桿的滑行距離 m', 'COAST'], ['主動煞停距離 m', 'BRAKE'], ['目前檔位極速 m/s', 'VMAX']] }], output: 'Number', colour: C_SENSE, tooltip: '依目前速度、馬達與檔位即時推算的慣性距離' },
         // Teachable Machine
-        { type: 'tm_load', message0: '載入 Teachable Machine 圖像模型 %1', args0: [{ type: 'input_value', name: 'URL' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_AI, tooltip: '填入 Teachable Machine「匯出模型 → 上傳」後的共用連結（https://teachablemachine.withgoogle.com/models/…/）。同一個網址只會下載一次' },
+        { type: 'tm_load', message0: '載入 Teachable Machine 圖像模型 %1 模型網址 %2', args0: [{ type: 'input_dummy' }, { type: 'input_value', name: 'URL' }], inputsInline: false, previousStatement: null, nextStatement: null, colour: C_AI, tooltip: '填入 Teachable Machine「匯出模型 → 上傳」後的共用連結（https://teachablemachine.withgoogle.com/models/…/）。同一個網址只會下載一次' },
         { type: 'tm_classify', message0: '用模型辨識 %1 畫面', args0: [{ type: 'field_dropdown', name: 'CAM', options: [['前鏡頭', 'front'], ['下鏡頭', 'down']] }], previousStatement: null, nextStatement: null, colour: C_AI, tooltip: '擷取一張鏡頭畫面做圖像分類，結果保留到下一次辨識，用下面的積木讀取' },
         { type: 'tm_top', message0: '辨識結果的 %1', args0: [{ type: 'field_dropdown', name: 'K', options: [['最高信心分類名稱', 'LABEL'], ['最高信心度 %', 'CONF']] }], output: null, colour: C_AI, tooltip: '最近一次辨識中，信心度最高的分類' },
         { type: 'tm_conf', message0: '分類 %1 的信心度 %%', args0: [{ type: 'input_value', name: 'NAME' }], inputsInline: true, output: 'Number', colour: C_AI, tooltip: '最近一次辨識中，指定分類的信心度（0～100）。名稱要和 Teachable Machine 裡的類別名稱完全相同' },
@@ -2869,17 +2874,18 @@ function defineBlocks() {
         { type: 'tm_text', message0: '全部辨識結果（文字）', output: 'String', colour: C_AI, tooltip: '例：紅門 87.2%、藍門 10.1%、背景 2.7%' },
         { type: 'tm_snapshot', message0: '拍下 %1 畫面存檔 檔名 %2', args0: [{ type: 'field_dropdown', name: 'CAM', options: [['前鏡頭', 'front'], ['下鏡頭', 'down']] }, { type: 'input_value', name: 'PREFIX' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_AI, tooltip: '下載一張 320×240 的 PNG，可上傳到 Teachable Machine 當訓練圖片（瀏覽器第一次可能詢問是否允許下載多個檔案）' },
         // YOLO 物件偵測
-        { type: 'yolo_builtin', message0: '載入內建 YOLOv8n 物件偵測模型（COCO 80 類）信心門檻 %1 %%', args0: [{ type: 'input_value', name: 'THR', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_YOLO, tooltip: '可偵測人、車、球、椅子等 80 種常見物件（約 13 MB，第一次下載較久）。同一個模型只會下載一次' },
-        { type: 'yolo_custom', message0: '載入自訂 YOLO 模型 %1 model.json 網址 %2 %3 物件名稱（逗號分隔，可留空）%4 信心門檻 %5 %%', args0: [{ type: 'field_dropdown', name: 'VER', options: [['YOLOv8n', 'YOLOv8n'], ['YOLOv9n', 'YOLOv9n'], ['YOLOv11n', 'YOLOv11n']] }, { type: 'input_value', name: 'URL' }, { type: 'input_end_row' }, { type: 'input_value', name: 'CLASSES' }, { type: 'input_value', name: 'THR', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_YOLO, tooltip: '用 Ultralytics 訓練後以 format=tfjs 匯出，把整個 *_web_model 資料夾放到網路上，填入 model.json 的網址。物件名稱留空時，會自動讀取同資料夾的 metadata.yaml' },
+        { type: 'yolo_builtin', message0: '載入內建 YOLOv8n 模型（COCO 80 類）%1 信心門檻（%%）%2', args0: [{ type: 'input_dummy' }, { type: 'input_value', name: 'THR', check: 'Number' }], inputsInline: false, previousStatement: null, nextStatement: null, colour: C_YOLO, tooltip: '可偵測人、車、球、椅子等 80 種常見物件（約 13 MB，第一次下載較久）。同一個模型只會下載一次' },
+        { type: 'yolo_custom', message0: '載入自訂 YOLO 模型 %1 %2 model.json 網址 %3 物件名稱（逗號分隔，可留空）%4 信心門檻（%%）%5', args0: [{ type: 'field_dropdown', name: 'VER', options: [['YOLOv8n', 'YOLOv8n'], ['YOLOv9n', 'YOLOv9n'], ['YOLOv11n', 'YOLOv11n']] }, { type: 'input_dummy' }, { type: 'input_value', name: 'URL' }, { type: 'input_value', name: 'CLASSES' }, { type: 'input_value', name: 'THR', check: 'Number' }], inputsInline: false, previousStatement: null, nextStatement: null, colour: C_YOLO, tooltip: '用 Ultralytics 訓練後以 format=tfjs 匯出，把整個 *_web_model 資料夾放到網路上，填入 model.json 的網址。物件名稱留空時，會自動讀取同資料夾的 metadata.yaml' },
         { type: 'yolo_detect', message0: '用 YOLO 偵測 %1 畫面', args0: [{ type: 'field_dropdown', name: 'CAM', options: [['前鏡頭', 'front'], ['下鏡頭', 'down']] }], previousStatement: null, nextStatement: null, colour: C_YOLO, tooltip: '擷取一張 640×480 的鏡頭畫面做物件偵測，結果依信心分數由高到低排列，保留到下一次偵測' },
+        { type: 'yolo_coco', message0: '內建模型物件 %1', args0: [{ type: 'field_dropdown', name: 'NAME', options: [['person（人）', 'person'], ['bicycle（腳踏車）', 'bicycle'], ['car（汽車）', 'car'], ['motorcycle（機車）', 'motorcycle'], ['airplane（飛機）', 'airplane'], ['bus（公車）', 'bus'], ['train（火車）', 'train'], ['truck（卡車）', 'truck'], ['boat（船）', 'boat'], ['traffic light（紅綠燈）', 'traffic light'], ['fire hydrant（消防栓）', 'fire hydrant'], ['stop sign（停車標誌）', 'stop sign'], ['parking meter（停車計費器）', 'parking meter'], ['bench（長椅）', 'bench'], ['bird（鳥）', 'bird'], ['cat（貓）', 'cat'], ['dog（狗）', 'dog'], ['horse（馬）', 'horse'], ['sheep（羊）', 'sheep'], ['cow（牛）', 'cow'], ['elephant（大象）', 'elephant'], ['bear（熊）', 'bear'], ['zebra（斑馬）', 'zebra'], ['giraffe（長頸鹿）', 'giraffe'], ['backpack（背包）', 'backpack'], ['umbrella（雨傘）', 'umbrella'], ['handbag（手提包）', 'handbag'], ['tie（領帶）', 'tie'], ['suitcase（行李箱）', 'suitcase'], ['frisbee（飛盤）', 'frisbee'], ['skis（滑雪板）', 'skis'], ['snowboard（單板滑雪板）', 'snowboard'], ['sports ball（球）', 'sports ball'], ['kite（風箏）', 'kite'], ['baseball bat（棒球棒）', 'baseball bat'], ['baseball glove（棒球手套）', 'baseball glove'], ['skateboard（滑板）', 'skateboard'], ['surfboard（衝浪板）', 'surfboard'], ['tennis racket（網球拍）', 'tennis racket'], ['bottle（瓶子）', 'bottle'], ['wine glass（酒杯）', 'wine glass'], ['cup（杯子）', 'cup'], ['fork（叉子）', 'fork'], ['knife（刀子）', 'knife'], ['spoon（湯匙）', 'spoon'], ['bowl（碗）', 'bowl'], ['banana（香蕉）', 'banana'], ['apple（蘋果）', 'apple'], ['sandwich（三明治）', 'sandwich'], ['orange（柳橙）', 'orange'], ['broccoli（花椰菜）', 'broccoli'], ['carrot（紅蘿蔔）', 'carrot'], ['hot dog（熱狗）', 'hot dog'], ['pizza（披薩）', 'pizza'], ['donut（甜甜圈）', 'donut'], ['cake（蛋糕）', 'cake'], ['chair（椅子）', 'chair'], ['couch（沙發）', 'couch'], ['potted plant（盆栽）', 'potted plant'], ['bed（床）', 'bed'], ['dining table（餐桌）', 'dining table'], ['toilet（馬桶）', 'toilet'], ['tv（電視）', 'tv'], ['laptop（筆電）', 'laptop'], ['mouse（滑鼠）', 'mouse'], ['remote（遙控器）', 'remote'], ['keyboard（鍵盤）', 'keyboard'], ['cell phone（手機）', 'cell phone'], ['microwave（微波爐）', 'microwave'], ['oven（烤箱）', 'oven'], ['toaster（烤麵包機）', 'toaster'], ['sink（水槽）', 'sink'], ['refrigerator（冰箱）', 'refrigerator'], ['book（書）', 'book'], ['clock（時鐘）', 'clock'], ['vase（花瓶）', 'vase'], ['scissors（剪刀）', 'scissors'], ['teddy bear（泰迪熊）', 'teddy bear'], ['hair drier（吹風機）', 'hair drier'], ['toothbrush（牙刷）', 'toothbrush']] }], output: 'String', colour: C_YOLO, tooltip: '內建 YOLOv8n（COCO 80 類）的物件名稱，可直接放進「物件名稱」的空格。實際代入的是英文名稱（模型輸出的名稱）' },
         { type: 'yolo_count', message0: '偵測到 %1 的數目', args0: [{ type: 'input_value', name: 'CLASS' }], inputsInline: true, output: 'Number', colour: C_YOLO, tooltip: '物件名稱留空＝全部物件' },
         { type: 'yolo_has', message0: '有偵測到 %1 ？', args0: [{ type: 'input_value', name: 'CLASS' }], inputsInline: true, output: 'Boolean', colour: C_YOLO, tooltip: '物件名稱留空＝任何物件' },
         { type: 'yolo_get', message0: '第 %1 個 %2 物件的 %3', args0: [{ type: 'input_value', name: 'N', check: 'Number' }, { type: 'input_value', name: 'CLASS' }, { type: 'field_dropdown', name: 'K', options: [['分類名稱', 'CLASS'], ['信心分數 %', 'SCORE'], ['左上角 X', 'X'], ['左上角 Y', 'Y'], ['寬度', 'W'], ['高度', 'H'], ['中心 X', 'CX'], ['中心 Y', 'CY'], ['中間上方 X', 'TOPX'], ['中間上方 Y', 'TOPY'], ['中間下方 X', 'BOTX'], ['中間下方 Y', 'BOTY'], ['中心偏離畫面中央 X（右為正）', 'OFFX'], ['中心偏離畫面中央 Y（下為正）', 'OFFY'], ['面積佔畫面 %', 'AREA']] }], inputsInline: true, output: null, colour: C_YOLO, tooltip: '從 1 開始（第 1 個＝信心分數最高）。座標以 640×480 的畫面為準，左上角為 (0,0)；找不到時數值為 -1、名稱為空白' },
         { type: 'yolo_text', message0: '全部偵測結果（文字）', output: 'String', colour: C_YOLO, tooltip: '例：person 91%（120,40,80×200）' },
         { type: 'yolo_size', message0: 'YOLO 畫面 %1', args0: [{ type: 'field_dropdown', name: 'K', options: [['寬度（640）', 'W'], ['高度（480）', 'H']] }], output: 'Number', colour: C_YOLO, tooltip: '偵測座標所用的畫面尺寸' },
         { type: 'yolo_clear', message0: '清除偵測結果', previousStatement: null, nextStatement: null, colour: C_YOLO, tooltip: '清掉結果與鏡頭框上的偵測框' },
-        { type: 'yolo_in_tri', message0: '點 X %1 Y %2 在三角形 (%3 , %4) (%5 , %6) (%7 , %8) 範圍內？', args0: ['X', 'Y', 'X1', 'Y1', 'X2', 'Y2', 'X3', 'Y3'].map(n => ({ type: 'input_value', name: n, check: 'Number' })), inputsInline: true, output: 'Boolean', colour: C_YOLO, tooltip: '電子圍籬：三個頂點依序排列' },
-        { type: 'yolo_in_quad', message0: '點 X %1 Y %2 在凸四邊形 (%3 , %4) (%5 , %6) (%7 , %8) (%9 , %10) 範圍內？', args0: ['X', 'Y', 'X1', 'Y1', 'X2', 'Y2', 'X3', 'Y3', 'X4', 'Y4'].map(n => ({ type: 'input_value', name: n, check: 'Number' })), inputsInline: true, output: 'Boolean', colour: C_YOLO, tooltip: '電子圍籬：四個頂點依序（順時針或逆時針）排列' },
+        { type: 'yolo_in_tri', message0: '點 X %1 Y %2 在三角形內？ 頂點1 X %3 Y %4 頂點2 X %5 Y %6 頂點3 X %7 Y %8', args0: ['X', 'Y', 'X1', 'Y1', 'X2', 'Y2', 'X3', 'Y3'].map(n => ({ type: 'input_value', name: n, check: 'Number' })), inputsInline: false, output: 'Boolean', colour: C_YOLO, tooltip: '電子圍籬：三個頂點依序排列' },
+        { type: 'yolo_in_quad', message0: '點 X %1 Y %2 在凸四邊形內？ 頂點1 X %3 Y %4 頂點2 X %5 Y %6 頂點3 X %7 Y %8 頂點4 X %9 Y %10', args0: ['X', 'Y', 'X1', 'Y1', 'X2', 'Y2', 'X3', 'Y3', 'X4', 'Y4'].map(n => ({ type: 'input_value', name: n, check: 'Number' })), inputsInline: false, output: 'Boolean', colour: C_YOLO, tooltip: '電子圍籬：四個頂點依序（順時針或逆時針）排列' },
         // 碰撞
         { type: 'coll_happened', message0: '發生碰撞？', output: 'Boolean', colour: C_COLL, tooltip: '上次「清除碰撞旗標」之後，是否撞到東西（網牆、頂網、場內障礙物，或重重摔到地板；正常降落不算）。注意：執行程式時撞到護網會直接判定任務失敗並終止程式' },
         { type: 'coll_info', message0: '最近一次碰撞的 %1', args0: [{ type: 'field_dropdown', name: 'K', options: [['機身方位（前／後／左／右／上／下）', 'DIR'], ['機身方位（8 方位：前、右前、右…）', 'DIR8'], ['撞到的位置', 'SURFACE'], ['相對機頭角度（度）', 'ANGLE'], ['撞擊速度 m/s', 'SPEED'], ['距今秒數', 'AGO'], ['累計碰撞次數', 'COUNT']] }], output: null, colour: C_COLL, tooltip: '方位以機身為準。角度：0° 正前方、90° 右、180° 後、270° 左（撞頂網或地板時為 -1）。還沒碰撞過時方位為「無」' },
@@ -2926,9 +2932,9 @@ function defineImageBlocks() {
         }
     };
     Blockly.defineBlocksWithJsonArray([
-        { type: 'image_move', message0: '移動圖片物件 名稱 %1 到 X %2 Y %3 離地高度 %4 正面朝向 %5 度 花 %6 秒 %7', args0: [{ type: 'input_value', name: 'NAME' }, { type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'Z', check: 'Number' }, { type: 'input_value', name: 'HDG', check: 'Number' }, { type: 'input_value', name: 'DUR', check: 'Number' }, { type: 'field_dropdown', name: 'WAIT', options: [['並繼續執行', 'go'], ['等到移動完成', 'wait']] }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_OBJ, tooltip: '讓已放置的圖片物件出現在新位置。秒數 0＝立即出現；大於 0 會平滑移動與轉向（碰撞範圍跟著移動）。「並繼續執行」可做移動中的目標讓無人機追蹤。座標超出場地會限制在網牆內' },
-        { type: 'image_rotate', message0: '旋轉圖片物件 名稱 %1 %2 偏航 %3 俯仰 %4 翻滾 %5 度 花 %6 秒 %7', args0: [{ type: 'input_value', name: 'NAME' }, { type: 'field_dropdown', name: 'MODE', options: [['轉到', 'to'], ['再轉', 'by']] }, { type: 'input_value', name: 'YAW', check: 'Number' }, { type: 'input_value', name: 'PITCH', check: 'Number' }, { type: 'input_value', name: 'ROLL', check: 'Number' }, { type: 'input_value', name: 'DUR', check: 'Number' }, { type: 'field_dropdown', name: 'WAIT', options: [['並繼續執行', 'go'], ['等到完成', 'wait']] }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_OBJ, tooltip: '以物件中心為軸做三軸旋轉。偏航：繞垂直軸（＝正面朝向，0° 朝北、順時針增加）；俯仰：正值＝上緣往正面那側倒；翻滾：正值＝從正面看順時針轉。「轉到」設定成指定角度（走最短方向），「再轉」在目前角度上累加（可超過 360°）。秒數 0＝立即。碰撞範圍會跟著旋轉' },
-        { type: 'image_spin', message0: '持續旋轉圖片物件 名稱 %1 每秒 偏航 %2 俯仰 %3 翻滾 %4 度', args0: [{ type: 'input_value', name: 'NAME' }, { type: 'input_value', name: 'YAW', check: 'Number' }, { type: 'input_value', name: 'PITCH', check: 'Number' }, { type: 'input_value', name: 'ROLL', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_OBJ, tooltip: '讓圖片物件一直以指定角速度旋轉（不用等，程式馬上往下執行）。三個都填 0＝停止' },
+        { type: 'image_move', message0: '移動圖片物件 名稱 %1 到 X %2 Y %3 離地高度（公尺）%4 正面朝向（度）%5 花費（秒）%6 %7', args0: [{ type: 'input_value', name: 'NAME' }, { type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'Z', check: 'Number' }, { type: 'input_value', name: 'HDG', check: 'Number' }, { type: 'input_value', name: 'DUR', check: 'Number' }, { type: 'field_dropdown', name: 'WAIT', options: [['並繼續執行', 'go'], ['等到移動完成', 'wait']] }], inputsInline: false, previousStatement: null, nextStatement: null, colour: C_OBJ, tooltip: '讓已放置的圖片物件出現在新位置。秒數 0＝立即出現；大於 0 會平滑移動與轉向（碰撞範圍跟著移動）。「並繼續執行」可做移動中的目標讓無人機追蹤。座標超出場地會限制在網牆內' },
+        { type: 'image_rotate', message0: '旋轉圖片物件 名稱 %1 %2 偏航（度）%3 俯仰（度）%4 翻滾（度）%5 花費（秒）%6 %7', args0: [{ type: 'input_value', name: 'NAME' }, { type: 'field_dropdown', name: 'MODE', options: [['轉到', 'to'], ['再轉', 'by']] }, { type: 'input_value', name: 'YAW', check: 'Number' }, { type: 'input_value', name: 'PITCH', check: 'Number' }, { type: 'input_value', name: 'ROLL', check: 'Number' }, { type: 'input_value', name: 'DUR', check: 'Number' }, { type: 'field_dropdown', name: 'WAIT', options: [['並繼續執行', 'go'], ['等到完成', 'wait']] }], inputsInline: false, previousStatement: null, nextStatement: null, colour: C_OBJ, tooltip: '以物件中心為軸做三軸旋轉。偏航：繞垂直軸（＝正面朝向，0° 朝北、順時針增加）；俯仰：正值＝上緣往正面那側倒；翻滾：正值＝從正面看順時針轉。「轉到」設定成指定角度（走最短方向），「再轉」在目前角度上累加（可超過 360°）。秒數 0＝立即。碰撞範圍會跟著旋轉' },
+        { type: 'image_spin', message0: '持續旋轉圖片物件 名稱 %1 每秒偏航（度）%2 每秒俯仰（度）%3 每秒翻滾（度）%4', args0: [{ type: 'input_value', name: 'NAME' }, { type: 'input_value', name: 'YAW', check: 'Number' }, { type: 'input_value', name: 'PITCH', check: 'Number' }, { type: 'input_value', name: 'ROLL', check: 'Number' }], inputsInline: false, previousStatement: null, nextStatement: null, colour: C_OBJ, tooltip: '讓圖片物件一直以指定角速度旋轉（不用等，程式馬上往下執行）。三個都填 0＝停止' },
         { type: 'image_info', message0: '圖片物件 %1 的 %2', args0: [{ type: 'input_value', name: 'NAME' }, { type: 'field_dropdown', name: 'K', options: [['X', 'X'], ['Y', 'Y'], ['離地高度', 'Z'], ['偏航／正面朝向（度）', 'HDG'], ['俯仰（度）', 'PITCH'], ['翻滾（度）', 'ROLL'], ['寬', 'W'], ['高', 'H'], ['是否移動或旋轉中', 'MOVING'], ['是否存在', 'EXIST']] }], inputsInline: true, output: null, colour: C_OBJ, tooltip: '讀取圖片物件目前的位置與大小（不存在時為 -1）。可搭配數學積木做相對移動，例如 X＋0.5' },
         { type: 'image_remove', message0: '移除圖片物件 名稱 %1', args0: [{ type: 'input_value', name: 'NAME' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_OBJ, tooltip: '移除指定名稱的圖片物件' },
         { type: 'image_clear', message0: '清除所有圖片物件', previousStatement: null, nextStatement: null, colour: C_OBJ, tooltip: '移除所有用積木放置的圖片物件（勾選「從起飛位置開始」時，每次執行也會自動清除）' }
@@ -3016,6 +3022,7 @@ function defineGenerators() {
     F.yolo_count = b => [`api.yoloCount(${tv(b, 'CLASS', "''")})`, O.FUNCTION_CALL];
     F.yolo_has = b => [`api.yoloHas(${tv(b, 'CLASS', "''")})`, O.FUNCTION_CALL];
     F.yolo_get = b => [`api.yoloGet(${v(b, 'N', 1)}, ${tv(b, 'CLASS', "''")}, ${q(b.getFieldValue('K'))})`, O.FUNCTION_CALL];
+    F.yolo_coco = b => [q(b.getFieldValue('NAME')), O.ATOMIC];
     F.yolo_text = () => ['api.yoloText()', O.FUNCTION_CALL];
     F.yolo_size = b => [`api.yoloSize(${q(b.getFieldValue('K'))})`, O.FUNCTION_CALL];
     F.yolo_clear = () => 'api.yoloClear();\n';
@@ -3045,7 +3052,7 @@ const TXT = s => ({ shadow: { type: 'text', fields: { TEXT: s } } });
 const TOOLBOX = {
     kind: 'categoryToolbox',
     contents: [
-        { kind: 'category', name: '起降與姿態', colour: C_FLY, contents: [
+        { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_FLY}', categorystyle: 'drone_fly_category', contents: [
             { kind: 'block', type: 'program_start' },
             { kind: 'block', type: 'set_start', inputs: { X: NUM(0), Y: NUM(-2), H: NUM(0) } },
             { kind: 'block', type: 'go_home', inputs: { SPEED: NUM(0.6) } },
@@ -3057,19 +3064,19 @@ const TOOLBOX = {
             { kind: 'block', type: 'drone_hover', inputs: { SEC: NUM(1) } },
             { kind: 'block', type: 'drone_brake' }
         ] },
-        { kind: 'category', name: '移動', colour: C_MOVE, contents: [
+        { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_MOVE}', categorystyle: 'drone_move_category', contents: [
             { kind: 'block', type: 'move_dir_dist', inputs: { DIST: NUM(1), SPEED: NUM(0.6) } },
             { kind: 'block', type: 'move_dir_time', inputs: { SPEED: NUM(0.5), TIME: NUM(1) } },
             { kind: 'block', type: 'move_to_xy', inputs: { X: NUM(0), Y: NUM(1.5), SPEED: NUM(0.6) } }
         ] },
-        { kind: 'category', name: '搖桿', colour: C_STICK, contents: [
+        { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_STICK}', categorystyle: 'drone_stick_category', contents: [
             { kind: 'block', type: 'stick_xy_time', inputs: { X: NUM(0), Y: NUM(60), POWER: NUM(100), TIME: NUM(1) } },
             { kind: 'block', type: 'stick_set', inputs: { X: NUM(0), Y: NUM(50), YAW: NUM(0), Z: NUM(0) } },
             { kind: 'block', type: 'stick_release' },
             { kind: 'block', type: 'wait_sec', inputs: { SEC: NUM(1) } },
             { kind: 'block', type: 'wait_until', inputs: { COND: { block: { type: 'logic_compare', fields: { OP: 'LT' }, inputs: { A: { block: { type: 'sensor_value', fields: { S: 'SPEED' } } }, B: NUM(0.05) } } } } }
         ] },
-        { kind: 'category', name: '感測', colour: C_SENSE, contents: [
+        { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_SENSE}', categorystyle: 'drone_sense_category', contents: [
             { kind: 'block', type: 'sensor_value', fields: { S: 'ALT' } },
             { kind: 'block', type: 'sensor_value', fields: { S: 'FY' } },
             { kind: 'block', type: 'sensor_value', fields: { S: 'SPEED' } },
@@ -3078,13 +3085,15 @@ const TOOLBOX = {
             { kind: 'block', type: 'sensor_netdist', fields: { DIR: 'F', T: 'net' } },
             { kind: 'block', type: 'wait_until', inputs: { COND: { block: { type: 'logic_compare', fields: { OP: 'LT' }, inputs: { A: { block: { type: 'sensor_netdist', fields: { DIR: 'F', T: 'net' } } }, B: NUM(0.3) } } } } }
         ] },
-        { kind: 'category', name: 'AI 物件偵測 YOLO', colour: C_YOLO, contents: [
+        { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_YOLO}', categorystyle: 'drone_yolo_category', contents: [
             { kind: 'block', type: 'yolo_builtin', inputs: { THR: NUM(50) } },
             { kind: 'block', type: 'yolo_custom', inputs: { URL: TXT('https://cdn.jsdelivr.net/gh/hyuto/yolov8-tfjs@master/public/yolov8n_web_model/model.json'), CLASSES: TXT(''), THR: NUM(50) } },
             { kind: 'block', type: 'yolo_detect' },
+            { kind: 'block', type: 'yolo_coco', fields: { NAME: 'person' } },
+            { kind: 'block', type: 'yolo_count', inputs: { CLASS: { shadow: { type: 'text', fields: { TEXT: '' } }, block: { type: 'yolo_coco', fields: { NAME: 'car' } } } } },
+            { kind: 'block', type: 'yolo_has', inputs: { CLASS: { shadow: { type: 'text', fields: { TEXT: '' } }, block: { type: 'yolo_coco', fields: { NAME: 'person' } } } } },
             { kind: 'block', type: 'yolo_count', inputs: { CLASS: TXT('') } },
-            { kind: 'block', type: 'yolo_has', inputs: { CLASS: TXT('person') } },
-            { kind: 'block', type: 'yolo_get', inputs: { N: NUM(1), CLASS: TXT('') }, fields: { K: 'CX' } },
+            { kind: 'block', type: 'yolo_get', inputs: { N: NUM(1), CLASS: { shadow: { type: 'text', fields: { TEXT: '' } }, block: { type: 'yolo_coco', fields: { NAME: 'person' } } } }, fields: { K: 'CX' } },
             { kind: 'block', type: 'yolo_get', inputs: { N: NUM(1), CLASS: TXT('') }, fields: { K: 'OFFX' } },
             { kind: 'block', type: 'yolo_get', inputs: { N: NUM(1), CLASS: TXT('') }, fields: { K: 'W' } },
             { kind: 'block', type: 'yolo_text' },
@@ -3093,7 +3102,7 @@ const TOOLBOX = {
             { kind: 'block', type: 'yolo_in_tri', inputs: { X: NUM(320), Y: NUM(240), X1: NUM(320), Y1: NUM(0), X2: NUM(640), Y2: NUM(480), X3: NUM(0), Y3: NUM(480) } },
             { kind: 'block', type: 'yolo_in_quad', inputs: { X: NUM(320), Y: NUM(240), X1: NUM(160), Y1: NUM(120), X2: NUM(480), Y2: NUM(120), X3: NUM(480), Y3: NUM(360), X4: NUM(160), Y4: NUM(360) } }
         ] },
-        { kind: 'category', name: 'AI 圖像分類 TM', colour: C_AI, contents: [
+        { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_TM}', categorystyle: 'drone_tm_category', contents: [
             { kind: 'block', type: 'tm_load', inputs: { URL: TXT('https://teachablemachine.withgoogle.com/models/你的模型代碼/') } },
             { kind: 'block', type: 'tm_classify' },
             { kind: 'block', type: 'tm_top', fields: { K: 'LABEL' } },
@@ -3106,7 +3115,7 @@ const TOOLBOX = {
             { kind: 'block', type: 'tm_text' },
             { kind: 'block', type: 'tm_snapshot', inputs: { PREFIX: TXT('樣本') } }
         ] },
-        { kind: 'category', name: '圖片物件', colour: C_OBJ, contents: [
+        { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_OBJECT}', categorystyle: 'drone_object_category', contents: [
             { kind: 'block', type: 'image_object', inputs: { NAME: TXT('圖片1'), X: NUM(0), Y: NUM(2), Z: NUM(0.5), W: NUM(1), H: NUM(0), HDG: NUM(180) } },
             { kind: 'block', type: 'image_move', fields: { WAIT: 'go' }, inputs: { NAME: TXT('圖片1'), X: NUM(1), Y: NUM(2), Z: NUM(0.5), HDG: NUM(180), DUR: NUM(0) } },
             { kind: 'block', type: 'image_move', fields: { WAIT: 'wait' }, inputs: { NAME: TXT('圖片1'), X: NUM(-1), Y: NUM(2), Z: NUM(1), HDG: NUM(180), DUR: NUM(3) } },
@@ -3119,7 +3128,7 @@ const TOOLBOX = {
             { kind: 'block', type: 'wait_sec', inputs: { SEC: NUM(1) } },
             { kind: 'block', type: 'wait_until', inputs: { COND: { block: { type: 'logic_negate', inputs: { BOOL: { block: { type: 'image_info', fields: { K: 'MOVING' }, inputs: { NAME: TXT('圖片1') } } } } } } } }
         ] },
-        { kind: 'category', name: '碰撞', colour: C_COLL, contents: [
+        { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_COLL}', categorystyle: 'drone_coll_category', contents: [
             { kind: 'block', type: 'sensor_netdist', fields: { DIR: 'F', T: 'net' } },
             { kind: 'block', type: 'coll_happened' },
             { kind: 'block', type: 'coll_info', fields: { K: 'DIR' } },
@@ -3129,16 +3138,15 @@ const TOOLBOX = {
             { kind: 'block', type: 'wait_until', inputs: { COND: { block: { type: 'coll_happened' } } } },
             { kind: 'block', type: 'controls_if', inputs: { IF0: { block: { type: 'coll_happened' } } } }
         ] },
-        { kind: 'category', name: '設定', colour: C_SET, contents: [
+        { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_SET}', categorystyle: 'drone_set_category', contents: [
             { kind: 'block', type: 'drone_motor' },
             { kind: 'block', type: 'drone_say', inputs: { TEXT: TXT('哈囉') } }
         ] },
-        { kind: 'sep' },
-        { kind: 'category', name: '邏輯', categorystyle: 'logic_category', contents: [
+        { kind: 'CATEGORY', name: '%{BKY_CATLOGIC}', categorystyle: 'logic_category', contents: [
             { kind: 'block', type: 'controls_if' }, { kind: 'block', type: 'logic_compare' }, { kind: 'block', type: 'logic_operation' },
             { kind: 'block', type: 'logic_negate' }, { kind: 'block', type: 'logic_boolean' }
         ] },
-        { kind: 'category', name: '迴圈', categorystyle: 'loop_category', contents: [
+        { kind: 'CATEGORY', name: '%{BKY_CATLOOPS}', categorystyle: 'loop_category', contents: [
             { kind: 'block', type: 'controls_repeat_ext', inputs: { TIMES: NUM(4) } },
             { kind: 'block', type: 'controls_whileUntil' },
             { kind: 'block', type: 'controls_for', inputs: { FROM: NUM(1), TO: NUM(5), BY: NUM(1) } },
@@ -3146,16 +3154,17 @@ const TOOLBOX = {
             { kind: 'block', type: 'wait_sec', inputs: { SEC: NUM(1) } },
             { kind: 'block', type: 'wait_until' }
         ] },
-        { kind: 'category', name: '數學', categorystyle: 'math_category', contents: [
+        { kind: 'CATEGORY', name: '%{BKY_CATMATH}', categorystyle: 'math_category', contents: [
             { kind: 'block', type: 'math_number' }, { kind: 'block', type: 'math_arithmetic', inputs: { A: NUM(1), B: NUM(1) } },
             { kind: 'block', type: 'math_single' }, { kind: 'block', type: 'math_round' },
             { kind: 'block', type: 'math_random_int', inputs: { FROM: NUM(1), TO: NUM(10) } },
             { kind: 'block', type: 'math_constrain', inputs: { LOW: NUM(-100), HIGH: NUM(100) } }
         ] },
-        { kind: 'category', name: '文字', categorystyle: 'text_category', contents: [
+        { kind: 'CATEGORY', name: '%{BKY_CATTEXT}', categorystyle: 'text_category', contents: [
             { kind: 'block', type: 'text' }, { kind: 'block', type: 'text_join' }
         ] },
-        { kind: 'category', name: '變數', categorystyle: 'variable_category', custom: 'VARIABLE' }
+        { kind: 'CATEGORY', name: '%{BKY_CATVARIABLES}', categorystyle: 'variable_category', custom: 'VARIABLE' },
+        { kind: 'CATEGORY', name: '%{BKY_CATAUTOCLOSE}', categorystyle: 'element_category', elementname: 'autoclose' }
     ]
 };
 
@@ -3167,10 +3176,12 @@ function B(type, fields, inputs) {
         if (typeof x === 'number') ins[k] = NUM(x);
         else if (typeof x === 'string') ins[k] = TXT(x);
         else if (Array.isArray(x)) ins[k] = { block: chain(x) };
+        else if (x.type === 'yolo_coco') ins[k] = { shadow: TXT('').shadow, block: x };   // 物件名稱下拉積木，底下保留文字欄位
         else ins[k] = { block: x };
     }
     return { type, fields: fields || {}, inputs: ins };
 }
+const COCO = name => B('yolo_coco', { NAME: name });
 function chain(list) { for (let i = list.length - 2; i >= 0; i--) list[i].next = { block: list[i + 1] }; return list[0]; }
 const PERSON_PNG = 'data:image/png;base64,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';
 // 多個腳本：每組積木前面各接一個開始積木，左右排開
@@ -3243,13 +3254,13 @@ const EXAMPLES = {
         B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: '停在 Y = ', ADD1: S('FY') }) }),
         B('drone_land')
     ]) },
-    yoloScan: { name: '9. YOLO：旋轉一圈找物件', prog: () => program([
+    yoloScan: { name: '9. YOLO：旋轉一圈找人物（person）', prog: () => program([
         B('yolo_builtin', {}, { THR: 50 }),
         B('drone_takeoff', {}, { H: 1.2 }),
         B('controls_repeat_ext', {}, { TIMES: 8, DO: [
             B('drone_hover', {}, { SEC: 0.3 }),
             B('yolo_detect', { CAM: 'front' }),
-            B('controls_if', {}, { IF0: CMP('GT', B('yolo_count', {}, { CLASS: '' }), 0), DO0: [B('drone_say', {}, { TEXT: B('yolo_text') })] }),
+            B('controls_if', {}, { IF0: CMP('GT', B('yolo_count', {}, { CLASS: COCO('person') }), 0), DO0: [B('drone_say', {}, { TEXT: B('yolo_text') })] }),
             B('drone_turn', { DIR: 'R' }, { DEG: 45 })
         ] }),
         B('drone_land')
@@ -3350,9 +3361,9 @@ const EXAMPLES = {
                 DO: [
                     B('yolo_detect', { CAM: 'front' }),
                     B('controls_if', {}, {
-                        IF0: B('yolo_has', {}, { CLASS: 'person' }),
+                        IF0: B('yolo_has', {}, { CLASS: COCO('person') }),
                         // 人在畫面右邊（偏移為正）就往右移，偏移越大推得越多
-                        DO0: [B('stick_set', {}, { X: B('math_constrain', {}, { VALUE: B('math_arithmetic', { OP: 'MULTIPLY' }, { A: B('yolo_get', { K: 'OFFX' }, { N: 1, CLASS: 'person' }), B: 0.25 }), LOW: -60, HIGH: 60 }), Y: 0, YAW: 0, Z: 0 })],
+                        DO0: [B('stick_set', {}, { X: B('math_constrain', {}, { VALUE: B('math_arithmetic', { OP: 'MULTIPLY' }, { A: B('yolo_get', { K: 'OFFX' }, { N: 1, CLASS: COCO('person') }), B: 0.25 }), LOW: -60, HIGH: 60 }), Y: 0, YAW: 0, Z: 0 })],
                         ELSE: [B('drone_brake')]
                     })
                 ]
@@ -3361,16 +3372,16 @@ const EXAMPLES = {
             B('go_home', { MODE: 'land' }, { SPEED: 0.6 })
         ]
     ]) },
-    yoloAim: { name: '10. YOLO：轉向對準物件（看物件中心偏移）', prog: () => program([
+    yoloAim: { name: '10. YOLO：轉向對準人物 person（看物件中心偏移）', prog: () => program([
         B('yolo_builtin', {}, { THR: 50 }),
         B('drone_takeoff', {}, { H: 1.2 }),
         B('controls_repeat_ext', {}, { TIMES: 30, DO: [
             B('yolo_detect', { CAM: 'front' }),
             B('controls_if', {}, {
-                IF0: B('yolo_has', {}, { CLASS: 'person' }),
+                IF0: B('yolo_has', {}, { CLASS: COCO('person') }),
                 DO0: [B('controls_if', {}, {
-                    IF0: CMP('GT', B('yolo_get', { K: 'OFFX' }, { N: 1, CLASS: 'person' }), 40), DO0: [B('drone_turn', { DIR: 'R' }, { DEG: 8 })],
-                    IF1: CMP('LT', B('yolo_get', { K: 'OFFX' }, { N: 1, CLASS: 'person' }), -40), DO1: [B('drone_turn', { DIR: 'L' }, { DEG: 8 })],
+                    IF0: CMP('GT', B('yolo_get', { K: 'OFFX' }, { N: 1, CLASS: COCO('person') }), 40), DO0: [B('drone_turn', { DIR: 'R' }, { DEG: 8 })],
+                    IF1: CMP('LT', B('yolo_get', { K: 'OFFX' }, { N: 1, CLASS: COCO('person') }), -40), DO1: [B('drone_turn', { DIR: 'L' }, { DEG: 8 })],
                     ELSE: [B('drone_say', {}, { TEXT: '已對準 person' })]
                 })],
                 ELSE: [B('drone_turn', { DIR: 'R' }, { DEG: 20 })]
@@ -3433,31 +3444,56 @@ Object.values(EXAMPLES).forEach(ex => {
 });
 
 const STORE_KEY = 'droneSoccerBlockly.v1';
+// 工具箱分類名稱：連續工具箱用訊息代號對應分類與捲動位置
+const CATEGORY_MSG = {
+    CAT_DRONE_FLY: '起降與姿態', CAT_DRONE_MOVE: '移動', CAT_DRONE_STICK: '搖桿', CAT_DRONE_SENSE: '感測',
+    CAT_DRONE_YOLO: 'AI YOLO', CAT_DRONE_TM: 'AI TM', CAT_DRONE_OBJECT: '圖片物件', CAT_DRONE_COLL: '碰撞', CAT_DRONE_SET: '設定',
+    CATLOGIC: '邏輯', CATLOOPS: '迴圈', CATMATH: '數學', CATTEXT: '文字', CATVARIABLES: '變數', CATAUTOCLOSE: '自動關閉'
+};
+const CATEGORY_STYLES = {
+    drone_fly_category: { colour: C_FLY }, drone_move_category: { colour: C_MOVE }, drone_stick_category: { colour: C_STICK },
+    drone_sense_category: { colour: C_SENSE }, drone_yolo_category: { colour: C_YOLO }, drone_tm_category: { colour: C_AI },
+    drone_object_category: { colour: C_OBJ }, drone_coll_category: { colour: C_COLL }, drone_set_category: { colour: C_SET },
+    element_category: { colour: '#94a3b8' }
+};
 function initBlockly() {
+    Object.assign(Blockly.Msg, CATEGORY_MSG);
+    // 文字欄位最多顯示 30 字（長網址顯示成「…」，點下去編輯時仍是完整內容），避免積木被撐得太寬
+    (function (proto) { const init = proto.init; proto.init = function () { this.maxDisplayLength = 30; return init.apply(this, arguments); }; })(Blockly.FieldTextInput.prototype);
+    // 連續工具箱：動態分類（變數）的內容（同外掛範例）
+    Blockly.Flyout.prototype.getDynamicCategoryContents = function (a) {
+        a = this.workspace_.targetWorkspace.getToolboxCategoryCallback(a);
+        if (typeof a !== 'function') throw TypeError("Couldn't find a callback function when opening a toolbox category.");
+        return a(this.workspace_.targetWorkspace);
+    };
     defineBlocks();
     defineImageBlocks();
     defineGenerators();
     const theme = Blockly.Theme.defineTheme('pinkDay', {
         base: Blockly.Themes.Classic,
+        categoryStyles: CATEGORY_STYLES,
         componentStyles: {
-            workspaceBackgroundColour: '#fff7fb', toolboxBackgroundColour: '#ffe8f2', toolboxForegroundColour: '#7a1f4f',
+            workspaceBackgroundColour: '#fff7fb', toolboxBackgroundColour: '#ffe8f2', toolboxForegroundColour: '#ffffff',
             flyoutBackgroundColour: '#ffeef6', flyoutForegroundColour: '#7a1f4f', flyoutOpacity: 0.96,
             scrollbarColour: '#ff9cc7', insertionMarkerColour: '#ff3d8b', insertionMarkerOpacity: 0.35
         },
         fontStyle: { family: "system-ui, 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif", weight: '600', size: 11 }
     });
-    const media = window.__blocklyLocal ? 'lib/blockly/media/' : 'https://cdn.jsdelivr.net/npm/blockly@10.4.3/media/';
+    const media = 'lib/blockly/media/';
     ws = Blockly.inject('blocklyDiv', {
         toolbox: TOOLBOX, theme, media, renderer: 'zelos', trashcan: true, sounds: false,
         grid: { spacing: 24, length: 2, colour: '#ffc7de', snap: true },
         zoom: { controls: true, wheel: true, startScale: window.innerWidth < 700 ? 0.55 : 0.72, maxScale: 1.6, minScale: 0.4, scaleSpeed: 1.15 },
-        move: { scrollbars: true, drag: true, wheel: false }
+        move: { scrollbars: true, drag: true, wheel: false },
+        // 連續工具箱外掛
+        plugins: { flyoutsVerticalToolbox: ContinuousFlyout, toolbox: ContinuousToolbox, metricsManager: ContinuousMetrics }
     });
     ws.addChangeListener(Blockly.Events.disableOrphans);
 
     let loaded = false;
     try { const s = localStorage.getItem(STORE_KEY); if (s) { Blockly.serialization.workspaces.load(JSON.parse(s), ws); loaded = true; } } catch (e) { }
     if (!loaded) loadExample('basic', true);
+    else setTimeout(scrollToTopLeft, 0);
 
     let saveTimer = null;
     ws.addChangeListener(e => {
@@ -3473,13 +3509,19 @@ function initBlockly() {
     window.addEventListener('resize', () => Blockly.svgResize(ws));
     if (window.ResizeObserver) new ResizeObserver(() => Blockly.svgResize(ws)).observe(document.getElementById('blocklyDiv'));
 }
+// 把積木捲到工作區左上角（工具箱右側），避免被工具箱遮住
+function scrollToTopLeft() {
+    if (!ws.getTopBlocks(false).length) return;
+    const box = ws.getBlocksBoundingBox(), sc = ws.scale;
+    ws.scroll(-box.left * sc + 24, -box.top * sc + 24);
+}
 function loadExample(key, silent) {
     if (Prog.running) { log('程式執行中，請先停止再載入範例', 'err'); return; }
     if (!silent && ws.getAllBlocks(false).length > 1 && !confirm('載入範例會取代目前的積木，確定嗎？（目前的積木可先按「存檔」保存）')) return;
     ws.clear();
     Blockly.serialization.workspaces.load(EXAMPLES[key].prog(), ws);
     if (ws.getTopBlocks(false).length > 1) ws.cleanUp();   // 多腳本範例：由上往下排列
-    ws.scrollCenter();
+    scrollToTopLeft();
     if (!silent) log(`已載入範例：${EXAMPLES[key].name}`, 'info');
 }
 
@@ -4308,6 +4350,7 @@ function bindUIEvents() {
         file.text().then(t => {
             ws.clear();
             Blockly.serialization.workspaces.load(JSON.parse(t), ws);
+            scrollToTopLeft();
             log(`已開啟：${file.name}`, 'info');
         }).catch(err => log('✖ 無法讀取檔案：' + err.message, 'err'));
         e.target.value = '';
@@ -4318,7 +4361,7 @@ window.addEventListener('load', function () {
     if (!window.Blockly || !window.javascript) {
         const d = $('loadErr');
         d.style.display = 'flex';
-        d.innerHTML = '<div>無法載入積木引擎（Blockly）<br>請把 Blockly 檔案放在同資料夾的 <b>lib/blockly</b>，或連上網路後重新整理</div>';
+        d.innerHTML = '<div>無法載入積木引擎（Blockly）<br>請確認同資料夾的 <b>lib/blockly</b> 內有 blockly_compressed.js、blocks_compressed.js、javascript_compressed.js 與 msg/zh-hant.js（Blockly 12.3.1）</div>';
         return;
     }
     initScene();

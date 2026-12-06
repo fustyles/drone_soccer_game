@@ -8,6 +8,12 @@
 Blockly/
 ├── drone_soccer_blockly.html   主網頁
 ├── README.md
+├── lib/                        離線函式庫（不連網也能執行）
+│   ├── three/                  three.min.js、OrbitControls.js、BufferGeometryUtils.js（r128）
+│   ├── tfjs/                   tf-4.20.0.min.js（AI 積木用）
+│   └── blockly/                Blockly 12.3.1（Apache-2.0 授權）
+├── plugin/ContinuousToolbox/   連續工具箱外掛（法蘭斯 開發，需 Blockly 12.3.1）
+├── png/                        工具箱目錄圖示（檔名＝categorystyle 名稱，192×192）
 └── scenes/                     場景模組（可替換）
     ├── scene_registry.js       場景登錄器與共用工具（必須最先載入）
     ├── outdoor_city.js         場外場景：城市街區（白天）
@@ -33,15 +39,26 @@ Blockly/
 
 ## 函式庫載入方式
 
-函式庫都是先讀網頁同資料夾的 `lib/`，讀不到才從網路（CDN）下載：
+所有函式庫都已附在 `lib/`，直接雙擊開啟網頁即可離線執行。three.js 與 TensorFlow.js 若本機檔案遺失，才會改從網路（CDN）下載；Blockly 只用本機：
 
 | 函式庫 | 本機路徑 | 網路備援 |
 |---|---|---|
 | three.js r128（含 OrbitControls、BufferGeometryUtils） | `lib/three/` | cdnjs／jsDelivr |
-| Blockly 10.4.3 | `lib/blockly/`（含 `msg/zh-hant.js`、`media/`） | jsDelivr |
+| Blockly 12.3.1 | `lib/blockly/`（`blockly_compressed.js`、`blocks_compressed.js`、`javascript_compressed.js`、`msg/zh-hant.js`、`media/`） | 無（只用本機） |
 | TensorFlow.js 4.20.0（AI 積木第一次使用時才載入） | `lib/tfjs/tf-4.20.0.min.js` | jsDelivr |
 
-YOLO 與 Teachable Machine 模型一律從遠端網址載入。
+YOLO 與 Teachable Machine 模型一律從遠端網址載入，所以 AI 積木載入模型時仍需要網路；其他功能（飛行、感測、碰撞、圖片物件、存檔／開啟）都可完全離線使用。
+
+`lib/blockly/` 必須是 **12.3.1**（連續工具箱外掛依此版本開發），不會再從網路下載 Blockly。
+
+## YOLO 物件名稱
+
+「內建模型物件 [person（人）▾]」積木列出內建 YOLOv8n 的 80 種物件（英文名稱＋中文），可直接放進「偵測到…的數目」「有偵測到…？」「第 N 個…物件的…」的物件名稱空格；實際代入的是模型輸出的英文名稱。把它拖走後，空格會恢復成文字欄位（留空＝全部物件），自訂模型仍可自己填名稱。
+
+## 工具箱
+
+左側為連續工具箱：所有分類的積木排成一條長清單，點分類會捲到該段，捲動時分類也會跟著標示。「自動關閉」勾選時，拖出積木後清單自動收起。
+分類圖示放在 `png/`，檔名就是分類的 `categorystyle`（例如 `drone_fly_category.png`），換圖只要用同名檔案覆蓋。
 
 ## 場景
 
