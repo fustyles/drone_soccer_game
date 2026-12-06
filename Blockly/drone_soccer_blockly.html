@@ -2,7 +2,6 @@
 <!--
     作者：法蘭斯 (台灣高雄)
     網站：https://github.com/fustyles
-    無人機足球 · 積木飛控（Blockly 程式控制版 基本架構）
 -->
 <html lang="zh-TW">
 <head>
@@ -2256,7 +2255,7 @@ function registerCollision(key, speed) {
     showSystemNotification(msg);
     // 程式執行中撞到護網＝程式設計失敗：立即煞停、終止程式、跳出提示
     if (Prog.running && !Prog.failure && failOnCollision(key)) {
-        Prog.failure = { surface: S.name, dir: dir8, angle, speed, x: fp.x, y: fp.y, alt: drone.position.y, time: Prog.simTime, blockId: Prog.curBlock };
+        Prog.failure = { surface: S.name, dir: dir8, angle, speed, x: fp.x, y: fp.y, alt: drone.position.y, time: Prog.simTime, blockId: (droneTask() && droneTask().owner && droneTask().owner.cur) || Prog.lastBlock };
         stopProgram();
     }
 }
@@ -2301,24 +2300,47 @@ const HOME_DEFAULT = { x: 0, y: 0, h: 0 };   // 預設起飛位置：場地中�
 class StopSignal extends Error { constructor() { super('已停止'); this.isStop = true; } }
 class UserError extends Error { }
 
+// ---- 任務：每個需要等待的積木是一個任務，多個腳本的任務可以同時進行 ----
+//   kind 'drone'：控制無人機飛行（同一時間只有一個；新的飛行指令會接手，先前的提前結束）
+//   kind 'wait' ：等待、條件等待；kind 'image'：等待圖片物件移動／旋轉完成（彼此獨立）
+Prog.tasks = new Set();
+function droneTask() { for (const t of Prog.tasks) if (t.kind === 'drone') return t; return null; }
+function anyTask() { return droneTask() || Prog.tasks.values().next().value || null; }
 function taskStep(h) {
-    const t = Prog.task;
-    if (!t) return;
-    t.elapsed += h;
-    let done = false;
-    try { done = t.update(h); } catch (e) { Prog.task = null; t.reject(e); return; }
-    if (done) { Prog.task = null; t.resolve(t.result); }
-    else if (t.timeout && t.elapsed > t.timeout) {
-        Prog.task = null;
-        log(`⚠ 「${t.name}」超過 ${t.timeout.toFixed(0)} 秒未完成，自動跳到下一個積木`, 'err');
+    if (!Prog.tasks.size) return;
+    for (const t of Array.from(Prog.tasks)) {
+        if (!Prog.tasks.has(t)) continue;
+        t.elapsed += h;
+        let done = false;
+        try { done = t.update(h); } catch (e) { Prog.tasks.delete(t); t.reject(e); continue; }
+        if (done) { Prog.tasks.delete(t); t.resolve(t.result); }
+        else if (t.timeout && t.elapsed > t.timeout) {
+            Prog.tasks.delete(t);
+            log(`⚠ 「${t.name}」超過 ${t.timeout.toFixed(0)} 秒未完成，自動跳到下一個積木`, 'err');
+            t.resolve(t.result);
+        }
+    }
+}
+// 新的飛行指令接手：結束其他正在控制無人機的任務（讓那個腳本繼續往下執行）
+function takeOverDrone(owner, why) {
+    for (const t of Array.from(Prog.tasks)) {
+        if (t.kind !== 'drone') continue;
+        Prog.tasks.delete(t);
+        if (t.owner && owner && t.owner !== owner) log(`⚠ 腳本 ${t.owner.idx + 1} 的「${t.name}」被腳本 ${owner.idx + 1} 的${why || '飛行指令'}取代`, 'dim');
         t.resolve(t.result);
     }
 }
+function cancelAllTasks() {
+    for (const t of Array.from(Prog.tasks)) { Prog.tasks.delete(t); t.reject(new StopSignal()); }
+}
 function runTask(task) {
     if (Prog.abort) return Promise.reject(new StopSignal());
+    task.kind = task.kind || 'drone';
+    task.owner = Prog.cur || null;
+    if (task.kind === 'drone') takeOverDrone(task.owner);
     return new Promise((resolve, reject) => {
         task.resolve = resolve; task.reject = reject; task.elapsed = 0;
-        Prog.task = task;
+        Prog.tasks.add(task);
         if (task.start) task.start();
     });
 }
@@ -2364,7 +2386,7 @@ const api = {
     // 每個積木執行前呼叫：高亮積木、檢查是否按了停止
     async hl(id) {
         if (Prog.abort) throw new StopSignal();
-        Prog.curBlock = id;
+        Prog.lastBlock = id;
         if (ws) ws.highlightBlock(id);
         await api.tick();
     },
@@ -2376,7 +2398,7 @@ const api = {
         if (now - api._lastYield > 12) { api._lastYield = now; await new Promise(r => setTimeout(r, 0)); }
         if (Prog.abort) throw new StopSignal();
     },
-    frame() { return runTask({ name: '條件等待', update: () => true }); },
+    frame() { return runTask({ name: '條件等待', kind: 'wait', update: () => true }); },
 
     // ---------- 起降與高度 ----------
     takeoff(h) {
@@ -2558,6 +2580,7 @@ const api = {
     // 持續輸出搖桿量（不等待，馬上往下執行；搭配「等待」或「等待直到」使用）
     stickSet(x, y, yaw, z) {
         if (Prog.abort) throw new StopSignal();
+        takeOverDrone(Prog.cur, '搖桿指令');
         if (isGrounded() && (x || y || yaw || z)) throw new UserError('無人機在地面上，請先使用「起飛」積木。');
         FC.goto = null; FC.hMode = 'stick'; FC.altRamp = null; FC.yawTarget = null;
         FC.stickX = clamp(num(x, 0) / 100, -1, 1); FC.stickY = clamp(num(y, 0) / 100, -1, 1);
@@ -2565,6 +2588,7 @@ const api = {
     },
     stickRelease() {
         if (Prog.abort) throw new StopSignal();
+        takeOverDrone(Prog.cur, '放開搖桿');
         FC.goto = null; FC.hMode = 'stick'; FC.stickX = FC.stickY = FC.stickYaw = FC.stickZ = 0; FC.yawTarget = null;
     },
 
@@ -2595,7 +2619,7 @@ const api = {
     // ---------- 等待與懸停 ----------
     wait(sec) {
         sec = Math.max(0, num(sec, 1));
-        return runTask({ name: '等待', update() { return this.elapsed >= sec; } });
+        return runTask({ name: '等待', kind: 'wait', update() { return this.elapsed >= sec; } });
     },
     hover(sec) {
         sec = Math.max(0, num(sec, 1));
@@ -2675,14 +2699,14 @@ const api = {
         const it = ImageObjects.moveTo(name, x, y, z, heading, dur);
         if (!it) { log(`⚠ 找不到圖片物件「${name}」：請先用「放置圖片物件」放置`, 'err'); return Promise.resolve(); }
         if (wait !== 'wait' || !ImageObjects.busy(it, 'move')) return Promise.resolve();
-        return runTask({ name: '移動圖片物件', timeout: num(dur, 0) + 5, update() { return !ImageObjects.busy(it, 'move'); } });
+        return runTask({ name: '移動圖片物件', kind: 'image', timeout: num(dur, 0) + 5, update() { return !ImageObjects.busy(it, 'move'); } });
     },
     rotateImage(name, mode, yaw, pitch, roll, dur, wait) {
         if (Prog.abort) throw new StopSignal();
         const it = ImageObjects.rotate(name, mode, yaw, pitch, roll, dur);
         if (!it) { log(`⚠ 找不到圖片物件「${name}」：請先用「放置圖片物件」放置`, 'err'); return Promise.resolve(); }
         if (wait !== 'wait' || !ImageObjects.busy(it, 'rot')) return Promise.resolve();
-        return runTask({ name: '旋轉圖片物件', timeout: num(dur, 0) + 5, update() { return !ImageObjects.busy(it, 'rot'); } });
+        return runTask({ name: '旋轉圖片物件', kind: 'image', timeout: num(dur, 0) + 5, update() { return !ImageObjects.busy(it, 'rot'); } });
     },
     spinImage(name, yaw, pitch, roll) {
         if (Prog.abort) throw new StopSignal();
@@ -2809,7 +2833,7 @@ const DIRS_H = [['前', 'F'], ['後', 'B'], ['左', 'L'], ['右', 'R'], ['上', 
 
 function defineBlocks() {
     Blockly.defineBlocksWithJsonArray([
-        { type: 'program_start', message0: '▶ 按下「執行程式」時', nextStatement: null, colour: '#e11d74', tooltip: '程式從這裡開始往下執行（只執行接在這個積木下面的積木）' },
+        { type: 'program_start', message0: '▶ 按下「執行程式」時', nextStatement: null, colour: '#e11d74', tooltip: '程式從這裡開始往下執行。可以放好幾個，每個都是一個獨立的腳本，按下執行後同時開始（例如一個讓人物移動、一個讓無人機追蹤）。變數各腳本共用；兩個腳本都下飛行指令時，以後下的為準' },
         // 起降
         { type: 'set_start', message0: '設定起飛位置 X %1 Y %2 機頭航向 %3 度', args0: [{ type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'H', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_FLY, tooltip: '放在程式最前面：按下執行時無人機會放到這個位置的地面上。沒有這個積木時，預設從場地中央 (0, 0)、機頭朝北開始。這裡也是「回到起飛位置」的目的地。場地 X：-1.5（西）～1.5（東），Y：-3（南）～3（北）' },
         { type: 'go_home', message0: '回到起飛位置 速度 %1 m/s 然後 %2', args0: [{ type: 'input_value', name: 'SPEED', check: 'Number' }, { type: 'field_dropdown', name: 'MODE', options: [['降落', 'land'], ['懸停', 'hover']] }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_FLY, tooltip: '直線飛回起飛位置上空（預判慣性煞停），轉回起飛時的機頭方向，再降落或懸停' },
@@ -3144,6 +3168,15 @@ function B(type, fields, inputs) {
     return { type, fields: fields || {}, inputs: ins };
 }
 function chain(list) { for (let i = list.length - 2; i >= 0; i--) list[i].next = { block: list[i + 1] }; return list[0]; }
+const PERSON_PNG = 'data:image/png;base64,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';
+// 多個腳本：每組積木前面各接一個開始積木，左右排開
+function multiProgram(groups) {
+    const blocks = groups.map((list, i) => { const first = chain([B('program_start')].concat(list)); first.x = 24 + i * 560; first.y = 24; return first; });
+    // 範例中的「人」圖片物件放入人物圖
+    const walk = b => { if (!b) return; if (b.type === 'image_object') b.extraState = { img: PERSON_PNG }; Object.values(b.inputs || {}).forEach(i => walk(i.block)); if (b.next) walk(b.next.block); };
+    blocks.forEach(walk);
+    return { blocks: { languageVersion: 0, blocks } };
+}
 function program(list) { const first = chain([B('program_start')].concat(list)); first.x = 24; first.y = 24; return { blocks: { languageVersion: 0, blocks: [first] } }; }
 const S = s => B('sensor_value', { S: s });
 const SI = s => B('sensor_inertia', { S: s });
@@ -3269,6 +3302,61 @@ const EXAMPLES = {
         p.blocks.blocks[0].next.block.extraState = { img: EXAMPLES.imageTarget.prog().blocks.blocks[0].next.block.extraState.img };
         return p;
     } },
+    multiFollow: { name: '14. 多腳本：人物來回走，無人機同時跟隨', prog: () => multiProgram([
+        // 腳本 1：人物圖片來回移動
+        [
+            B('image_object', { COLLIDE: 'no' }, { NAME: '人', X: -1, Y: 2.2, Z: 0, W: 0, H: 1.5, HDG: 180 }),
+            B('controls_repeat_ext', {}, { TIMES: 3, DO: [
+                B('image_move', { WAIT: 'wait' }, { NAME: '人', X: 1, Y: 2.2, Z: 0, HDG: 180, DUR: 4 }),
+                B('image_move', { WAIT: 'wait' }, { NAME: '人', X: -1, Y: 2.2, Z: 0, HDG: 180, DUR: 4 })
+            ] }),
+            B('image_remove', {}, { NAME: '人' })
+        ],
+        // 腳本 2：無人機起飛後，持續讓左右位置跟上人物（同時進行）
+        [
+            B('wait_until', {}, { COND: B('image_info', { K: 'EXIST' }, { NAME: '人' }) }),
+            B('drone_takeoff', {}, { H: 1.2 }),
+            B('controls_whileUntil', { MODE: 'WHILE' }, {
+                BOOL: B('image_info', { K: 'EXIST' }, { NAME: '人' }),
+                DO: [
+                    // 左右搖桿＝(人物 X − 無人機 X)×160 − 右移速度×60（阻尼避免衝過頭撞網）
+                    B('stick_set', {}, { X: B('math_constrain', {}, { VALUE: B('math_arithmetic', { OP: 'MINUS' }, { A: B('math_arithmetic', { OP: 'MULTIPLY' }, { A: B('math_arithmetic', { OP: 'MINUS' }, { A: B('image_info', { K: 'X' }, { NAME: '人' }), B: S('FX') }), B: 160 }), B: B('math_arithmetic', { OP: 'MULTIPLY' }, { A: S('VRIGHT'), B: 60 }) }), LOW: -100, HIGH: 100 }), Y: 0, YAW: 0, Z: 0 }),
+                    B('wait_sec', {}, { SEC: 0.05 })
+                ]
+            }),
+            B('stick_release'),
+            B('go_home', { MODE: 'land' }, { SPEED: 0.6 })
+        ]
+    ]) },
+    multiYolo: { name: '15. 多腳本：人物移動＋YOLO 偵測追蹤（請換成真人照片）', prog: () => multiProgram([
+        [
+            B('drone_say', {}, { TEXT: '提示：把「人」的圖片換成去背的真人照片，YOLO 才容易辨識為 person' }),
+            B('image_object', { COLLIDE: 'no' }, { NAME: '人', X: -1, Y: 2.4, Z: 0, W: 0, H: 1.6, HDG: 180 }),
+            B('controls_repeat_ext', {}, { TIMES: 3, DO: [
+                B('image_move', { WAIT: 'wait' }, { NAME: '人', X: 1, Y: 2.4, Z: 0, HDG: 180, DUR: 5 }),
+                B('image_move', { WAIT: 'wait' }, { NAME: '人', X: -1, Y: 2.4, Z: 0, HDG: 180, DUR: 5 })
+            ] }),
+            B('image_remove', {}, { NAME: '人' })
+        ],
+        [
+            B('yolo_builtin', {}, { THR: 40 }),
+            B('drone_takeoff', {}, { H: 1.0 }),
+            B('controls_whileUntil', { MODE: 'WHILE' }, {
+                BOOL: B('image_info', { K: 'EXIST' }, { NAME: '人' }),
+                DO: [
+                    B('yolo_detect', { CAM: 'front' }),
+                    B('controls_if', {}, {
+                        IF0: B('yolo_has', {}, { CLASS: 'person' }),
+                        // 人在畫面右邊（偏移為正）就往右移，偏移越大推得越多
+                        DO0: [B('stick_set', {}, { X: B('math_constrain', {}, { VALUE: B('math_arithmetic', { OP: 'MULTIPLY' }, { A: B('yolo_get', { K: 'OFFX' }, { N: 1, CLASS: 'person' }), B: 0.25 }), LOW: -60, HIGH: 60 }), Y: 0, YAW: 0, Z: 0 })],
+                        ELSE: [B('drone_brake')]
+                    })
+                ]
+            }),
+            B('stick_release'),
+            B('go_home', { MODE: 'land' }, { SPEED: 0.6 })
+        ]
+    ]) },
     yoloAim: { name: '10. YOLO：轉向對準物件（看物件中心偏移）', prog: () => program([
         B('yolo_builtin', {}, { THR: 50 }),
         B('drone_takeoff', {}, { H: 1.2 }),
@@ -3325,7 +3413,7 @@ Object.values(EXAMPLES).forEach(ex => {
     const orig = ex.prog;
     ex.prog = () => {
         const p = orig();
-        (function walk(b) {
+        const walk = function (b) {
             if (!b) return;
             if (b.type === 'text_join') b.extraState = { itemCount: Object.keys(b.inputs || {}).filter(k => /^ADD\d+$/.test(k)).length };
             if (b.type === 'controls_if') {
@@ -3334,7 +3422,8 @@ Object.values(EXAMPLES).forEach(ex => {
             }
             Object.values(b.inputs || {}).forEach(i => { let x = i.block; while (x) { walk(x); x = x.next && x.next.block; } });
             if (b.next) walk(b.next.block);
-        })(p.blocks.blocks[0]);
+        };
+        p.blocks.blocks.forEach(walk);
         return p;
     };
 });
@@ -3385,18 +3474,43 @@ function loadExample(key, silent) {
     if (!silent && ws.getAllBlocks(false).length > 1 && !confirm('載入範例會取代目前的積木，確定嗎？（目前的積木可先按「存檔」保存）')) return;
     ws.clear();
     Blockly.serialization.workspaces.load(EXAMPLES[key].prog(), ws);
+    if (ws.getTopBlocks(false).length > 1) ws.cleanUp();   // 多腳本範例：由上往下排列
     ws.scrollCenter();
     if (!silent) log(`已載入範例：${EXAMPLES[key].name}`, 'info');
 }
 
+// 每個「▶ 按下執行程式時」是一個腳本；所有腳本同時開始、各自執行（變數彼此共用）
 function generateCode() {
     const JS = javascript.javascriptGenerator;
     const starts = ws.getTopBlocks(true).filter(b => b.type === 'program_start' && b.isEnabled());
     if (!starts.length) throw new UserError('找不到「▶ 按下執行程式時」積木，請從「起降與姿態」拖一個出來，把程式接在它下面。');
-    if (starts.length > 1) log('⚠ 有多個「▶ 按下執行程式時」，只執行最上面那一個', 'err');
     JS.init(ws);
-    const code = JS.blockToCode(starts[0]);
-    return JS.finish(typeof code === 'string' ? code : code[0]);
+    let body = 'const __scripts = [];\n';
+    starts.forEach(st => {
+        let c = JS.blockToCode(st);
+        if (Array.isArray(c)) c = c[0];
+        body += '__scripts.push(async (api) => {\n' + c + '});\n';
+    });
+    body += 'return __scripts;\n';
+    return JS.finish(body);
+}
+// 每個腳本有自己的 api 代理：記錄自己正在執行的積木（各自高亮），呼叫任何指令時標記是哪個腳本下的
+function makeScriptApi(idx) {
+    const ctx = { idx, cur: null };
+    return new Proxy(api, {
+        get(t, k) {
+            if (k === 'hl') return async (id) => {
+                if (Prog.abort) throw new StopSignal();
+                if (ws) { if (ctx.cur && ctx.cur !== id) ws.highlightBlock(ctx.cur, false); ws.highlightBlock(id, true); }
+                ctx.cur = id; Prog.lastBlock = id; Prog.cur = ctx;
+                await api.tick();
+                Prog.cur = ctx;
+            };
+            const v = t[k];
+            if (typeof v === 'function') return function (...a) { Prog.cur = ctx; return v.apply(t, a); };
+            return v;
+        }
+    });
 }
 
 async function runProgram() {
@@ -3404,7 +3518,7 @@ async function runProgram() {
     let code;
     try { code = generateCode(); } catch (e) { log('✖ ' + e.message, 'err'); return; }
     if (!audioCtx) initAudio();
-    Prog.running = true; Prog.abort = false; Prog.failure = null; Prog.curBlock = null;
+    Prog.running = true; Prog.abort = false; Prog.failure = null; Prog.lastBlock = null; Prog.cur = null;
     hideFailDialog();
     Prog.autoStart = $('chkStartPos').checked;
     Prog.moved = false;
@@ -3425,14 +3539,21 @@ async function runProgram() {
     const t0 = Prog.simTime;
     try {
         const AsyncFunction = Object.getPrototypeOf(async function () { }).constructor;
-        await new AsyncFunction('api', code)(api);
+        const scripts = await new AsyncFunction('api', code)(api);
+        if (scripts.length > 1) log(`▶ ${scripts.length} 個腳本同時執行`, 'info');
+        // 所有腳本同時開始；任一腳本出錯或被停止，其他腳本也一起停止
+        let firstErr = null;
+        await Promise.all(scripts.map((fn, i) => fn(makeScriptApi(i)).catch(e => {
+            if (!firstErr) { firstErr = e; if (!Prog.abort) { Prog.abort = true; cancelAllTasks(); } }
+        })));
+        if (firstErr) throw firstErr;
         log(`✔ 程式執行完畢（模擬時間 ${(Prog.simTime - t0).toFixed(1)} 秒）`, 'ok');
     } catch (e) {
         if (Prog.failure) log(`✖ 任務失敗：機身${Prog.failure.dir}方撞到${Prog.failure.surface}，程式已終止`, 'err');
         else if (e && e.isStop) log('■ 已停止', 'err');
         else { log('✖ ' + (e && e.message ? e.message : e), 'err'); if (!(e instanceof UserError)) console.error(e); }
     } finally {
-        Prog.running = false; Prog.task = null; Prog.abort = false;
+        Prog.running = false; Prog.tasks.clear(); Prog.abort = false; Prog.cur = null;
         const fail = Prog.failure;
         Prog.failure = null;
         if (ws) {
@@ -3448,9 +3569,7 @@ async function runProgram() {
 function stopProgram(reason) {
     if (!Prog.running) return;
     Prog.abort = true;
-    const t = Prog.task;
-    Prog.task = null;
-    if (t) t.reject(new StopSignal());
+    cancelAllTasks();
     if (!isGrounded()) fcHold();
     if (reason) log(reason, 'err');
 }
@@ -3908,7 +4027,7 @@ function updateHUD() {
     if (drone.autoFlightState === 'takingoff') { mode = '自動起飛中'; busy = true; }
     else if (drone.autoFlightState === 'landing') { mode = '自動降落中'; busy = true; }
     else if (isGrounded() && drone.input.throttle === 0) mode = '地面待命';
-    else if (Prog.task) { mode = Prog.task.name; busy = true; }
+    else if (anyTask()) { mode = anyTask().name; busy = true; }
     fm.innerText = mode;
     fm.className = busy ? 'busy' : '';
 
@@ -4014,7 +4133,7 @@ function keyboardStep() {
         if (!kbActive) {
             kbActive = true;
             // 手動接管：中止按鈕觸發的自動起飛／降落
-            if (Prog.task) { const t = Prog.task; Prog.task = null; t.resolve(); showSystemNotification('手動接管姿態控制'); }
+            if (droneTask()) { takeOverDrone(null); showSystemNotification('手動接管姿態控制'); }
             drone.autoFlightState = 'none'; FC.altRamp = null; FC.yawTarget = null; FC.goto = null;
         }
         FC.hMode = 'stick';
@@ -4219,7 +4338,7 @@ window.addEventListener('load', function () {
 window.__sim = {
     drone, FC, Prog, COLL, TM, YOLO, SceneManager, ImageObjects, api, perf, yoloInfer, coastDistance, brakeDistance, predictCoast,
     advance(sec, dt = 1 / 60) { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) simStep(dt); },
-    runUntilIdle(maxSec = 60, dt = 1 / 60) { let t = 0; while (Prog.task && t < maxSec) { simStep(dt); t += dt; } return t; }
+    runUntilIdle(maxSec = 60, dt = 1 / 60) { let t = 0; while (Prog.tasks.size && t < maxSec) { simStep(dt); t += dt; } return t; }
 };
 </script>
 </body>
