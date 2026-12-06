@@ -1799,6 +1799,16 @@ const ImageObjects = (function () {
         newItem(o, name, group, { kind: 'poly', loops }, B, H, D);
         return { B, th, D, H };
     }
+    // 3D 實心立方體：寬（左右）× 高 × 長（沿正面方向）
+    function placeBox(o) {
+        const w = clamp(Math.abs(num(o.w, 0.5)), 0.01, 20), h = clamp(Math.abs(num(o.h, 0.5)), 0.01, 20), d = clamp(Math.abs(num(o.d, 0.5)), 0.01, 20);
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), shapeMat(o.color)); mesh.castShadow = true; mesh.receiveShadow = true;
+        const group = new THREE.Group(); group.add(mesh);
+        const name = String(o.name || '立方體');
+        disposeItem(items.get(name)); ensureRoot().add(group);
+        newItem(o, name, group, { kind: 'box' }, w, h, d);
+        return { w, h, d };
+    }
     // ---- 精確碰撞：回傳物件表面上離 p 最近的點（本地座標），inside＝p 已在實體裡 ----
     const _l = new THREE.Vector3(), _q = new THREE.Vector3(), _s = new THREE.Vector3();
     function closestLocal(it, l) {
@@ -1813,6 +1823,17 @@ const ImageObjects = (function () {
             }
             const rc = clamp(rho, S.ri, S.ro);
             return { x: ux * rc, y: uy * rc, z: clamp(l.z, -hd, hd), inside: false };
+        }
+        if (S.kind === 'box') {
+            const hw = it.w / 2, hh = it.h / 2;
+            const cx = clamp(l.x, -hw, hw), cy = clamp(l.y, -hh, hh), cz = clamp(l.z, -hd, hd);
+            if (cx === l.x && cy === l.y && cz === l.z) {   // 中心已在方塊內：從最近的面推出去
+                const dx = hw - Math.abs(l.x), dy = hh - Math.abs(l.y), dz = hd - Math.abs(l.z), m = Math.min(dx, dy, dz);
+                if (m === dx) return { x: l.x >= 0 ? hw : -hw, y: l.y, z: l.z, inside: true };
+                if (m === dy) return { x: l.x, y: l.y >= 0 ? hh : -hh, z: l.z, inside: true };
+                return { x: l.x, y: l.y, z: l.z >= 0 ? hd : -hd, inside: true };
+            }
+            return { x: cx, y: cy, z: cz, inside: false };
         }
         if (S.kind === 'poly') {
             // 平面多邊形沿 z 擠出：先找多邊形邊界上最近點與是否在多邊形內，再配合厚度方向
@@ -1971,7 +1992,7 @@ const ImageObjects = (function () {
     function remove(name) { const it = items.get(String(name)); if (!it) return false; disposeItem(it); items.delete(String(name)); SceneManager.rebuildColliders(); return true; }
     function clearAll() { items.forEach(disposeItem); items.clear(); SceneManager.rebuildColliders(); }
     function colliders() { const out = []; items.forEach(it => { if (it.collider) out.push(it.collider); }); return out; }
-    return { checkPass, resetPass, set onPass(f) { onPass = f; }, normalize, place, placeRing, placeArch, remove, clearAll, colliders, moveTo, rotate, setSpin, update, get, busy, get count() { return items.size; }, names: () => Array.from(items.keys()) };
+    return { checkPass, resetPass, set onPass(f) { onPass = f; }, normalize, place, placeRing, placeArch, placeBox, remove, clearAll, colliders, moveTo, rotate, setSpin, update, get, busy, get count() { return items.size; }, names: () => Array.from(items.keys()) };
 })();
 
 // 場地地板：單色底＋淡格線＋每 50 公分一格的座標標籤（A1～F12），方便日後影像辨識定位
@@ -2948,6 +2969,21 @@ const api = {
         const r = await ImageObjects.place({ data: cv.toDataURL('image/png'), name, x, y, z, w: 0, h: hh, heading, thick: Math.max(0.01, Math.abs(num(th, 0.1))), collide: collide !== 'no' });
         log(`🔢 放置 3D 數字「${name}」：「${text}」(${num(x, 0).toFixed(2)}, ${num(y, 0).toFixed(2)})，離地 ${num(z, 0).toFixed(2)} m，${r.w.toFixed(2)}×${r.h.toFixed(2)} m，厚度 ${r.T.toFixed(2)} m${collide === 'no' ? '（不碰撞）' : ''}`, 'info');
     },
+    placeBox(name, x, y, z, w, h, d, color, heading, collide) {
+        if (Prog.abort) throw new StopSignal();
+        const r = ImageObjects.placeBox({ name, x, y, z, w, h, d, color, heading, collide: collide !== 'no' });
+        log(`🧊 放置 3D 立方體「${name}」：(${num(x, 0).toFixed(2)}, ${num(y, 0).toFixed(2)})，離地 ${num(z, 0).toFixed(2)} m，長 ${r.d.toFixed(2)} × 寬 ${r.w.toFixed(2)} × 高 ${r.h.toFixed(2)} m${collide === 'no' ? '（不碰撞）' : ''}`, 'info');
+    },
+    // 等到物件已經放進場景（例如另一個腳本負責放置物件）才往下執行；最多等 timeout 秒（0＝一直等）
+    async waitObject(name, timeout) {
+        const lim = Math.max(0, num(timeout, 0)), t0 = Prog.simTime;
+        while (!ImageObjects.get(name)) {
+            if (Prog.abort) throw new StopSignal();
+            if (lim > 0 && Prog.simTime - t0 >= lim) { log(`⌛ 等了 ${lim} 秒，物件「${name}」還沒有放進場景，繼續往下執行`, 'warn'); return false; }
+            await api.frame();
+        }
+        return true;
+    },
     // 穿越紀錄（用來判定是否通過關卡）
     imagePassed(name) { const it = ImageObjects.get(name); return !!(it && it.passCount > 0); },
     imagePassCount(name) { const it = ImageObjects.get(name); return it ? it.passCount : 0; },
@@ -3268,6 +3304,15 @@ function defineImageBlocks() {
             { type: 'input_value', name: 'HDG', check: 'Number' }, { type: 'field_dropdown', name: 'COLLIDE', options: [['可碰撞', 'yes'], ['不碰撞', 'no']] }],
           inputsInline: true, previousStatement: null, nextStatement: null, colour: C_OBJ,
           tooltip: '把數字（也可以是短文字）做成立體字放進空間，例如關卡編號。字高是字的高度，寬度依字數自動計算。和其他圖片物件一樣可移動、旋轉、移除，也能用「已穿過…？」判斷無人機有沒有從它的範圍穿過' },
+        { type: 'shape_box', message0: '放置 3D 實心立方體 名稱 %1 %2 位置 X %3 Y %4 離地高度 %5 公尺 %6 長 %7 寬 %8 高 %9 公尺 顏色 %10 %11 正面朝向航向 %12 度 %13',
+          args0: [{ type: 'input_value', name: 'NAME' }, { type: 'input_end_row' }, { type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'Z', check: 'Number' }, { type: 'input_end_row' },
+            { type: 'input_value', name: 'D', check: 'Number' }, { type: 'input_value', name: 'W', check: 'Number' }, { type: 'input_value', name: 'H', check: 'Number' }, { type: 'field_dropdown', name: 'COLOR', options: [['綠色', 'green'], ['紅色', 'red'], ['藍色', 'blue'], ['黃色', 'yellow'], ['橘色', 'orange'], ['紫色', 'purple'], ['粉紅色', 'pink'], ['白色', 'white'], ['黑色', 'black']] }, { type: 'input_end_row' },
+            { type: 'input_value', name: 'HDG', check: 'Number' }, { type: 'field_dropdown', name: 'COLLIDE', options: [['可碰撞', 'yes'], ['不碰撞', 'no']] }],
+          inputsInline: true, previousStatement: null, nextStatement: null, colour: C_OBJ,
+          tooltip: '放置一個實心立方體（長方體）。長＝沿正面方向的長度，寬＝左右寬度，高＝上下高度；位置是底面中心，離地高度是底面離地的高度。可當障礙物或平台，也可用圖片物件的移動、旋轉、移除積木操作' },
+        { type: 'image_wait_exist', message0: '等到物件 %1 已放進場景（最多等 %2 秒，0＝一直等）', args0: [{ type: 'input_value', name: 'NAME' }, { type: 'input_value', name: 'SEC', check: 'Number' }],
+          inputsInline: true, previousStatement: null, nextStatement: null, colour: C_OBJ,
+          tooltip: '暫停這個腳本，直到指定名稱的 3D 物件（圖片、圓環、半圓弧環、立方體、3D 數字）已經放進場景才繼續往下。適合多個腳本同時執行時，一個負責放物件、另一個等物件出現再開始飛' },
         { type: 'image_passed', message0: '已穿過物件 %1 ？', args0: [{ type: 'input_value', name: 'NAME' }], inputsInline: true, output: 'Boolean', colour: C_OBJ,
           tooltip: '無人機是否已從這個物件（圓環、半圓弧環、球門、3D 數字、圖片）的範圍內穿過去（任一方向，至少一次）。用來判定是否通過關卡；可用「重設穿越紀錄」重新計算' },
         { type: 'image_pass_count', message0: '物件 %1 被穿過的次數', args0: [{ type: 'input_value', name: 'NAME' }], inputsInline: true, output: 'Number', colour: C_OBJ,
@@ -3369,6 +3414,8 @@ function defineGenerators() {
     F.image_builtin = b => { const it = BUILTIN_IMAGES()[b.getFieldValue('PIC')] || BUILTIN_IMAGES().frans;
         return `await api.placeImage(${JSON.stringify(it.data)}, ${tv(b, 'NAME', "'圖片物件'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'W', 0)}, ${v(b, 'H', 0)}, ${v(b, 'HDG', 180)}, ${q(b.getFieldValue('COLLIDE'))}, ${v(b, 'T', 0.2)}, ${it.size || 0});\n`; };
     F.shape_number = b => `await api.placeNumber(${tv(b, 'NAME', "'數字'")}, ${tv(b, 'NUM', "'1'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'H', 0.5)}, ${v(b, 'TH', 0.1)}, ${q(b.getFieldValue('COLOR'))}, ${v(b, 'HDG', 180)}, ${q(b.getFieldValue('COLLIDE'))});\n`;
+    F.shape_box = b => `api.placeBox(${tv(b, 'NAME', "'立方體'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'W', 0.5)}, ${v(b, 'H', 0.5)}, ${v(b, 'D', 0.5)}, ${q(b.getFieldValue('COLOR'))}, ${v(b, 'HDG', 180)}, ${q(b.getFieldValue('COLLIDE'))});\n`;
+    F.image_wait_exist = b => `await api.waitObject(${tv(b, 'NAME', "''")}, ${v(b, 'SEC', 0)});\n`;
     F.image_passed = b => [`api.imagePassed(${tv(b, 'NAME', "''")})`, O.FUNCTION_CALL];
     F.image_pass_count = b => [`api.imagePassCount(${tv(b, 'NAME', "''")})`, O.FUNCTION_CALL];
     F.image_pass_reset = b => `api.imagePassReset(${tv(b, 'NAME', "''")});\n`;
@@ -3478,6 +3525,8 @@ const TOOLBOX = {
         { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_OBJECT}', categorystyle: 'drone_object_category', contents: [
             { kind: 'block', type: 'image_builtin', fields: { PIC: 'goal_6040_red', COLLIDE: 'yes' }, inputs: { NAME: TXT('球門'), X: NUM(0), Y: NUM(1), Z: NUM(0.6), W: NUM(0), H: NUM(0), T: NUM(0.2), HDG: NUM(180) } },
             { kind: 'block', type: 'shape_number', fields: { COLOR: 'yellow', COLLIDE: 'yes' }, inputs: { NAME: TXT('數字1'), NUM: NUM(1), X: NUM(0), Y: NUM(1), Z: NUM(1.4), H: NUM(0.4), TH: NUM(0.1), HDG: NUM(180) } },
+            { kind: 'block', type: 'shape_box', fields: { COLOR: 'green', COLLIDE: 'yes' }, inputs: { NAME: TXT('立方體'), X: NUM(1), Y: NUM(0), Z: NUM(0), D: NUM(0.5), W: NUM(0.5), H: NUM(0.5), HDG: NUM(180) } },
+            { kind: 'block', type: 'image_wait_exist', inputs: { NAME: TXT('立方體'), SEC: NUM(0) } },
             { kind: 'block', type: 'image_passed', inputs: { NAME: TXT('圓環') } },
             { kind: 'block', type: 'image_pass_count', inputs: { NAME: TXT('圓環') } },
             { kind: 'block', type: 'image_pass_reset', inputs: { NAME: TXT('圓環') } },
