@@ -47,8 +47,8 @@
 
 | 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |
 |---|---|---|---|---|---|---|
-| 前鋒機挑戰 | 操控前鋒機穿越對方球門得分，對手是 2 台 AI 守門機；可選難度與隊伍。 | 1 人、AI 對手 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition.html) |
-| 防守機挑戰 | 操控防守機和 AI 隊友一起守門，攔截並彈開來襲的 AI 前鋒機。 | 1 人、AI 對手 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_defense.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_defense.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_defense.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_defense.html) |
+| 前鋒機挑戰 | 操控前鋒機穿越對方球門得分，對手是 2 台 AI 守門機；可選難度與隊伍。可開教練機模式。 | 1 人、AI 對手、教練機 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition.html) |
+| 防守機挑戰 | 操控防守機和 AI 隊友一起守門，攔截並彈開來襲的 AI 前鋒機。可開教練機模式。 | 1 人、AI 對手、教練機 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_defense.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_defense.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_defense.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_defense.html) |
 
 ### 多人同機對戰
 
@@ -99,6 +99,23 @@
 - 同一個區網可同時進行多場比賽，每場用不同的「場地名稱」
 - 詳細步驟請看資料夾內的「連線版使用說明.txt」
 
+## 教練機模式
+
+「前鋒機挑戰」與「防守機挑戰」兩個遊戲（四種操控版本都有）可以開啟教練機模式：
+
+- 學員與教練在同一台電腦上同時操控同一台無人機，像教練機一樣隨時介入
+- 開啟方式：遊戲上方按鈕列的「教練」按鈕 → 勾選「開啟教練機模式」（設定會保留，下次開啟沿用）
+- 自動逐軸介入：教練推哪一軸（高度、偏航、前後、左右），那一軸就由教練控制，其他軸仍由學員控制；教練回中 0.4 秒後交還學員
+- 完全接管：四軸全部由教練控制，學員輸入暫停
+- 起飛、降落、馬達、速度檔位兩人都能按
+- 畫面下方顯示目前誰在控制（學員操控／教練介入：哪幾軸／教練接管），教練介入時畫面外框變色；設定面板會統計介入次數與時間
+
+| 版本 | 教練用什麼操控 |
+|---|---|
+| 鍵盤／觸控版 | 學員用原本鍵位；教練用 G／V 升降、F／B 偏航、U／H 前進後退、Y／J 左右，N 切換接管。開啟教練機模式時，馬達與檔位改按 Shift+B／Shift+G |
+| USB 手把版 | 第一支手把是學員、第二支是教練（設定面板可對調）；教練按住 LB／RB／LT／RT 任一鍵接管 |
+| 藍牙控制板版、序列埠控制板版 | 學員用控制板，教練接一支 USB 手把；教練按住 LB／RB／LT／RT 任一鍵接管 |
+
 ## PS2 控制板範例程式（PS2 資料夾）
 
 藍牙控制板版與序列埠控制板版需要一塊控制板讀取 PS2 手把，再把搖桿值傳給遊戲網頁。[PS2/](PS2/) 資料夾內附範例程式：
@@ -119,24 +136,36 @@ PS2 無線接收器插在轉接板上，轉接板用 6 條線接到開發板（�
 | 開發板 | GND | VCC | DAT (MISO、DATA) | CMD (MOSI) | CS (SS、ATT) | CLK |
 |---|---|---|---|---|---|---|
 | NodeMCU-32S（ESP32） | GND | 5V | 19 | 23 | 5 | 18 |
-| Web:Bit | GND | 3V3 | 14 | 15 | 16 | 13 |
+| Web:Bit | GND | 3V3 | P14（GPIO19） | P15（GPIO23） | P16（GPIO5） | P13（GPIO18） |
 | Arduino UNO | GND | 5V | 12 | 11 | 10 | 13 |
 | Arduino NANO | GND | 5V | D12 (PB4) | D11 (PB3) | D10 (PB2) | D13 (PB5) |
 | Raspberry Pi Pico W | GND | 3V3 (OUT) | GP16 | GP19 | GP17 | GP18 |
-| BBC micro:bit | GND | 3V | P14 | P15 | P16 | P13 |
+| BBC micro:bit | GND | 3V | P14 | P15 | P16（用 MakeCode 擴充時接 P12） | P13 |
 
 - DAT：手把 → 開發板的資料線（對應 SPI 的 MISO）
 - CMD：開發板 → 手把的命令線（對應 SPI 的 MOSI）
 - CS：選取手把（又稱 SS、ATT；範例程式裡叫 PS2_SEL）
 - CLK：時脈線（對應 SPI 的 SCK）
 - VCC、GND：電源。VCC 依上表接 5V 或 3.3V（Web:Bit、Pico W、micro:bit 接 3.3V）；GND 一定要接，否則訊號不穩
-- BBC micro:bit 的預設 SPI 腳位是 P13（SCK）、P14（MISO）、P15（MOSI）；CS 由程式用一般數位腳位控制（拉低代表選取），常用 P16。micro:bit 腳位在金手指邊緣，需搭配擴充板才好接杜邦線
+- Web:Bit 的 P13～P16 是金手指上的腳位編號，接到 ESP32 的 GPIO18、19、23、5，與 NodeMCU-32S 是同一組 SPI 腳位；寫 Arduino 程式時要用 GPIO 編號
+- BBC micro:bit 的預設 SPI 腳位是 P13（SCK）、P14（MISO）、P15（MOSI）；CS 由程式用一般數位腳位控制（拉低代表選取），常用 P16。下方的 MakeCode 擴充 pxt-ps2-controller 把 CS 固定在 P12，用它時 CS 要接 P12。micro:bit 腳位在金手指邊緣，需搭配擴充板才好接杜邦線
+
+### 各開發板的 PS2 函式庫
+
+| 開發板 | 函式庫 | 說明 |
+|---|---|---|
+| Arduino UNO、Arduino NANO | [PS2X_lib（madsci1016／Arduino-PS2X）](https://github.com/madsci1016/Arduino-PS2X) | 最常用的原版函式庫；把 PS2X_lib 資料夾放進 Arduino 的 libraries 資料夾。UNO 範例程式用這個 |
+| NodeMCU-32S、Web:Bit（ESP32） | [Arduino-PS2X-ESP32（MyArduinoLib）](https://github.com/MyArduinoLib/Arduino-PS2X-ESP32) | 由原版改寫、加上 ESP32 支援，標頭檔一樣是 PS2X_lib.h，ESP32 範例程式用這個；Web:Bit 也是 ESP32，腳位用 GPIO 19、23、5、18。原版與 ESP32 版標頭檔同名，同一台電腦兩個都裝時 Arduino IDE 可能選錯，建議只裝要用的那一個 |
+| Raspberry Pi Pico W | [PsxNewLib（SukkoPera）](https://github.com/SukkoPera/PsxNewLib) | 可用任意腳位的 PsxControllerBitBang；函式庫標示支援所有架構，但專案頁列出的是 Arduino UNO、NANO、Mega 等板子，沒有提到 RP2040，使用前請先實測。需另裝 DigitalIO 函式庫（作者建議從 GitHub 安裝，程式庫管理員的版本有編譯問題）；指令與 PS2X 不同，範例程式要改寫。Arduino 開發板套件用 Earle F. Philhower 的 Raspberry Pi Pico/RP2040。注意：原版 PS2X_lib 在 Pico 上雖然能編譯，但它走的是為 PIC32 寫的腳位暫存器程式，設定（SET）與清除（CLR）暫存器位置跟 RP2040 相反，訊號會反相，不建議直接使用 |
+| BBC micro:bit | [pxt-ps2-controller（gbraad，MakeCode 擴充）](https://github.com/gbraad/pxt-ps2-controller) | MakeCode 的「擴充功能」貼上 GitHub 網址即可加入；SPI 用 P13、P14、P15，CS 固定在 P12。這個擴充的提交次數很少、尚有未解決的問題回報，請先實測 |
+
+> makerviet 的 Arduino-PS2X-ESP32-Makerbot 分支是為 VIA Makerbot ESP32 板修改，頁面沒有寫支援 ESP32-C3／S3，所以不列入建議
 
 ### 接線與測試步驟
 
 1. 開發板先拔掉 USB 斷電，再依上表用杜邦線把轉接板接到開發板，接好後把 PS2 無線接收器插上轉接板
-2. Arduino IDE 安裝 PS2X_lib 函式庫，開啟 PS2 資料夾內對應的範例程式（ESP32 或 UNO）
-3. 使用其他開發板時，把程式開頭 PS2_DAT、PS2_CMD、PS2_SEL、PS2_CLK 四行改成上表的腳位編號（NANO 與 UNO 相同；Pico W 寫 GP 後面的數字）。micro:bit 沒有附範例程式，接線照上表，讀取程式需另外撰寫（例如在 MakeCode 加入 PS2 手把擴充功能），送出的資料格式要與下方相同
+2. Arduino IDE 依上方「各開發板的 PS2 函式庫」安裝對應的函式庫（UNO、NANO 用原版，NodeMCU-32S、Web:Bit 用 ESP32 版），開啟 PS2 資料夾內對應的範例程式（ESP32 或 UNO）
+3. 使用其他開發板時，確認程式開頭 PS2_DAT、PS2_CMD、PS2_SEL、PS2_CLK 四行的腳位：NANO 與 UNO 相同、Web:Bit 與 NodeMCU-32S 相同（GPIO 19、23、5、18），範例程式不用改；Pico W 改寫 GP 後面的數字，並改用上方 Pico W 的函式庫（指令不同，程式要改寫）。micro:bit 沒有附範例程式，接線照上表，讀取程式需另外撰寫（例如在 MakeCode 加入上方的 pxt-ps2-controller 擴充），送出的資料格式要與下方相同
 4. 上傳程式後打開 PS2 手把電源，等手把與接收器配對完成（指示燈由閃爍變恆亮），再按 ANALOG 鍵讓紅燈亮起（類比模式）
 5. 打開序列埠監控視窗（115200）確認：出現「連接成功」表示開發板已讀到接收器。序列埠版範例接著會一直送出 4 個數字，推動搖桿時數字跟著變化；藍牙版範例的搖桿數值只經藍牙送出，監控視窗不會出現數字，直接開遊戲連接即可
 6. 確認後關閉序列埠監控視窗（序列埠版遊戲才能開啟同一個序列埠），再開遊戲連接控制板
