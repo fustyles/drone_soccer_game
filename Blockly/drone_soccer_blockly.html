@@ -3071,7 +3071,21 @@ function defineGenerators() {
     F.coll_clear = () => 'api.collClear();\n';
     F.drone_motor = b => `api.setMotor(${q(b.getFieldValue('TYPE'))}, ${Number(b.getFieldValue('GEAR'))});\n`;
     F.drone_say = b => `api.say(${JS.valueToCode(b, 'TEXT', O.NONE) || "''"});\n`;
-    JS.addReservedWords('api');
+    JS.addReservedWords('api,__scripts');
+    // 函式（自訂積木）：改成 async，並多傳一個隱藏的 api 參數（讓函式裡的積木一樣能標示、等待、被停止）
+    const addApi = (code, name) => code.replace(new RegExp('(^|[^\\w$])' + name.replace(/\$/g, '\\$') + '\\((\\)?)'), (m, pre, close) => pre + name + (close ? '(api)' : '(api, '));
+    ['procedures_defreturn', 'procedures_defnoreturn'].forEach(t => {
+        const orig = JS.forBlock[t];
+        JS.forBlock[t] = function (block, gen) {
+            const r = orig.call(this, block, gen);
+            const name = gen.getProcedureName(block.getFieldValue('NAME')), key = '%' + name;
+            if (gen.definitions_[key]) gen.definitions_[key] = addApi(gen.definitions_[key].replace('function ' + name + '(', 'async function ' + name + '('), name);
+            return r;
+        };
+    });
+    { const orig = JS.forBlock['procedures_callreturn'];
+      JS.forBlock['procedures_callreturn'] = function (block, gen) { const [code] = orig.call(this, block, gen); return ['(await ' + addApi(code, gen.getProcedureName(block.getFieldValue('NAME'))) + ')', O.ATOMIC]; }; }
+    JS.forBlock['procedures_callnoreturn'] = function (block, gen) { return gen.forBlock['procedures_callreturn'].call(this, block, gen)[0] + ';\n'; };
     JS.STATEMENT_PREFIX = 'await api.hl(%1);\n';
     JS.INFINITE_LOOP_TRAP = 'await api.tick();\n';
 }
@@ -3194,7 +3208,23 @@ const TOOLBOX = {
         { kind: 'CATEGORY', name: '%{BKY_CATTEXT}', categorystyle: 'text_category', contents: [
             { kind: 'block', type: 'text' }, { kind: 'block', type: 'text_join' }
         ] },
+        { kind: 'CATEGORY', name: '%{BKY_CATLISTS}', categorystyle: 'list_category', contents: [
+            { kind: 'block', type: 'lists_create_with', extraState: { itemCount: 0 } },
+            { kind: 'block', type: 'lists_create_with', inputs: { ADD0: NUM(0), ADD1: NUM(1), ADD2: NUM(2) } },
+            { kind: 'block', type: 'lists_repeat', inputs: { NUM: NUM(5) } },
+            { kind: 'block', type: 'lists_length' },
+            { kind: 'block', type: 'lists_isEmpty' },
+            { kind: 'block', type: 'lists_indexOf' },
+            { kind: 'block', type: 'lists_getIndex' },
+            { kind: 'block', type: 'lists_setIndex' },
+            { kind: 'block', type: 'lists_getSublist' },
+            { kind: 'block', type: 'lists_split', inputs: { DELIM: TXT(',') } },
+            { kind: 'block', type: 'lists_sort' },
+            { kind: 'block', type: 'lists_reverse' },
+            { kind: 'block', type: 'controls_forEach' }
+        ] },
         { kind: 'CATEGORY', name: '%{BKY_CATVARIABLES}', categorystyle: 'variable_category', custom: 'VARIABLE' },
+        { kind: 'CATEGORY', name: '%{BKY_CATFUNCTIONS}', categorystyle: 'procedure_category', custom: 'PROCEDURE' },
         { kind: 'CATEGORY', name: '%{BKY_CATAUTOCLOSE}', categorystyle: 'element_category', elementname: 'autoclose' }
     ]
 };
@@ -3466,6 +3496,37 @@ const EXAMPLES = {
         p.variables = [['off', '偏移'], ['ok', '對準次數'], ['n', '換位次數'], ['nx', '新X'], ['ny', '新Y']].map(([k, name]) => ({ name, id: V[k] }));
         return p;
     } },
+    listFunc: { name: '17. 清單與函式：依序飛過航點清單', prog: () => {
+        const V = { xs: 'v_xs', ys: 'v_ys', i: 'v_i', px: 'p_x', py: 'p_y' };
+        const get = k => B('variables_get', { VAR: { id: V[k] } });
+        const set = (k, val) => B('variables_set', { VAR: { id: V[k] } }, { VALUE: val });
+        const LIST = arr => { const b = B('lists_create_with', {}, Object.fromEntries(arr.map((v, k) => ['ADD' + k, v]))); b.extraState = { itemCount: arr.length }; return b; };
+        const ITEM = (k, idx) => B('lists_getIndex', { MODE: 'GET', WHERE: 'FROM_START' }, { VALUE: get(k), AT: idx });
+        const CALL = (x, y) => { const b = B('procedures_callnoreturn', {}, { ARG0: x, ARG1: y }); b.extraState = { name: '飛到航點', params: ['x', 'y'] }; return b; };
+        const p = program([
+            B('set_start', {}, { X: 0, Y: -2, H: 0 }),
+            // 兩個清單：第 i 個航點的座標 = (航點X 的第 i 項, 航點Y 的第 i 項)
+            set('xs', LIST([0, 1, 0, -1])),
+            set('ys', LIST([-1, 0, 1.5, 0])),
+            B('drone_takeoff', {}, { H: 1.2 }),
+            B('controls_for', { VAR: { id: V.i } }, { FROM: 1, TO: B('lists_length', {}, { VALUE: get('xs') }), BY: 1, DO: [
+                CALL(ITEM('xs', get('i')), ITEM('ys', get('i')))
+            ] }),
+            B('drone_say', {}, { TEXT: '全部航點完成' }),
+            B('go_home', { MODE: 'land' }, { SPEED: 0.6 })
+        ]);
+        // 函式：把「飛過去、報座標、停一下」包成一個自訂積木，主程式只要呼叫它
+        const def = chain([B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: '前往航點 ', ADD1: get('px'), ADD2: ', ', ADD3: get('py') }) }),
+            B('move_to_xy', {}, { X: get('px'), Y: get('py'), SPEED: 0.6 }),
+            B('drone_hover', {}, { SEC: 0.5 })]);
+        const fn = B('procedures_defnoreturn', { NAME: '飛到航點' }, {});
+        fn.extraState = { params: [{ name: 'x', id: V.px }, { name: 'y', id: V.py }] };
+        fn.inputs.STACK = { block: def };
+        fn.x = 24; fn.y = 24;
+        p.blocks.blocks.push(fn);
+        p.variables = [['xs', '航點X'], ['ys', '航點Y'], ['i', 'i'], ['px', 'x'], ['py', 'y']].map(([k, name]) => ({ name, id: V[k] }));
+        return p;
+    } },
     yoloAim: { name: '10. YOLO：轉向對準人物 person（看物件中心偏移）', prog: () => program([
         B('yolo_builtin', {}, { THR: 50 }),
         B('drone_takeoff', {}, { H: 1.2 }),
@@ -3542,7 +3603,7 @@ const STORE_KEY = 'droneSoccerBlockly.v1';
 const CATEGORY_MSG = {
     CAT_DRONE_FLY: '起降與姿態', CAT_DRONE_MOVE: '移動', CAT_DRONE_STICK: '搖桿', CAT_DRONE_SENSE: '感測',
     CAT_DRONE_YOLO: 'AI YOLO', CAT_DRONE_TM: 'AI TM', CAT_DRONE_OBJECT: '圖片物件', CAT_DRONE_COLL: '碰撞', CAT_DRONE_SET: '設定',
-    CATLOGIC: '邏輯', CATLOOPS: '迴圈', CATMATH: '數學', CATTEXT: '文字', CATVARIABLES: '變數', CATAUTOCLOSE: '自動關閉'
+    CATLOGIC: '邏輯', CATLOOPS: '迴圈', CATMATH: '數學', CATTEXT: '文字', CATLISTS: '清單', CATVARIABLES: '變數', CATFUNCTIONS: '函式', CATAUTOCLOSE: '自動關閉'
 };
 const CATEGORY_STYLES = {
     drone_fly_category: { colour: C_FLY }, drone_move_category: { colour: C_MOVE }, drone_stick_category: { colour: C_STICK },
@@ -3625,6 +3686,8 @@ function generateCode() {
     const starts = ws.getTopBlocks(true).filter(b => b.type === 'program_start' && b.isEnabled());
     if (!starts.length) throw new UserError('找不到「▶ 按下執行程式時」積木，請從「起降與姿態」拖一個出來，把程式接在它下面。');
     JS.init(ws);
+    // 函式定義積木：產生到最前面（各腳本共用）
+    ws.getTopBlocks(true).filter(b => /^procedures_def/.test(b.type) && b.isEnabled()).forEach(b => JS.blockToCode(b));
     let body = 'const __scripts = [];\n';
     starts.forEach(st => {
         let c = JS.blockToCode(st);
