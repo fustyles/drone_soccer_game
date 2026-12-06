@@ -3776,7 +3776,7 @@ const EXAMPLES = {
         const p = program([
             // 無人機從南邊 (0, -2) 起飛、機頭朝北；人物只在北半場移動，不會撞到無人機
             B('set_start', {}, { X: 0, Y: -2, H: 0 }),
-            B('image_builtin', { PIC: 'frans', COLLIDE: 'no' }, { NAME: '男士', X: 0, Y: 1.5, Z: 0, W: 0, H: 1.75, T: 0.2, HDG: 180 }),
+            B('image_builtin', { PIC: 'frans', COLLIDE: 'no' }, { NAME: '男士', X: 0, Y: 1.5, Z: 0, W: 0, H: 1.75, T: 0.01, HDG: 180 }),
             B('yolo_builtin', {}, { THR: 80 }),
             B('drone_takeoff', {}, { H: 1.2 }),
             set('ok', 0), set('n', 0),

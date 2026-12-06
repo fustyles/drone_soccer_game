@@ -4,14 +4,14 @@
 
 ## 開始玩
 
-* 線上：開啟遊戲https://fustyles.github.io/drone_soccer_game/Blockly/index.html
-* 離線：下載整個資料夾，用瀏覽器開啟 `index.html`。每個版本資料夾內附 `lib/three`（3D 引擎），沒有網路也能玩；只拿單一 html 檔時會自動改從網路載入 3D 引擎
+* 線上：開啟遊戲https://fustyles.github.io/drone_soccer_game/Blockly/drone_soccer_blockly.html
+* 離線：下載整個資料夾，用瀏覽器開啟 `drone_soccer_blockly.html`。每個版本資料夾內附 `lib/three`（3D 引擎），沒有網路也能玩；只拿單一 html 檔時會自動改從網路載入 3D 引擎
 
 ## 資料夾結構
 
 ```
 Blockly/
-├── index.html                  主網頁
+├── drone_soccer_blockly.html   主網頁
 ├── README.md
 ├── lib/                        離線函式庫（不連網也能執行）
 │   ├── three/                  three.min.js、OrbitControls.js、BufferGeometryUtils.js（r128）
@@ -61,7 +61,7 @@ Blockly/
 
 ## 函式庫載入方式
 
-所有函式庫都已附在資料夾內，直接雙擊開啟網頁即可離線執行。每一項都是先讀本機，讀不到才改從網路載入（例如只拿單一 `index.html` 時）：
+所有函式庫都已附在資料夾內，直接雙擊開啟網頁即可離線執行。每一項都是先讀本機，讀不到才改從網路載入（例如只拿單一 `drone_soccer_blockly.html` 時）：
 
 | 函式庫 | 本機路徑 | 網路備援 |
 |---|---|---|
