@@ -1730,7 +1730,7 @@ const ImageObjects = (function () {
         return { w, h, T };
     }
     function newItem(o, name, group, shape, w, h, T) {
-        const it = { name, group, tex: null, w, h, T, hd: T / 2, shape, inv: new THREE.Matrix4(),
+        const it = { name, group, tex: null, w, h, T, hd: T / 2, shape, inv: new THREE.Matrix4(), passCount: 0, lastPass: null, side: 0,
             x: num(o.x, 0), y: num(o.y, 0), z: Math.max(0, num(o.z, 0)), heading: num(o.heading, 180), pitch: 0, roll: 0,
             anims: { move: null, rot: null }, spin: null, collider: null };
         if (o.collide !== false) it.collider = { name, min: new THREE.Vector3(), max: new THREE.Vector3(), closest: p => closestWorld(it, p) };
@@ -1832,6 +1832,28 @@ const ImageObjects = (function () {
         if (cx === l.x && cy === l.y && Math.abs(l.z) < hd) return { x: cx, y: cy, z: l.z >= 0 ? hd : -hd, inside: true };
         return { x: cx, y: cy, z: clamp(l.z, -hd, hd), inside: false };
     }
+    // 穿越偵測：無人機中心從物件的一面跑到另一面（以物件厚度的中間平面為準），而且穿過時在物件的寬高範圍內
+    //   平面兩側各留 3 公分緩衝，貼著平面晃動不會重複計算
+    const _pp = new THREE.Vector3();
+    let onPass = null;
+    function checkPass(p) {
+        items.forEach(it => {
+            _pp.copy(p).applyMatrix4(it.inv);
+            if (Math.abs(_pp.z) < 0.03) return;
+            const side = _pp.z > 0 ? 1 : -1;
+            if (it.side && side !== it.side && Math.abs(_pp.x) <= it.w / 2 && Math.abs(_pp.y) <= it.h / 2 && Math.abs(_pp.z) < it.hd + 0.3) {
+                it.passCount++;
+                it.lastPass = { time: Prog.simTime, dir: side < 0 ? '正面→背面' : '背面→正面' };
+                if (onPass) onPass(it);
+            }
+            it.side = side;
+        });
+    }
+    function resetPass(name) {
+        const list = name === undefined || name === null || name === '' ? Array.from(items.values()) : [items.get(String(name))].filter(Boolean);
+        list.forEach(it => { it.passCount = 0; it.lastPass = null; });
+        return list.length;
+    }
     function closestWorld(it, p) {
         _l.copy(p).applyMatrix4(it.inv);
         const r = closestLocal(it, _l);
@@ -1927,7 +1949,7 @@ const ImageObjects = (function () {
     function remove(name) { const it = items.get(String(name)); if (!it) return false; disposeItem(it); items.delete(String(name)); SceneManager.rebuildColliders(); return true; }
     function clearAll() { items.forEach(disposeItem); items.clear(); SceneManager.rebuildColliders(); }
     function colliders() { const out = []; items.forEach(it => { if (it.collider) out.push(it.collider); }); return out; }
-    return { normalize, place, placeRing, placeArch, remove, clearAll, colliders, moveTo, rotate, setSpin, update, get, busy, get count() { return items.size; }, names: () => Array.from(items.keys()) };
+    return { checkPass, resetPass, set onPass(f) { onPass = f; }, normalize, place, placeRing, placeArch, remove, clearAll, colliders, moveTo, rotate, setSpin, update, get, busy, get count() { return items.size; }, names: () => Array.from(items.keys()) };
 })();
 
 // 場地地板：單色底＋淡格線＋每 50 公分一格的座標標籤（A1～F12），方便日後影像辨識定位
@@ -2468,6 +2490,7 @@ function simStep(delta) {
         updateDronePhysicsStep(h);
         Prog.simTime += h;
         ImageObjects.update(h);
+        ImageObjects.checkPass(drone.position);
         taskStep(h);
     }
     if (drone.mesh) {
@@ -2884,6 +2907,29 @@ const api = {
         const r = await ImageObjects.place({ data, name, x, y, z, w, h, heading, thick, collide: collide !== 'no' });
         log(`🖼 放置圖片物件「${name}」：(${num(x, 0).toFixed(2)}, ${num(y, 0).toFixed(2)})，離地 ${num(z, 0).toFixed(2)} m，${r.w.toFixed(2)}×${r.h.toFixed(2)} m，正面朝 ${Math.round(num(heading, 180))}°${collide === 'no' ? '（不碰撞）' : ''}`, 'dim');
     },
+    // 3D 數字：把數字（或短文字）畫成透明背景的字，再沿輪廓做成有厚度的立體字
+    async placeNumber(name, value, x, y, z, h, th, color, heading, collide) {
+        if (Prog.abort) throw new StopSignal();
+        const text = String(value === undefined || value === null ? '' : value).trim().slice(0, 12) || '0';
+        const COLS = { blue: '#1e6bff', red: '#e5132b', yellow: '#facc15', green: '#16a34a', orange: '#f97316', purple: '#9333ea', pink: '#ec4899', white: '#f8fafc', black: '#1f2937' };
+        const font = "900 220px 'Arial Black', 'Segoe UI Black', 'Microsoft JhengHei', 'PingFang TC', sans-serif";
+        const m = document.createElement('canvas').getContext('2d'); m.font = font;
+        const mt = m.measureText(text), pad = 14;
+        const asc = Math.ceil(mt.actualBoundingBoxAscent || 170), desc = Math.ceil(mt.actualBoundingBoxDescent || 0);
+        const left = Math.ceil(mt.actualBoundingBoxLeft || 0), right = Math.ceil(mt.actualBoundingBoxRight || mt.width);
+        const cv = document.createElement('canvas'); cv.width = left + right + pad * 2; cv.height = asc + desc + pad * 2;
+        const g = cv.getContext('2d'); g.font = font; g.textBaseline = 'alphabetic';
+        g.lineJoin = 'round'; g.lineWidth = 12; g.strokeStyle = 'rgba(15,23,42,.85)';
+        g.strokeText(text, pad + left, pad + asc);
+        g.fillStyle = COLS[color] || COLS.yellow; g.fillText(text, pad + left, pad + asc);
+        const hh = Math.max(0.05, Math.abs(num(h, 0.5)));
+        const r = await ImageObjects.place({ data: cv.toDataURL('image/png'), name, x, y, z, w: 0, h: hh, heading, thick: Math.max(0.01, Math.abs(num(th, 0.1))), collide: collide !== 'no' });
+        log(`🔢 放置 3D 數字「${name}」：「${text}」(${num(x, 0).toFixed(2)}, ${num(y, 0).toFixed(2)})，離地 ${num(z, 0).toFixed(2)} m，${r.w.toFixed(2)}×${r.h.toFixed(2)} m，厚度 ${r.T.toFixed(2)} m${collide === 'no' ? '（不碰撞）' : ''}`, 'info');
+    },
+    // 穿越紀錄（用來判定是否通過關卡）
+    imagePassed(name) { const it = ImageObjects.get(name); return !!(it && it.passCount > 0); },
+    imagePassCount(name) { const it = ImageObjects.get(name); return it ? it.passCount : 0; },
+    imagePassReset(name) { if (Prog.abort) throw new StopSignal(); ImageObjects.resetPass(name); },
     placeRing(name, x, y, z, od, id, th, color, heading, collide) {
         if (Prog.abort) throw new StopSignal();
         const r = ImageObjects.placeRing({ name, x, y, z, od, id, th, color, heading, collide: collide !== 'no' });
@@ -3194,6 +3240,18 @@ function defineImageBlocks() {
             { type: 'input_value', name: 'HDG', check: 'Number' }, { type: 'field_dropdown', name: 'COLLIDE', options: [['可碰撞', 'yes'], ['不碰撞', 'no']] }],
           inputsInline: true, previousStatement: null, nextStatement: null, colour: C_OBJ,
           tooltip: '放置 3D 半圓弧環（圓弧筒）：橢圓環切一半，像彎起來的粗水管，沒有垂直柱子，切口平貼地面。外高預設＝底邊外寬×5/4（底：高＝4：5）；外高填底邊外寬的一半就是正半圓。厚度＝弧環帶的寬度，延伸管長＝沿正面方向的長度。中間可以穿越。可用圖片物件的移動、旋轉、移除積木操作' },
+        { type: 'shape_number', message0: '放置 3D 數字 名稱 %1 數字 %2 %3 位置 X %4 Y %5 離地高度 %6 公尺 %7 字高 %8 厚度 %9 公尺 顏色 %10 %11 正面朝向航向 %12 度 %13',
+          args0: [{ type: 'input_value', name: 'NAME' }, { type: 'input_value', name: 'NUM' }, { type: 'input_end_row' }, { type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'Z', check: 'Number' }, { type: 'input_end_row' },
+            { type: 'input_value', name: 'H', check: 'Number' }, { type: 'input_value', name: 'TH', check: 'Number' }, { type: 'field_dropdown', name: 'COLOR', options: [['黃色', 'yellow'], ['紅色', 'red'], ['藍色', 'blue'], ['綠色', 'green'], ['橘色', 'orange'], ['紫色', 'purple'], ['粉紅色', 'pink'], ['白色', 'white'], ['黑色', 'black']] }, { type: 'input_end_row' },
+            { type: 'input_value', name: 'HDG', check: 'Number' }, { type: 'field_dropdown', name: 'COLLIDE', options: [['可碰撞', 'yes'], ['不碰撞', 'no']] }],
+          inputsInline: true, previousStatement: null, nextStatement: null, colour: C_OBJ,
+          tooltip: '把數字（也可以是短文字）做成立體字放進空間，例如關卡編號。字高是字的高度，寬度依字數自動計算。和其他圖片物件一樣可移動、旋轉、移除，也能用「已穿過…？」判斷無人機有沒有從它的範圍穿過' },
+        { type: 'image_passed', message0: '已穿過物件 %1 ？', args0: [{ type: 'input_value', name: 'NAME' }], inputsInline: true, output: 'Boolean', colour: C_OBJ,
+          tooltip: '無人機是否已從這個物件（圓環、半圓弧環、球門、3D 數字、圖片）的範圍內穿過去（任一方向，至少一次）。用來判定是否通過關卡；可用「重設穿越紀錄」重新計算' },
+        { type: 'image_pass_count', message0: '物件 %1 被穿過的次數', args0: [{ type: 'input_value', name: 'NAME' }], inputsInline: true, output: 'Number', colour: C_OBJ,
+          tooltip: '無人機從這個物件範圍內穿過的次數（正反方向都算，物件不存在時為 0）' },
+        { type: 'image_pass_reset', message0: '重設物件 %1 的穿越紀錄', args0: [{ type: 'input_value', name: 'NAME' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_OBJ,
+          tooltip: '把這個物件的穿越次數歸零（名稱留空＝全部物件）' },
         { type: 'image_remove', message0: '移除圖片物件 名稱 %1', args0: [{ type: 'input_value', name: 'NAME' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_OBJ, tooltip: '移除指定名稱的圖片物件' },
         { type: 'image_clear', message0: '清除所有圖片物件', previousStatement: null, nextStatement: null, colour: C_OBJ, tooltip: '移除所有用積木放置的圖片物件（勾選「從起飛位置開始」時，每次執行也會自動清除）' }
     ]);
@@ -3288,6 +3346,10 @@ function defineGenerators() {
     F.yolo_in_quad = b => [`api.inQuad(${['X', 'Y', 'X1', 'Y1', 'X2', 'Y2', 'X3', 'Y3', 'X4', 'Y4'].map(n => v(b, n, 0)).join(', ')})`, O.FUNCTION_CALL];
     F.image_builtin = b => { const it = BUILTIN_IMAGES()[b.getFieldValue('PIC')] || BUILTIN_IMAGES().frans;
         return `await api.placeImage(${JSON.stringify(it.data)}, ${tv(b, 'NAME', "'圖片物件'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'W', 0)}, ${v(b, 'H', 0)}, ${v(b, 'HDG', 180)}, ${q(b.getFieldValue('COLLIDE'))}, ${v(b, 'T', 0.2)}, ${it.size || 0});\n`; };
+    F.shape_number = b => `await api.placeNumber(${tv(b, 'NAME', "'數字'")}, ${tv(b, 'NUM', "'1'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'H', 0.5)}, ${v(b, 'TH', 0.1)}, ${q(b.getFieldValue('COLOR'))}, ${v(b, 'HDG', 180)}, ${q(b.getFieldValue('COLLIDE'))});\n`;
+    F.image_passed = b => [`api.imagePassed(${tv(b, 'NAME', "''")})`, O.FUNCTION_CALL];
+    F.image_pass_count = b => [`api.imagePassCount(${tv(b, 'NAME', "''")})`, O.FUNCTION_CALL];
+    F.image_pass_reset = b => `api.imagePassReset(${tv(b, 'NAME', "''")});\n`;
     F.shape_ring = b => `await api.placeRing(${tv(b, 'NAME', "'圓環'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'OD', 0.6)}, ${v(b, 'ID', 0.4)}, ${v(b, 'TH', 0.2)}, ${q(b.getFieldValue('COLOR'))}, ${v(b, 'HDG', 180)}, ${q(b.getFieldValue('COLLIDE'))});\n`;
     F.shape_arch = b => `await api.placeArch(${tv(b, 'NAME', "'半圓弧環'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'BASE', 1)}, ${v(b, 'TH', 0.2)}, ${v(b, 'LEG', 0.5)}, ${q(b.getFieldValue('COLOR'))}, ${v(b, 'HDG', 180)}, ${q(b.getFieldValue('COLLIDE'))}, ${b.getInput('HT') && JS.valueToCode(b, 'HT', O.NONE) || 'null'});\n`;
     F.image_object = b => `await api.placeImage(${JSON.stringify(b.imageData || '')}, ${tv(b, 'NAME', "'圖片物件'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'W', 1)}, ${v(b, 'H', 0)}, ${v(b, 'HDG', 180)}, ${q(b.getFieldValue('COLLIDE'))}, ${v(b, 'T', 0.012)});\n`;
@@ -3393,6 +3455,10 @@ const TOOLBOX = {
         ] },
         { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_OBJECT}', categorystyle: 'drone_object_category', contents: [
             { kind: 'block', type: 'image_builtin', fields: { PIC: 'goal_6040_red', COLLIDE: 'yes' }, inputs: { NAME: TXT('球門'), X: NUM(0), Y: NUM(1), Z: NUM(0.6), W: NUM(0), H: NUM(0), T: NUM(0.2), HDG: NUM(180) } },
+            { kind: 'block', type: 'shape_number', fields: { COLOR: 'yellow', COLLIDE: 'yes' }, inputs: { NAME: TXT('數字1'), NUM: NUM(1), X: NUM(0), Y: NUM(1), Z: NUM(1.4), H: NUM(0.4), TH: NUM(0.1), HDG: NUM(180) } },
+            { kind: 'block', type: 'image_passed', inputs: { NAME: TXT('圓環') } },
+            { kind: 'block', type: 'image_pass_count', inputs: { NAME: TXT('圓環') } },
+            { kind: 'block', type: 'image_pass_reset', inputs: { NAME: TXT('圓環') } },
             { kind: 'block', type: 'shape_ring', fields: { COLOR: 'blue', COLLIDE: 'yes' }, inputs: { NAME: TXT('圓環'), X: NUM(0), Y: NUM(0), Z: NUM(0.6), OD: NUM(0.6), ID: NUM(0.4), TH: NUM(0.2), HDG: NUM(180) } },
             { kind: 'block', type: 'shape_arch', fields: { COLOR: 'red', COLLIDE: 'yes' }, inputs: { NAME: TXT('半圓弧環'), X: NUM(0), Y: NUM(1.5), Z: NUM(0), BASE: NUM(1), HT: NUM(1.25), TH: NUM(0.2), LEG: NUM(0.5), HDG: NUM(180) } },
             { kind: 'block', type: 'image_builtin', fields: { PIC: 'frans', COLLIDE: 'no' }, inputs: { NAME: TXT('男士'), X: NUM(0), Y: NUM(2), Z: NUM(0), W: NUM(0), H: NUM(1.75), T: NUM(0.2), HDG: NUM(180) } },
@@ -3777,6 +3843,40 @@ const EXAMPLES = {
         B('drone_say', {}, { TEXT: '回程再穿越一次' }),
         B('move_to_xy', {}, { X: 0, Y: -2.5, SPEED: 0.5 }),
         B('drone_land')
+    ]) },
+    gateLevel: { name: '19. 關卡：依序穿過 1～3 號門（偵測是否穿過）', prog: () => multiProgram([
+        [
+            B('set_start', {}, { X: 0, Y: -2.5, H: 0 }),
+            // 三道門＋門上的 3D 數字編號
+            B('shape_ring', { COLOR: 'blue', COLLIDE: 'yes' }, { NAME: '1號門', X: 0, Y: -1, Z: 0.6, OD: 0.6, ID: 0.4, TH: 0.2, HDG: 180 }),
+            B('shape_number', { COLOR: 'yellow', COLLIDE: 'no' }, { NAME: '數字1', NUM: 1, X: 0, Y: -1, Z: 1.3, H: 0.35, TH: 0.08, HDG: 180 }),
+            B('shape_arch', { COLOR: 'red', COLLIDE: 'yes' }, { NAME: '2號門', X: 0.6, Y: 0.5, Z: 0, BASE: 1, HT: 1.25, TH: 0.2, LEG: 0.5, HDG: 180 }),
+            B('shape_number', { COLOR: 'yellow', COLLIDE: 'no' }, { NAME: '數字2', NUM: 2, X: 0.6, Y: 0.5, Z: 1.4, H: 0.35, TH: 0.08, HDG: 180 }),
+            B('image_builtin', { PIC: 'goal_6040_blue', COLLIDE: 'yes' }, { NAME: '3號門', X: -0.6, Y: 2, Z: 0.6, W: 0, H: 0, T: 0.2, HDG: 180 }),
+            B('shape_number', { COLOR: 'yellow', COLLIDE: 'no' }, { NAME: '數字3', NUM: 3, X: -0.6, Y: 2, Z: 1.35, H: 0.35, TH: 0.08, HDG: 180 }),
+            B('drone_takeoff', {}, { H: 0.9 }),
+            // 每道門都正對著穿過：先移到門的正前方，再直直往前飛
+            B('move_to_xy', {}, { X: 0, Y: -0.2, SPEED: 0.5 }),
+            B('move_to_xy', {}, { X: 0.6, Y: -0.2, SPEED: 0.5 }),
+            B('move_to_xy', {}, { X: 0.6, Y: 1.2, SPEED: 0.5 }),
+            B('move_to_xy', {}, { X: -0.6, Y: 1.2, SPEED: 0.5 }),
+            B('move_to_xy', {}, { X: -0.6, Y: 2.6, SPEED: 0.5 }),
+            B('controls_if', {}, {
+                IF0: B('logic_operation', { OP: 'AND' }, { A: B('logic_operation', { OP: 'AND' }, { A: B('image_passed', {}, { NAME: '1號門' }), B: B('image_passed', {}, { NAME: '2號門' }) }), B: B('image_passed', {}, { NAME: '3號門' }) }),
+                DO0: [B('drone_say', {}, { TEXT: '🎉 三道門都通過，過關！' })],
+                ELSE: [B('drone_say', {}, { TEXT: '有門沒穿過，關卡失敗' })]
+            }),
+            B('drone_land')
+        ],
+        [
+            // 第二個腳本：同時監看穿越狀態，依序宣布
+            B('wait_until', {}, { COND: B('image_passed', {}, { NAME: '1號門' }) }),
+            B('drone_say', {}, { TEXT: '通過 1 號門' }),
+            B('wait_until', {}, { COND: B('image_passed', {}, { NAME: '2號門' }) }),
+            B('drone_say', {}, { TEXT: '通過 2 號門' }),
+            B('wait_until', {}, { COND: B('image_passed', {}, { NAME: '3號門' }) }),
+            B('drone_say', {}, { TEXT: '通過 3 號門' })
+        ]
     ]) },
     yoloAim: { name: '10. YOLO：轉向對準人物 person（看物件中心偏移）', prog: () => program([
         B('yolo_builtin', {}, { THR: 50 }),
@@ -4904,6 +5004,7 @@ function bindUIEvents() {
     $('failReset').addEventListener('click', () => { hideFailDialog(); resetGame(); });
     $('btnScene').addEventListener('click', () => { $('scenePanel').hidden = !$('scenePanel').hidden; });
     setupSerial();
+    ImageObjects.onPass = it => log(`🏁 穿過「${it.name}」（${it.lastPass.dir}），第 ${it.passCount} 次`, 'ok');
     $('selOutdoor').addEventListener('change', e => {
         if (Prog.running) { SceneManager.fillMenu(); return; }
         SceneManager.setOutdoor(e.target.value); log('場外場景：' + e.target.selectedOptions[0].textContent, 'info');
