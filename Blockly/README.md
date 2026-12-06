@@ -2,11 +2,16 @@
 
 用 Blockly 積木程式控制無人機的單機任務模擬器（three.js）。
 
+## 開始玩
+
+* 線上：開啟遊戲https://fustyles.github.io/drone_soccer_game/Blockly/index.html
+* 離線：下載整個資料夾，用瀏覽器開啟 `index.html`。每個版本資料夾內附 `lib/three`（3D 引擎），沒有網路也能玩；只拿單一 html 檔時會自動改從網路載入 3D 引擎
+
 ## 資料夾結構
 
 ```
 Blockly/
-├── drone_soccer_blockly.html   主網頁
+├── index.html                  主網頁
 ├── README.md
 ├── lib/                        離線函式庫（不連網也能執行）
 │   ├── three/                  three.min.js、OrbitControls.js、BufferGeometryUtils.js（r128）
@@ -56,17 +61,18 @@ Blockly/
 
 ## 函式庫載入方式
 
-所有函式庫都已附在 `lib/`，直接雙擊開啟網頁即可離線執行。three.js 與 TensorFlow.js 若本機檔案遺失，才會改從網路（CDN）下載；Blockly 只用本機：
+所有函式庫都已附在資料夾內，直接雙擊開啟網頁即可離線執行。每一項都是先讀本機，讀不到才改從網路載入（例如只拿單一 `index.html` 時）：
 
 | 函式庫 | 本機路徑 | 網路備援 |
 |---|---|---|
 | three.js r128（含 OrbitControls、BufferGeometryUtils） | `lib/three/` | cdnjs／jsDelivr |
-| Blockly 12.3.1 | `lib/blockly/`（`blockly_compressed.js`、`blocks_compressed.js`、`javascript_compressed.js`、`msg/zh-hant.js`、`media/`） | 無（只用本機） |
+| Blockly 12.3.1 | `lib/blockly/`（`blockly_compressed.js`、`blocks_compressed.js`、`javascript_compressed.js`、`msg/zh-hant.js`、`media/`） | jsDelivr |
+| 連續工具箱外掛、目錄圖示、場景 | `plugin/ContinuousToolbox/`、`png/`、`scenes/` | 線上遊戲網址（https://fustyles.github.io/drone_soccer_game/Blockly/） |
 | TensorFlow.js 4.20.0（AI 積木第一次使用時才載入） | `lib/tfjs/tf-4.20.0.min.js` | jsDelivr |
 
 YOLO 與 Teachable Machine 模型一律從遠端網址載入，所以 AI 積木載入模型時仍需要網路；其他功能（飛行、感測、碰撞、圖片物件、存檔／開啟）都可完全離線使用。
 
-`lib/blockly/` 必須是 **12.3.1**（連續工具箱外掛依此版本開發），不會再從網路下載 Blockly。
+`lib/blockly/` 必須是 **12.3.1**（連續工具箱外掛依此版本開發）；版本不符時會改從網路載入 12.3.1。
 
 ## 內建圖片
 
