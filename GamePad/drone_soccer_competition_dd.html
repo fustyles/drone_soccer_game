@@ -1298,6 +1298,15 @@ window.MOTOR = (function () {
         if (cfg.shiftKeys) { e.preventDefault(); e.stopImmediatePropagation(); }
     }
 
+    // 執行中切換 B／G 是否要按 Shift（單人頁開啟教練機模式時，B、G 是教練飛行鍵）
+    function setShiftKeys(on) {
+        cfg.shiftKeys = !!on;
+        buttons.forEach(b => {
+            b.title = b.dataset.motorKind === 'motor' ? `切換有刷／無刷馬達（${keyHint('B')}，需在地面）` : `切換速度檔位（${keyHint('G')}）`;
+        });
+        refreshButtons();
+    }
+
     function setup(options) {
         cfg = Object.assign(cfg, options || {});
         window.addEventListener('keydown', onKey, true);
@@ -1307,7 +1316,7 @@ window.MOTOR = (function () {
 
     return {
         PROFILES, state, profile, gear, apply, effectiveMax, thrust, attAlpha, dragCoef, subSteps,
-        soundFreq, syncWave, resetAll, toggleType, cycleGear, hud, setup, entities
+        soundFreq, syncWave, resetAll, toggleType, cycleGear, hud, setup, setShiftKeys, entities
     };
 })();
     </script>

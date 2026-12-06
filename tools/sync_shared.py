@@ -31,6 +31,7 @@ BLOCKS = {
     'perf':         ('perf.js',           'script'),
     'motor':        ('motor.js',          'script'),
     'goal-view':    ('goal_view.js',      'script'),
+    'coach':        ('coach.js',          'script'),
     'models':       ('models.js',         'script'),
     'tailwind':     ('tailwind.css',      'style'),
 }
