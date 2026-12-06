@@ -1808,11 +1808,11 @@ function createFieldTexture() {
     g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
     // 座標標籤
     g.font = `800 ${Math.round(cell * 0.24)}px system-ui, sans-serif`;
-    g.textBaseline = 'top';
+    g.textAlign = 'center'; g.textBaseline = 'middle';   // 標籤放在每個方格正中央
     for (let j = 0; j < 12; j++) for (let i = 0; i < 6; i++) {
-        const label = 'ABCDEF'[i] + (12 - j);
-        g.lineWidth = solid ? 3 : 5; g.strokeStyle = solid ? 'rgba(255,255,255,.6)' : '#ffffff'; g.strokeText(label, i * cell + 8, j * cell + 7);
-        g.fillStyle = solid ? '#8f0e4d' : '#c0267a'; g.fillText(label, i * cell + 8, j * cell + 7);
+        const label = 'ABCDEF'[i] + (12 - j), cx = (i + 0.5) * cell, cy = (j + 0.5) * cell;
+        g.lineWidth = solid ? 3 : 5; g.strokeStyle = solid ? 'rgba(255,255,255,.6)' : '#ffffff'; g.strokeText(label, cx, cy);
+        g.fillStyle = solid ? '#8f0e4d' : '#c0267a'; g.fillText(label, cx, cy);
     }
     const tex = new THREE.CanvasTexture(cv);
     tex.center.set(0.5, 0.5); tex.rotation = Math.PI;
