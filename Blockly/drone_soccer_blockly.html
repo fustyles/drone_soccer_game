@@ -1649,26 +1649,57 @@ const ImageObjects = (function () {
                 const e = new THREE.Mesh(new THREE.BoxGeometry(ew, eh, T + 0.004), edgeMat); e.position.set(ex, ey, 0); group.add(e);
             });
         }
-        const wp = toWorld(num(o.x, 0), num(o.y, 0)), z0 = Math.max(0, num(o.z, 0)), phi = -num(o.heading, 180) * Math.PI / 180;
-        group.position.set(wp.x, z0 + h / 2, wp.z);
-        group.rotation.y = phi;
         const name = String(o.name || '圖片物件');
         disposeItem(items.get(name));
         ensureRoot().add(group);
-        let collider = null;
-        if (o.collide !== false) {
-            // 旋轉後薄板的軸對齊外框（朝向為 90° 倍數時完全準確，斜放時略大）
-            const c = Math.abs(Math.cos(phi)), sn = Math.abs(Math.sin(phi)), hx = c * w / 2 + sn * T, hz = sn * w / 2 + c * T;
-            collider = { name, min: new THREE.Vector3(wp.x - hx, z0, wp.z - hz), max: new THREE.Vector3(wp.x + hx, z0 + h, wp.z + hz) };
-        }
-        items.set(name, { group, collider, tex });
+        const it = { name, group, tex, w, h, T, x: num(o.x, 0), y: num(o.y, 0), z: Math.max(0, num(o.z, 0)), heading: num(o.heading, 180), anim: null,
+            collider: o.collide !== false ? { name, min: new THREE.Vector3(), max: new THREE.Vector3() } : null };
+        applyState(it);
+        items.set(name, it);
         SceneManager.rebuildColliders();
         return { w, h };
     }
+    // 把狀態（場地座標、離地高度、朝向）套用到 3D 物件與碰撞盒
+    function applyState(it) {
+        const wp = toWorld(it.x, it.y), phi = -it.heading * Math.PI / 180;
+        it.group.position.set(wp.x, it.z + it.h / 2, wp.z);
+        it.group.rotation.y = phi;
+        if (it.collider) {
+            // 旋轉後薄板的軸對齊外框（朝向為 90° 倍數時完全準確，斜放時略大）
+            const c = Math.abs(Math.cos(phi)), sn = Math.abs(Math.sin(phi)), hx = c * it.w / 2 + sn * it.T, hz = sn * it.w / 2 + c * it.T;
+            it.collider.min.set(wp.x - hx, it.z, wp.z - hz);
+            it.collider.max.set(wp.x + hx, it.z + it.h, wp.z + hz);
+        }
+    }
+    // 移動到指定位置：dur ≤ 0 立即出現；dur > 0 以模擬時間平滑移動（轉向走最短方向）
+    function moveTo(name, x, y, z, heading, dur) {
+        const it = items.get(String(name));
+        if (!it) return null;
+        const to = { x: clamp(num(x, it.x), -FIELD_W / 2, FIELD_W / 2), y: clamp(num(y, it.y), -FIELD_L / 2, FIELD_L / 2), z: Math.max(0, num(z, it.z)), heading: num(heading, it.heading) };
+        dur = Math.max(0, num(dur, 0));
+        if (dur <= 0) { it.anim = null; Object.assign(it, to); applyState(it); return it; }
+        let dh = ((to.heading - it.heading) % 360 + 540) % 360 - 180;
+        it.anim = { from: { x: it.x, y: it.y, z: it.z, heading: it.heading }, to: Object.assign({}, to, { heading: it.heading + dh }), t: 0, dur };
+        return it;
+    }
+    // 每個物理子步更新移動中的物件
+    function update(dt) {
+        items.forEach(it => {
+            const a = it.anim;
+            if (!a) return;
+            a.t = Math.min(a.dur, a.t + dt);
+            const k = a.t / a.dur, e = k * k * (3 - 2 * k);          // 平滑起步與減速
+            it.x = a.from.x + (a.to.x - a.from.x) * e; it.y = a.from.y + (a.to.y - a.from.y) * e;
+            it.z = a.from.z + (a.to.z - a.from.z) * e; it.heading = a.from.heading + (a.to.heading - a.from.heading) * e;
+            if (a.t >= a.dur) { it.heading = ((a.to.heading % 360) + 360) % 360; it.anim = null; }
+            applyState(it);
+        });
+    }
+    function get(name) { return items.get(String(name)) || null; }
     function remove(name) { const it = items.get(String(name)); if (!it) return false; disposeItem(it); items.delete(String(name)); SceneManager.rebuildColliders(); return true; }
     function clearAll() { items.forEach(disposeItem); items.clear(); SceneManager.rebuildColliders(); }
     function colliders() { const out = []; items.forEach(it => { if (it.collider) out.push(it.collider); }); return out; }
-    return { normalize, place, remove, clearAll, colliders, get count() { return items.size; }, names: () => Array.from(items.keys()) };
+    return { normalize, place, remove, clearAll, colliders, moveTo, update, get, get count() { return items.size; }, names: () => Array.from(items.keys()) };
 })();
 
 // 場地地板：單色底＋淡格線＋每 50 公分一格的座標標籤（A1～F12），方便日後影像辨識定位
@@ -2201,6 +2232,7 @@ function simStep(delta) {
         fcStep(h);
         updateDronePhysicsStep(h);
         Prog.simTime += h;
+        ImageObjects.update(h);
         taskStep(h);
     }
     if (drone.mesh) {
@@ -2591,6 +2623,28 @@ const api = {
         const r = await ImageObjects.place({ data, name, x, y, z, w, h, heading, collide: collide !== 'no' });
         log(`🖼 放置圖片物件「${name}」：(${num(x, 0).toFixed(2)}, ${num(y, 0).toFixed(2)})，離地 ${num(z, 0).toFixed(2)} m，${r.w.toFixed(2)}×${r.h.toFixed(2)} m，正面朝 ${Math.round(num(heading, 180))}°${collide === 'no' ? '（不碰撞）' : ''}`, 'dim');
     },
+    moveImage(name, x, y, z, heading, dur, wait) {
+        if (Prog.abort) throw new StopSignal();
+        const it = ImageObjects.moveTo(name, x, y, z, heading, dur);
+        if (!it) { log(`⚠ 找不到圖片物件「${name}」：請先用「放置圖片物件」放置`, 'err'); return Promise.resolve(); }
+        if (wait !== 'wait' || !it.anim) return Promise.resolve();
+        return runTask({ name: '移動圖片物件', timeout: num(dur, 0) + 5, update() { return !it.anim; } });
+    },
+    imageInfo(name, k) {
+        const it = ImageObjects.get(name);
+        if (!it) return k === 'EXIST' ? false : -1;
+        switch (k) {
+            case 'X': return +it.x.toFixed(3);
+            case 'Y': return +it.y.toFixed(3);
+            case 'Z': return +it.z.toFixed(3);
+            case 'HDG': return +(((it.heading % 360) + 360) % 360).toFixed(1);
+            case 'W': return +it.w.toFixed(3);
+            case 'H': return +it.h.toFixed(3);
+            case 'MOVING': return !!it.anim;
+            case 'EXIST': return true;
+        }
+        return 0;
+    },
     removeImage(name) { if (Prog.abort) throw new StopSignal(); if (!ImageObjects.remove(name)) log(`⚠ 找不到圖片物件「${name}」`, 'err'); },
     clearImages() { if (Prog.abort) throw new StopSignal(); ImageObjects.clearAll(); },
 
@@ -2788,6 +2842,8 @@ function defineImageBlocks() {
         }
     };
     Blockly.defineBlocksWithJsonArray([
+        { type: 'image_move', message0: '移動圖片物件 名稱 %1 到 X %2 Y %3 離地高度 %4 正面朝向 %5 度 花 %6 秒 %7', args0: [{ type: 'input_value', name: 'NAME' }, { type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'Z', check: 'Number' }, { type: 'input_value', name: 'HDG', check: 'Number' }, { type: 'input_value', name: 'DUR', check: 'Number' }, { type: 'field_dropdown', name: 'WAIT', options: [['並繼續執行', 'go'], ['等到移動完成', 'wait']] }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_OBJ, tooltip: '讓已放置的圖片物件出現在新位置。秒數 0＝立即出現；大於 0 會平滑移動與轉向（碰撞範圍跟著移動）。「並繼續執行」可做移動中的目標讓無人機追蹤。座標超出場地會限制在網牆內' },
+        { type: 'image_info', message0: '圖片物件 %1 的 %2', args0: [{ type: 'input_value', name: 'NAME' }, { type: 'field_dropdown', name: 'K', options: [['X', 'X'], ['Y', 'Y'], ['離地高度', 'Z'], ['正面朝向（度）', 'HDG'], ['寬', 'W'], ['高', 'H'], ['是否移動中', 'MOVING'], ['是否存在', 'EXIST']] }], inputsInline: true, output: null, colour: C_OBJ, tooltip: '讀取圖片物件目前的位置與大小（不存在時為 -1）。可搭配數學積木做相對移動，例如 X＋0.5' },
         { type: 'image_remove', message0: '移除圖片物件 名稱 %1', args0: [{ type: 'input_value', name: 'NAME' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_OBJ, tooltip: '移除指定名稱的圖片物件' },
         { type: 'image_clear', message0: '清除所有圖片物件', previousStatement: null, nextStatement: null, colour: C_OBJ, tooltip: '移除所有用積木放置的圖片物件（勾選「從起飛位置開始」時，每次執行也會自動清除）' }
     ]);
@@ -2880,6 +2936,8 @@ function defineGenerators() {
     F.yolo_in_tri = b => [`api.inTri(${['X', 'Y', 'X1', 'Y1', 'X2', 'Y2', 'X3', 'Y3'].map(n => v(b, n, 0)).join(', ')})`, O.FUNCTION_CALL];
     F.yolo_in_quad = b => [`api.inQuad(${['X', 'Y', 'X1', 'Y1', 'X2', 'Y2', 'X3', 'Y3', 'X4', 'Y4'].map(n => v(b, n, 0)).join(', ')})`, O.FUNCTION_CALL];
     F.image_object = b => `await api.placeImage(${JSON.stringify(b.imageData || '')}, ${tv(b, 'NAME', "'圖片物件'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'W', 1)}, ${v(b, 'H', 0)}, ${v(b, 'HDG', 180)}, ${q(b.getFieldValue('COLLIDE'))});\n`;
+    F.image_move = b => `await api.moveImage(${tv(b, 'NAME', "'圖片物件'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0.5)}, ${v(b, 'HDG', 180)}, ${v(b, 'DUR', 0)}, ${q(b.getFieldValue('WAIT'))});\n`;
+    F.image_info = b => [`api.imageInfo(${tv(b, 'NAME', "''")}, ${q(b.getFieldValue('K'))})`, O.FUNCTION_CALL];
     F.image_remove = b => `api.removeImage(${tv(b, 'NAME', "''")});\n`;
     F.image_clear = () => 'api.clearImages();\n';
     F.coll_happened = () => ['api.collided()', O.FUNCTION_CALL];
@@ -2962,6 +3020,9 @@ const TOOLBOX = {
         ] },
         { kind: 'category', name: '圖片物件', colour: C_OBJ, contents: [
             { kind: 'block', type: 'image_object', inputs: { NAME: TXT('圖片1'), X: NUM(0), Y: NUM(2), Z: NUM(0.5), W: NUM(1), H: NUM(0), HDG: NUM(180) } },
+            { kind: 'block', type: 'image_move', fields: { WAIT: 'go' }, inputs: { NAME: TXT('圖片1'), X: NUM(1), Y: NUM(2), Z: NUM(0.5), HDG: NUM(180), DUR: NUM(0) } },
+            { kind: 'block', type: 'image_move', fields: { WAIT: 'wait' }, inputs: { NAME: TXT('圖片1'), X: NUM(-1), Y: NUM(2), Z: NUM(1), HDG: NUM(180), DUR: NUM(3) } },
+            { kind: 'block', type: 'image_info', fields: { K: 'X' }, inputs: { NAME: TXT('圖片1') } },
             { kind: 'block', type: 'image_remove', inputs: { NAME: TXT('圖片1') } },
             { kind: 'block', type: 'image_clear' }
         ] },
@@ -3103,6 +3164,23 @@ const EXAMPLES = {
         p.blocks.blocks[0].next.block.extraState = { img: 'data:image/png;base64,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' };
         return p;
     } },
+    imageMove: { name: '12. 圖片物件：移動的靶（瞬移與平滑移動）', prog: () => {
+        const p = program([
+            B('image_object', { COLLIDE: 'yes' }, { NAME: '靶', X: -1, Y: 2.2, Z: 0.7, W: 0.6, H: 0, HDG: 180 }),
+            B('drone_takeoff', {}, { H: 1.0 }),
+            B('drone_say', {}, { TEXT: '靶瞬間移到右邊' }),
+            B('image_move', { WAIT: 'go' }, { NAME: '靶', X: 1, Y: 2.2, Z: 0.7, HDG: 180, DUR: 0 }),
+            B('drone_hover', {}, { SEC: 1 }),
+            B('drone_say', {}, { TEXT: '靶花 4 秒平滑移到左邊並升高' }),
+            B('image_move', { WAIT: 'wait' }, { NAME: '靶', X: -1, Y: 2.2, Z: 1.4, HDG: 180, DUR: 4 }),
+            B('drone_say', {}, { TEXT: '靶往前移 0.5 m（用目前位置做相對移動）' }),
+            B('image_move', { WAIT: 'wait' }, { NAME: '靶', X: B('image_info', { K: 'X' }, { NAME: '靶' }), Y: ADD(B('image_info', { K: 'Y' }, { NAME: '靶' }), 0.5), Z: B('image_info', { K: 'Z' }, { NAME: '靶' }), HDG: 180, DUR: 1.5 }),
+            B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: '靶現在在 Y = ', ADD1: B('image_info', { K: 'Y' }, { NAME: '靶' }) }) }),
+            B('drone_land')
+        ]);
+        p.blocks.blocks[0].next.block.extraState = { img: EXAMPLES.imageTarget.prog().blocks.blocks[0].next.block.extraState.img };
+        return p;
+    } },
     yoloAim: { name: '10. YOLO：轉向對準物件（看物件中心偏移）', prog: () => program([
         B('yolo_builtin', {}, { THR: 50 }),
         B('drone_takeoff', {}, { H: 1.2 }),
@@ -3208,7 +3286,7 @@ function initBlockly() {
     });
 
     const sel = document.getElementById('selExample');
-    Object.entries(EXAMPLES).forEach(([k, ex]) => { const o = document.createElement('option'); o.value = k; o.textContent = ex.name; sel.appendChild(o); });
+    Object.entries(EXAMPLES).sort((x, y) => parseInt(x[1].name) - parseInt(y[1].name)).forEach(([k, ex]) => { const o = document.createElement('option'); o.value = k; o.textContent = ex.name; sel.appendChild(o); });
     sel.addEventListener('change', () => { if (sel.value) loadExample(sel.value); sel.value = ''; sel.blur(); });
 
     window.addEventListener('resize', () => Blockly.svgResize(ws));
