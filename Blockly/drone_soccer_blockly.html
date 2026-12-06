@@ -3437,8 +3437,8 @@ const TOOLBOX = {
             { kind: 'block', type: 'yolo_text' },
             { kind: 'block', type: 'yolo_size' },
             { kind: 'block', type: 'yolo_clear' },
-            { kind: 'block', type: 'yolo_in_tri', inputs: { X: NUM(320), Y: NUM(240), X1: NUM(320), Y1: NUM(0), X2: NUM(640), Y2: NUM(480), X3: NUM(0), Y3: NUM(480) } },
-            { kind: 'block', type: 'yolo_in_quad', inputs: { X: NUM(320), Y: NUM(240), X1: NUM(160), Y1: NUM(120), X2: NUM(480), Y2: NUM(120), X3: NUM(480), Y3: NUM(360), X4: NUM(160), Y4: NUM(360) } }
+            // 暫時隱藏（積木定義仍保留，舊程式可正常載入）：{ kind: 'block', type: 'yolo_in_tri', inputs: { X: NUM(320), Y: NUM(240), X1: NUM(320), Y1: NUM(0), X2: NUM(640), Y2: NUM(480), X3: NUM(0), Y3: NUM(480) } },
+            // 暫時隱藏（積木定義仍保留，舊程式可正常載入）：{ kind: 'block', type: 'yolo_in_quad', inputs: { X: NUM(320), Y: NUM(240), X1: NUM(160), Y1: NUM(120), X2: NUM(480), Y2: NUM(120), X3: NUM(480), Y3: NUM(360), X4: NUM(160), Y4: NUM(360) } }
         ] },
         { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_TM}', categorystyle: 'drone_tm_category', contents: [
             { kind: 'block', type: 'tm_load', inputs: { URL: TXT('https://teachablemachine.withgoogle.com/models/你的模型代碼/') } },
@@ -3989,8 +3989,8 @@ function initBlockly() {
     ws = Blockly.inject('blocklyDiv', {
         toolbox: TOOLBOX, theme, media, renderer: 'zelos', trashcan: true, sounds: false,
         grid: { spacing: 24, length: 2, colour: '#ffc7de', snap: true },
-        zoom: { controls: true, wheel: true, startScale: window.innerWidth < 700 ? 0.55 : 0.72, maxScale: 1.6, minScale: 0.4, scaleSpeed: 1.15 },
-        move: { scrollbars: true, drag: true, wheel: false },
+        zoom: { controls: true, wheel: false, startScale: window.innerWidth < 700 ? 0.55 : 0.72, maxScale: 1.6, minScale: 0.4, scaleSpeed: 1.15 },
+        move: { scrollbars: true, drag: true, wheel: true },
         // 連續工具箱外掛
         plugins: { flyoutsVerticalToolbox: ContinuousFlyout, toolbox: ContinuousToolbox, metricsManager: ContinuousMetrics }
     });
