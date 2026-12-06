@@ -4,7 +4,7 @@
 
 ## 開始玩
 
-* 線上：開啟遊戲https://fustyles.github.io/drone_soccer_game/Blockly/drone_soccer_blockly.html
+* 線上：開啟遊戲https://fustyles.github.io/drone_soccer_game/Blockly/index.html
 * 離線：下載整個資料夾，用瀏覽器開啟 `index.html`。每個版本資料夾內附 `lib/three`（3D 引擎），沒有網路也能玩；只拿單一 html 檔時會自動改從網路載入 3D 引擎
 
 ## 資料夾結構
