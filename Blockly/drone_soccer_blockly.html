@@ -2679,7 +2679,7 @@ const api = {
         if (!/\.json(\?.*)?$/i.test(url)) url = url.replace(/\/?$/, '/') + 'model.json';
         return yoloLoadModel({ name: `自訂 ${ver}`, url, classes, threshold: thr });
     },
-    async yoloDetect(cam) { if (Prog.abort) throw new StopSignal(); await yoloDetect(cam); },
+    async yoloDetect(cam) { if (Prog.abort) throw new StopSignal(); await yoloDetect(cam, true); },
     yoloCount(cls) { return yoloFilter(cls).length; },
     yoloHas(cls) { return yoloFilter(cls).length > 0; },
     yoloGet(n, cls, key) { return yoloValue(yoloFilter(cls)[Math.round(num(n, 1)) - 1], key); },
@@ -3701,6 +3701,7 @@ async function runProgram() {
             if (fail && fail.blockId) { const blk = ws.getBlockById(fail.blockId); if (blk) { blk.select(); ws.centerOnBlock(fail.blockId); } }
         }
         if (fail) setTimeout(() => showFailDialog(fail), 0);
+        yoloClear();   // 程式結束（完成、停止或失敗）就清掉鏡頭畫面上的 YOLO 方框
         if (!isGrounded()) { fcHold(); FC.altRamp = null; if (drone.autoFlightState === 'takingoff') drone.autoFlightState = 'none'; }
         else fcRelease();
         setRunUI(false);
@@ -4051,10 +4052,12 @@ async function yoloInfer(src) {
     }
     return { dets, imgW: W, imgH: H };
 }
-async function yoloDetect(cam) {
+async function yoloDetect(cam, fromProgram) {
     cam = cam === 'down' ? 'down' : 'front';
     if (!YOLO.model) await yoloInfer(null);                 // 丟出「尚未載入」的錯誤
     const res = await yoloInfer(captureCanvas(cam, YOLO_IMG_W, YOLO_IMG_H, 'yolo'));
+    // 程式在辨識途中被停止：丟掉這次結果，不再把方框畫回鏡頭畫面
+    if (fromProgram && (Prog.abort || !Prog.running)) throw new StopSignal();
     YOLO.last = Object.assign(res, { cam, time: Prog.simTime });
     YOLO.byCam[cam] = YOLO.last;
     drawYoloOverlay(cam);
