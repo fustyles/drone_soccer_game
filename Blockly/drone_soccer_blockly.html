@@ -246,6 +246,15 @@
             transition: opacity .25s, transform .25s; white-space: nowrap; max-width: 90%; overflow: hidden; text-overflow: ellipsis;
         }
         #notify.show { opacity: 1; transform: translate(-50%, 0); }
+        #imgDialog { position: fixed; inset: 0; z-index: 9100; display: flex; align-items: center; justify-content: center; background: rgba(45, 15, 34, .45); }
+        #imgDialog[hidden] { display: none; }
+        .img-box { width: min(560px, calc(100% - 32px)); }
+        #imgText { width: 100%; height: 110px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; padding: 8px; font: 11px/1.4 ui-monospace, Consolas, monospace; resize: vertical; user-select: text; word-break: break-all; }
+        .img-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+        .img-info { font-size: 12px; color: #9d4b76; }
+        .img-pv { display: flex; align-items: center; justify-content: center; min-height: 60px; max-height: 220px; margin-bottom: 10px; border-radius: 10px;
+            background: repeating-conic-gradient(#f3e8ee 0% 25%, #fff 0% 50%) 50% / 16px 16px; }
+        .img-pv img { max-width: 100%; max-height: 210px; object-fit: contain; }
         #failDialog { position: fixed; inset: 0; z-index: 9000; display: flex; align-items: center; justify-content: center; background: rgba(45, 15, 34, .45); backdrop-filter: blur(2px); }
         #failDialog[hidden] { display: none; }
         .fd-box { width: min(440px, calc(100% - 32px)); background: #fff; border-radius: 16px; padding: 18px 20px; box-shadow: 0 20px 50px rgba(120, 10, 60, .35); border: 2px solid #fecdd3; }
@@ -434,6 +443,23 @@
     </section>
 </div>
 <div id="loadErr"></div>
+<div id="imgDialog" hidden>
+    <div class="fd-box img-box">
+        <div class="fd-title" style="color:#a16207">🖼 圖片物件的圖片</div>
+        <textarea id="imgText" placeholder="貼上 base64 字串（可含或不含 data:image/png;base64, 開頭）" spellcheck="false"></textarea>
+        <div class="img-row">
+            <button id="imgPick" class="tbtn">選擇圖檔…</button>
+            <input type="file" id="imgFile" accept="image/*" hidden>
+            <span id="imgInfo" class="img-info">尚未貼上圖片</span>
+        </div>
+        <div class="img-pv"><img id="imgPreview" alt="預覽" hidden></div>
+        <div class="fd-btns">
+            <button id="imgClear" class="tbtn" style="margin-right:auto">清除</button>
+            <button id="imgCancel" class="tbtn">取消</button>
+            <button id="imgOk" class="tbtn fd-ok">確定</button>
+        </div>
+    </div>
+</div>
 <div id="failDialog" hidden>
     <div class="fd-box">
         <div class="fd-title">✖ 任務失敗：撞到護網</div>
@@ -1479,7 +1505,12 @@ function disposeGroup(g) {
 }
 const SceneManager = {
     outdoorId: null, indoorId: null, outdoorGroup: null, indoorGroup: null,
-    colliders: [],      // 場內碰撞盒（世界座標 AABB）：{ name, min: Vector3, max: Vector3 }
+    colliders: [],      // 全部碰撞盒（場內布置＋圖片物件，世界座標 AABB）：{ name, min: Vector3, max: Vector3 }
+    indoorColliders: [],
+    rebuildColliders() {
+        this.colliders = this.indoorColliders.concat(ImageObjects.colliders());
+        Object.keys(SURFACES).forEach(k => { if (k.startsWith('obj')) { delete SURFACES[k]; delete COLL.contact[k]; } });
+    },
     list(kind) { const R = window.DroneScenes; return R ? R[kind] : []; },
     find(kind, id) { const L = this.list(kind); return L.find(d => d.id === id) || L[0] || null; },
     makeCtx(group, colliders) {
@@ -1519,14 +1550,15 @@ const SceneManager = {
     setIndoor(id) {
         const def = this.find('indoor', id);
         disposeGroup(this.indoorGroup); this.indoorGroup = null;
-        this.colliders = [];
-        Object.keys(SURFACES).forEach(k => { if (k.startsWith('obj')) { delete SURFACES[k]; delete COLL.contact[k]; } });
+        this.indoorColliders = [];
+        this.rebuildColliders();
         if (!def) { this.indoorId = null; return; }
         const g = new THREE.Group(), cols = [];
         g.name = 'indoor:' + def.id;
         try { def.build(this.makeCtx(g, cols)); } catch (e) { console.error(e); log(`✖ 場內布置「${def.name}」建立失敗：${e.message}`, 'err'); }
         scene.add(g);
-        this.indoorGroup = g; this.indoorId = def.id; this.colliders = cols;
+        this.indoorGroup = g; this.indoorId = def.id; this.indoorColliders = cols;
+        this.rebuildColliders();
         this.save();
     },
     save() { try { localStorage.setItem(SCENE_STORE, JSON.stringify({ outdoor: this.outdoorId, indoor: this.indoorId })); } catch (e) { } },
@@ -1545,6 +1577,99 @@ const SceneManager = {
         });
     }
 };
+
+// ============================================================
+// 圖片物件：把 base64 圖片做成扁平的 3D 立牌放進空間
+//   · 兩片背對背的薄板，背面做鏡像處理 → 從兩側看都是正的圖（不會左右顛倒）
+//   · 支援 PNG 透明背景（去背圖片只顯示輪廓，影子也照輪廓）
+//   · 可選擇是否碰撞；同名稱再放一次會取代原本的物件
+// ============================================================
+const ImageObjects = (function () {
+    const items = new Map();          // 名稱 → { group, collider, tex }
+    let root = null;
+    function ensureRoot() { if (!root) { root = new THREE.Group(); root.name = 'imageObjects'; scene.add(root); } return root; }
+    // 接受純 base64 或 data:image/...;base64,... 開頭的字串；依檔頭判斷圖片格式
+    function normalize(str) {
+        let t = String(str || '').trim();
+        if (!t) return '';
+        if (/^data:image\/[\w.+-]+;base64,/i.test(t)) return t.replace(/\s+/g, '');
+        t = t.replace(/^base64,/i, '').replace(/\s+/g, '');
+        const type = t.startsWith('iVBOR') ? 'png' : t.startsWith('/9j/') ? 'jpeg' : t.startsWith('R0lG') ? 'gif' : t.startsWith('UklG') ? 'webp' : t.startsWith('PHN2') || t.startsWith('PD94') ? 'svg+xml' : 'png';
+        return `data:image/${type};base64,${t}`;
+    }
+    function loadImage(src) {
+        return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => reject(new UserError('圖片無法解碼：請確認 base64 字串完整（PNG、JPG、GIF、WebP、SVG 皆可）'));
+            img.src = src;
+        });
+    }
+    function hasAlpha(img) {
+        try {
+            const c = document.createElement('canvas'), n = 64; c.width = c.height = n;
+            const g = c.getContext('2d'); g.drawImage(img, 0, 0, n, n);
+            const d = g.getImageData(0, 0, n, n).data;
+            for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return true;
+        } catch (e) { }
+        return false;
+    }
+    function disposeItem(it) {
+        if (!it) return;
+        if (it.group.parent) it.group.parent.remove(it.group);
+        it.group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); if (o.customDepthMaterial) o.customDepthMaterial.dispose(); });
+        if (it.tex) it.tex.dispose();
+    }
+    // o: { data, name, x, y, z, w, h, heading, collide }（座標為場地座標，heading＝正面朝向的航向）
+    async function place(o) {
+        const src = normalize(o.data);
+        if (!src) throw new UserError('圖片物件沒有圖片：請點積木上的縮圖貼上 base64 字串或選擇圖檔');
+        const img = await loadImage(src);
+        const iw = img.naturalWidth || img.width || 1, ih = img.naturalHeight || img.height || 1;
+        let w = Math.abs(num(o.w, 0)), h = Math.abs(num(o.h, 0));
+        if (!w && !h) h = 1;
+        if (!w) w = h * iw / ih;
+        if (!h) h = w * ih / iw;
+        w = clamp(w, 0.02, 20); h = clamp(h, 0.02, 20);
+        const alpha = hasAlpha(img);
+        const tex = new THREE.Texture(img);
+        tex.needsUpdate = true; tex.anisotropy = 8;
+        const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, metalness: 0, transparent: alpha, alphaTest: alpha ? 0.5 : 0, side: THREE.FrontSide });
+        const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: 0.5 });
+        const T = 0.012;                                        // 板子厚度（兩片之間的距離）
+        const group = new THREE.Group();
+        const front = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+        front.position.z = T / 2;
+        const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+        back.rotation.y = Math.PI; back.position.z = -T / 2;    // 背面：轉 180°＝鏡像，從背後看仍是正的圖
+        [front, back].forEach(m => { m.castShadow = true; m.receiveShadow = true; m.customDepthMaterial = depth; group.add(m); });
+        if (!alpha) {   // 不透明圖片：加一圈細邊，看起來像實體立牌
+            const edgeMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.6 });
+            [[w + 0.01, 0.01, 0, h / 2], [w + 0.01, 0.01, 0, -h / 2], [0.01, h, w / 2, 0], [0.01, h, -w / 2, 0]].forEach(([ew, eh, ex, ey]) => {
+                const e = new THREE.Mesh(new THREE.BoxGeometry(ew, eh, T + 0.004), edgeMat); e.position.set(ex, ey, 0); group.add(e);
+            });
+        }
+        const wp = toWorld(num(o.x, 0), num(o.y, 0)), z0 = Math.max(0, num(o.z, 0)), phi = -num(o.heading, 180) * Math.PI / 180;
+        group.position.set(wp.x, z0 + h / 2, wp.z);
+        group.rotation.y = phi;
+        const name = String(o.name || '圖片物件');
+        disposeItem(items.get(name));
+        ensureRoot().add(group);
+        let collider = null;
+        if (o.collide !== false) {
+            // 旋轉後薄板的軸對齊外框（朝向為 90° 倍數時完全準確，斜放時略大）
+            const c = Math.abs(Math.cos(phi)), sn = Math.abs(Math.sin(phi)), hx = c * w / 2 + sn * T, hz = sn * w / 2 + c * T;
+            collider = { name, min: new THREE.Vector3(wp.x - hx, z0, wp.z - hz), max: new THREE.Vector3(wp.x + hx, z0 + h, wp.z + hz) };
+        }
+        items.set(name, { group, collider, tex });
+        SceneManager.rebuildColliders();
+        return { w, h };
+    }
+    function remove(name) { const it = items.get(String(name)); if (!it) return false; disposeItem(it); items.delete(String(name)); SceneManager.rebuildColliders(); return true; }
+    function clearAll() { items.forEach(disposeItem); items.clear(); SceneManager.rebuildColliders(); }
+    function colliders() { const out = []; items.forEach(it => { if (it.collider) out.push(it.collider); }); return out; }
+    return { normalize, place, remove, clearAll, colliders, get count() { return items.size; }, names: () => Array.from(items.keys()) };
+})();
 
 // 場地地板：單色底＋淡格線＋每 50 公分一格的座標標籤（A1～F12），方便日後影像辨識定位
 //   FIELD_STYLE = 'solid'：單色（目前）；'pattern'：棋盤格＋彩色花紋（下鏡頭的移動感較明顯）
@@ -2460,6 +2585,15 @@ const api = {
     yoloSize(k) { return k === 'H' ? YOLO_IMG_H : YOLO_IMG_W; },
     inTri: xyInTriangle, inQuad: xyInQuadrilateral,
 
+    // ---------- 圖片物件 ----------
+    async placeImage(data, name, x, y, z, w, h, heading, collide) {
+        if (Prog.abort) throw new StopSignal();
+        const r = await ImageObjects.place({ data, name, x, y, z, w, h, heading, collide: collide !== 'no' });
+        log(`🖼 放置圖片物件「${name}」：(${num(x, 0).toFixed(2)}, ${num(y, 0).toFixed(2)})，離地 ${num(z, 0).toFixed(2)} m，${r.w.toFixed(2)}×${r.h.toFixed(2)} m，正面朝 ${Math.round(num(heading, 180))}°${collide === 'no' ? '（不碰撞）' : ''}`, 'dim');
+    },
+    removeImage(name) { if (Prog.abort) throw new StopSignal(); if (!ImageObjects.remove(name)) log(`⚠ 找不到圖片物件「${name}」`, 'err'); },
+    clearImages() { if (Prog.abort) throw new StopSignal(); ImageObjects.clearAll(); },
+
     // ---------- 碰撞 ----------
     collided() { return COLL.flag; },
     collClear() { if (Prog.abort) throw new StopSignal(); COLL.flag = false; },
@@ -2556,7 +2690,7 @@ const api = {
 // 8. Blockly 積木定義、程式產生器、工具箱
 // ============================================================
 let ws = null;
-const C_FLY = '#ec4899', C_MOVE = '#8b5cf6', C_STICK = '#0ea5e9', C_SENSE = '#14b8a6', C_SET = '#f59e0b', C_COLL = '#e11d48', C_AI = '#6366f1', C_YOLO = '#0891b2';
+const C_FLY = '#ec4899', C_MOVE = '#8b5cf6', C_STICK = '#0ea5e9', C_SENSE = '#14b8a6', C_SET = '#f59e0b', C_COLL = '#e11d48', C_AI = '#6366f1', C_YOLO = '#0891b2', C_OBJ = '#a16207';
 const DIRS_H = [['前', 'F'], ['後', 'B'], ['左', 'L'], ['右', 'R'], ['上', 'U'], ['下', 'D']];
 
 function defineBlocks() {
@@ -2619,6 +2753,85 @@ function defineBlocks() {
     ]);
 }
 
+// 「放置圖片物件」積木：圖片字串存在積木的 extraState，積木上只顯示縮圖，點縮圖開啟貼上視窗
+const IMG_PLACEHOLDER = 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="48" viewBox="0 0 64 48"><rect x="1" y="1" width="62" height="46" rx="6" fill="#fff" stroke="#a16207" stroke-width="2" stroke-dasharray="5 3"/><circle cx="22" cy="18" r="6" fill="#facc15"/><path d="M8 40l16-14 10 9 8-6 14 11z" fill="#a3a3a3"/></svg>');
+function defineImageBlocks() {
+    Blockly.Blocks['image_object'] = {
+        init() {
+            this.imageData = '';
+            this.appendDummyInput('IMG')
+                .appendField('放置圖片物件')
+                .appendField(new Blockly.FieldImage(IMG_PLACEHOLDER, 52, 39, '圖片', f => openImageDialog(f.getSourceBlock())), 'THUMB')
+                .appendField(new Blockly.FieldLabelSerializable('點圖片貼上 base64'), 'INFO');
+            this.appendValueInput('NAME').appendField('名稱');
+            this.appendEndRowInput();                                   // 第二列：位置
+            this.appendValueInput('X').setCheck('Number').appendField('位置 X');
+            this.appendValueInput('Y').setCheck('Number').appendField('Y');
+            this.appendValueInput('Z').setCheck('Number').appendField('離地高度');
+            this.appendEndRowInput().appendField('公尺');               // 第三列：尺寸與朝向
+            this.appendValueInput('W').setCheck('Number').appendField('寬');
+            this.appendValueInput('H').setCheck('Number').appendField('高');
+            this.appendValueInput('HDG').setCheck('Number').appendField('公尺　正面朝向航向');
+            this.appendDummyInput().appendField('度').appendField(new Blockly.FieldDropdown([['可碰撞', 'yes'], ['不碰撞', 'no']]), 'COLLIDE');
+            this.setInputsInline(true);
+            this.setPreviousStatement(true); this.setNextStatement(true);
+            this.setColour(C_OBJ);
+            this.setTooltip('把 base64 圖片做成扁平立牌放進空間。點縮圖可貼上 base64 字串或選擇圖檔。寬或高填 0 會依圖片比例自動計算。正面朝向：0° 朝北、90° 朝東、180° 朝南、270° 朝西，背面經鏡像處理，從兩側看都是正的圖。PNG 透明背景會自動去背。同名稱再放一次會取代原本的物件');
+        },
+        saveExtraState() { return this.imageData ? { img: this.imageData } : null; },
+        loadExtraState(st) { this.setImageData(st && st.img || ''); },
+        setImageData(d) {
+            this.imageData = d || '';
+            const thumb = this.getField('THUMB'), info = this.getField('INFO');
+            if (thumb) thumb.setValue(this.imageData || IMG_PLACEHOLDER);
+            if (info) info.setValue(this.imageData ? `圖片 ${(this.imageData.length * 0.75 / 1024).toFixed(1)} KB` : '點圖片貼上 base64');
+        }
+    };
+    Blockly.defineBlocksWithJsonArray([
+        { type: 'image_remove', message0: '移除圖片物件 名稱 %1', args0: [{ type: 'input_value', name: 'NAME' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_OBJ, tooltip: '移除指定名稱的圖片物件' },
+        { type: 'image_clear', message0: '清除所有圖片物件', previousStatement: null, nextStatement: null, colour: C_OBJ, tooltip: '移除所有用積木放置的圖片物件（勾選「從起飛位置開始」時，每次執行也會自動清除）' }
+    ]);
+}
+// 貼上／選擇圖片的視窗
+let imgDlgBlock = null;
+function openImageDialog(block) {
+    if (!block || block.isInFlyout) return;
+    imgDlgBlock = block;
+    $('imgText').value = block.imageData || '';
+    updateImgPreview();
+    $('imgDialog').hidden = false;
+    $('imgText').focus();
+}
+function closeImageDialog() { $('imgDialog').hidden = true; imgDlgBlock = null; }
+function updateImgPreview() {
+    const d = ImageObjects.normalize($('imgText').value), pv = $('imgPreview'), info = $('imgInfo');
+    if (!d) { pv.removeAttribute('src'); pv.hidden = true; info.textContent = '尚未貼上圖片'; return; }
+    pv.hidden = false;
+    pv.onload = () => { info.textContent = `${pv.naturalWidth} × ${pv.naturalHeight} 像素，約 ${(d.length * 0.75 / 1024).toFixed(1)} KB`; };
+    pv.onerror = () => { info.textContent = '⚠ 無法解碼，請確認 base64 字串完整'; };
+    pv.src = d;
+}
+// 選擇圖檔：轉成 base64（大圖縮到最長邊 1024 像素，保留透明背景）
+function readImageFile(file) {
+    const fr = new FileReader();
+    fr.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+            const MAX = 1024, sc = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
+            let out = fr.result;
+            if (sc < 1 && !/svg/.test(file.type)) {
+                const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * sc); c.height = Math.round(img.naturalHeight * sc);
+                c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                out = /jpe?g/i.test(file.type) ? c.toDataURL('image/jpeg', 0.88) : c.toDataURL('image/png');
+            }
+            $('imgText').value = out; updateImgPreview();
+        };
+        img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+}
+function saveWorkspaceNow() { try { localStorage.setItem(STORE_KEY, JSON.stringify(Blockly.serialization.workspaces.save(ws))); } catch (e) { } }
+
 function defineGenerators() {
     const JS = javascript.javascriptGenerator, O = javascript.Order;
     const v = (b, n, d) => JS.valueToCode(b, n, O.NONE) || String(d);
@@ -2666,6 +2879,9 @@ function defineGenerators() {
     F.yolo_clear = () => 'api.yoloClear();\n';
     F.yolo_in_tri = b => [`api.inTri(${['X', 'Y', 'X1', 'Y1', 'X2', 'Y2', 'X3', 'Y3'].map(n => v(b, n, 0)).join(', ')})`, O.FUNCTION_CALL];
     F.yolo_in_quad = b => [`api.inQuad(${['X', 'Y', 'X1', 'Y1', 'X2', 'Y2', 'X3', 'Y3', 'X4', 'Y4'].map(n => v(b, n, 0)).join(', ')})`, O.FUNCTION_CALL];
+    F.image_object = b => `await api.placeImage(${JSON.stringify(b.imageData || '')}, ${tv(b, 'NAME', "'圖片物件'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'W', 1)}, ${v(b, 'H', 0)}, ${v(b, 'HDG', 180)}, ${q(b.getFieldValue('COLLIDE'))});\n`;
+    F.image_remove = b => `api.removeImage(${tv(b, 'NAME', "''")});\n`;
+    F.image_clear = () => 'api.clearImages();\n';
     F.coll_happened = () => ['api.collided()', O.FUNCTION_CALL];
     F.coll_info = b => [`api.collInfo(${q(b.getFieldValue('K'))})`, O.FUNCTION_CALL];
     F.coll_dir_is = b => [`(api.collInfo('DIR') === ${q(b.getFieldValue('DIR'))})`, O.EQUALITY];
@@ -2743,6 +2959,11 @@ const TOOLBOX = {
             { kind: 'block', type: 'tm_nth', inputs: { N: NUM(1) }, fields: { K: 'CONF' } },
             { kind: 'block', type: 'tm_text' },
             { kind: 'block', type: 'tm_snapshot', inputs: { PREFIX: TXT('樣本') } }
+        ] },
+        { kind: 'category', name: '圖片物件', colour: C_OBJ, contents: [
+            { kind: 'block', type: 'image_object', inputs: { NAME: TXT('圖片1'), X: NUM(0), Y: NUM(2), Z: NUM(0.5), W: NUM(1), H: NUM(0), HDG: NUM(180) } },
+            { kind: 'block', type: 'image_remove', inputs: { NAME: TXT('圖片1') } },
+            { kind: 'block', type: 'image_clear' }
         ] },
         { kind: 'category', name: '碰撞', colour: C_COLL, contents: [
             { kind: 'block', type: 'sensor_netdist', fields: { DIR: 'F', T: 'net' } },
@@ -2868,6 +3089,20 @@ const EXAMPLES = {
         ] }),
         B('drone_land')
     ]) },
+    imageTarget: { name: '11. 圖片物件：放一個靶並飛到它前方', prog: () => {
+        const p = program([
+            B('image_object', { COLLIDE: 'yes' }, { NAME: '靶', X: 0, Y: 2.2, Z: 0.7, W: 0.8, H: 0, HDG: 180 }),
+            B('drone_takeoff', {}, { H: 1.1 }),
+            B('stick_set', {}, { X: 0, Y: 40, YAW: 0, Z: 0 }),
+            B('wait_until', {}, { COND: CMP('LT', B('sensor_netdist', { DIR: 'F', T: 'all' }), ADD(SI('BRAKE'), 0.35)) }),
+            B('drone_brake'),
+            B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: '停在靶前 ', ADD1: B('sensor_netdist', { DIR: 'F', T: 'all' }), ADD2: ' m' }) }),
+            B('drone_hover', {}, { SEC: 1 }),
+            B('go_home', { MODE: 'land' }, { SPEED: 0.6 })
+        ]);
+        p.blocks.blocks[0].next.block.extraState = { img: 'data:image/png;base64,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' };
+        return p;
+    } },
     yoloAim: { name: '10. YOLO：轉向對準物件（看物件中心偏移）', prog: () => program([
         B('yolo_builtin', {}, { THR: 50 }),
         B('drone_takeoff', {}, { H: 1.2 }),
@@ -2941,6 +3176,7 @@ Object.values(EXAMPLES).forEach(ex => {
 const STORE_KEY = 'droneSoccerBlockly.v1';
 function initBlockly() {
     defineBlocks();
+    defineImageBlocks();
     defineGenerators();
     const theme = Blockly.Theme.defineTheme('pinkDay', {
         base: Blockly.Themes.Classic,
@@ -3007,6 +3243,7 @@ async function runProgram() {
     Prog.autoStart = $('chkStartPos').checked;
     Prog.moved = false;
     if (Prog.autoStart) {
+        if (ImageObjects.count) { ImageObjects.clearAll(); log('🖼 已清除上次程式放置的圖片物件', 'dim'); }
         Prog.home = Object.assign({}, HOME_DEFAULT);
         placeDrone(HOME_DEFAULT.x, HOME_DEFAULT.y, HOME_DEFAULT.h);
         log('⌂ 從預設起飛位置開始：場地中央 (0, 0)，機頭朝北（可用「設定起飛位置」積木改變）', 'dim');
@@ -3737,6 +3974,15 @@ function bindUIEvents() {
     try { feedMode = Math.min(3, Math.max(0, parseInt(localStorage.getItem('droneFeeds.v1') || '0', 10) || 0)); } catch (e) { }
     applyFeedMode();
     $('failOk').addEventListener('click', hideFailDialog);
+    $('imgText').addEventListener('input', updateImgPreview);
+    $('imgPick').addEventListener('click', () => $('imgFile').click());
+    $('imgFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) readImageFile(f); e.target.value = ''; });
+    $('imgClear').addEventListener('click', () => { $('imgText').value = ''; updateImgPreview(); });
+    $('imgCancel').addEventListener('click', closeImageDialog);
+    $('imgOk').addEventListener('click', () => {
+        if (imgDlgBlock) { imgDlgBlock.setImageData(ImageObjects.normalize($('imgText').value)); saveWorkspaceNow(); }
+        closeImageDialog();
+    });
     $('failReset').addEventListener('click', () => { hideFailDialog(); resetGame(); });
     $('btnScene').addEventListener('click', () => { $('scenePanel').hidden = !$('scenePanel').hidden; });
     $('selOutdoor').addEventListener('change', e => {
@@ -3805,7 +4051,7 @@ window.addEventListener('load', function () {
 
 // 測試用：不經畫面直接推進模擬（例：__sim.advance(2) 推進 2 秒）
 window.__sim = {
-    drone, FC, Prog, COLL, TM, YOLO, SceneManager, api, perf, yoloInfer, coastDistance, brakeDistance, predictCoast,
+    drone, FC, Prog, COLL, TM, YOLO, SceneManager, ImageObjects, api, perf, yoloInfer, coastDistance, brakeDistance, predictCoast,
     advance(sec, dt = 1 / 60) { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) simStep(dt); },
     runUntilIdle(maxSec = 60, dt = 1 / 60) { let t = 0; while (Prog.task && t < maxSec) { simStep(dt); t += dt; } return t; }
 };
