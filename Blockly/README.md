@@ -1,0 +1,86 @@
+# 無人機積木飛控（Blockly）
+
+用 Blockly 積木程式控制無人機的單機任務模擬器（three.js）。
+
+## 資料夾結構
+
+```
+Blockly/
+├── drone_soccer_blockly.html   主網頁
+├── README.md
+└── scenes/                     場景模組（可替換）
+    ├── scene_registry.js       場景登錄器與共用工具（必須最先載入）
+    ├── outdoor_city.js         場外場景：城市街區（白天）
+    └── indoor_basic.js         場內布置：基本場地（無布置）
+```
+
+## 函式庫載入方式
+
+函式庫都是先讀網頁同資料夾的 `lib/`，讀不到才從網路（CDN）下載：
+
+| 函式庫 | 本機路徑 | 網路備援 |
+|---|---|---|
+| three.js r128（含 OrbitControls、BufferGeometryUtils） | `lib/three/` | cdnjs／jsDelivr |
+| Blockly 10.4.3 | `lib/blockly/`（含 `msg/zh-hant.js`、`media/`） | jsDelivr |
+| TensorFlow.js 4.20.0（AI 積木第一次使用時才載入） | `lib/tfjs/tf-4.20.0.min.js` | jsDelivr |
+
+YOLO 與 Teachable Machine 模型一律從遠端網址載入。
+
+## 場景
+
+網頁右側「場景」按鈕可切換「場外場景」與「場內布置」，選擇會記在瀏覽器裡。
+目前各只有一種；在 `scenes/` 新增檔案，並在主網頁的場景模組區加一行 `<script>`，就會自動出現在選單。
+
+- **場外場景**：網籠外的城市、天空、霧、光線。只有場地內是粉色系，場外使用寫實多樣的顏色，各方位的建築風格與地標不同，方便影像辨識。
+- **場內布置**：放在 3m × 6m 網籠內的物件組，可以附碰撞盒；無人機撞到會反彈，並觸發「碰撞」積木（撞到的位置＝物件名稱）。
+
+### 新增場外場景
+
+```js
+DroneScenes.registerOutdoor({
+    id: 'night',                    // 唯一代號
+    name: '夜晚城市',               // 選單顯示名稱
+    environment: {                  // 天空、霧、光線（可省略，用預設值）
+        background: 0x0b1020,
+        fog: { color: 0x0b1020, near: 30, far: 160 },
+        sky: { top: 0x020617, mid: 0x0f172a, horizon: 0x1e293b },
+        hemi: { sky: 0x334155, ground: 0x111827, intensity: 0.5 },
+        ambient: 0.15,
+        sun: { color: 0xc7d2fe, intensity: 0.4 }
+    },
+    build(ctx) {
+        // 所有物件加到 ctx.group；切換場景時整組移除並釋放記憶體
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x1f2937 }));
+        ground.rotation.x = -Math.PI / 2; ground.position.y = -0.04;
+        ctx.group.add(ground);
+    }
+});
+```
+
+### 新增場內布置
+
+座標用場地座標：X 西→東（-1.5～1.5）、Y 南→北（-3～3），單位公尺。
+
+```js
+DroneScenes.registerIndoor({
+    id: 'pillars',
+    name: '柱子障礙',
+    build(ctx) {
+        ctx.addBox({ x: 0, y: 1, w: 0.6, d: 0.6, h: 1.2, color: 0x3b82f6, name: '藍色柱子' });
+        ctx.addBox({ x: -0.8, y: -1, w: 0.4, d: 0.4, h: 0.4, z: 1.6, color: 0xf59e0b, name: '懸空方塊' });
+    }
+});
+```
+
+`ctx` 提供：
+
+| 名稱 | 說明 |
+|---|---|
+| `ctx.addBox({ x, y, w, d, h, z, color, name, collide, opacity })` | 放方塊並自動加碰撞盒（`collide: false` 只放外觀） |
+| `ctx.addCollider({ x, y, w, d, h, z, name })` | 只加碰撞盒，搭配自己做的造型 |
+| `ctx.group` | 自己建立的 three.js 物件加到這裡 |
+| `ctx.toWorld(x, y)` | 場地座標 → three.js 世界座標 `{ x, z }` |
+| `ctx.field` | `{ width: 3, length: 6, height: 3 }` |
+| `ctx.util` | `mulberry32`（可重現亂數）、`tint`（頂點色）、`canvasTex`（canvas 貼圖）、`merge`（合併網格） |
+
+程式中也可以呼叫 `SceneManager.setOutdoor(id)`、`SceneManager.setIndoor(id)` 切換場景，之後若要做成積木可直接使用。
