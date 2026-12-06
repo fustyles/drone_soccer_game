@@ -2852,8 +2852,8 @@ function defineBlocks() {
         { type: 'stick_xy_time', message0: '搖桿 左右X %1 前後Y %2 力道 %3 % 持續 %4 秒 結束後 %5', args0: [{ type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'POWER', check: 'Number' }, { type: 'input_value', name: 'TIME', check: 'Number' }, { type: 'field_dropdown', name: 'END', options: [['煞停', 'brake'], ['放開搖桿滑行', 'coast']] }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_STICK, tooltip: '模擬右搖桿類比值（-100～100）。實際傾角＝類比值 × 力道 × 檔位最大傾角；速度會一直加到與空氣阻力平衡' },
         { type: 'stick_set', message0: '持續輸出搖桿 左右X %1 前後Y %2 旋轉 %3 升降 %4', args0: [{ type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'YAW', check: 'Number' }, { type: 'input_value', name: 'Z', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_STICK, tooltip: '取代鍵盤與虛擬搖桿：設定四個搖桿量（-100～100）後馬上往下執行，直到下一個指令改變它。旋轉：正值順時針；升降：正值上升（仍維持氣壓定高）' },
         { type: 'stick_release', message0: '放開搖桿（回中）', previousStatement: null, nextStatement: null, colour: C_STICK, tooltip: '搖桿全部歸零，機體靠空氣阻力慢慢停下（不主動煞車）' },
-        { type: 'wait_sec', message0: '等待 %1 秒', args0: [{ type: 'input_value', name: 'SEC', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_STICK, tooltip: '維持目前的搖桿輸出，等待指定秒數（模擬時間）' },
-        { type: 'wait_until', message0: '等待直到 %1', args0: [{ type: 'input_value', name: 'COND', check: 'Boolean' }], previousStatement: null, nextStatement: null, colour: C_STICK, tooltip: '每個物理畫面檢查一次條件，成立才往下執行' },
+        { type: 'wait_sec', message0: '等待 %1 秒', args0: [{ type: 'input_value', name: 'SEC', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: '#64748b', tooltip: '只讓這個腳本暫停 N 秒（模擬時間），不會影響無人機與其他腳本：無人機維持目前的動作，其他腳本照常執行。可用在圖片物件、辨識或任何需要間隔的地方' },
+        { type: 'wait_until', message0: '等待直到 %1', args0: [{ type: 'input_value', name: 'COND', check: 'Boolean' }], previousStatement: null, nextStatement: null, colour: '#64748b', tooltip: '只讓這個腳本暫停，每個物理畫面檢查一次條件，成立才往下執行；不會影響無人機與其他腳本' },
         // 感測
         { type: 'sensor_value', message0: '%1', args0: [{ type: 'field_dropdown', name: 'S', options: [['高度（氣壓）m', 'ALT'], ['場地 X m', 'FX'], ['場地 Y m', 'FY'], ['水平速度 m/s', 'SPEED'], ['前進速度 m/s', 'VFWD'], ['右移速度 m/s', 'VRIGHT'], ['升降速度 m/s', 'VZ'], ['航向 度', 'HEADING'], ['電量 %', 'BATT'], ['油門 %', 'THROTTLE'], ['飛行時間 秒', 'TIME']] }], output: 'Number', colour: C_SENSE, tooltip: '讀取無人機感測值' },
         { type: 'sensor_netdist', message0: '%1 方向到 %2 的距離 m', args0: [{ type: 'field_dropdown', name: 'DIR', options: [['前', 'F'], ['後', 'B'], ['左', 'L'], ['右', 'R'], ['上', 'U'], ['下（地面）', 'D'], ['最近（任何方向）', 'MIN']] }, { type: 'field_dropdown', name: 'T', options: [['護網', 'net'], ['護網或障礙物', 'all']] }], output: 'Number', colour: C_SENSE, tooltip: '以機身方向為準（水平量測，不受俯仰翻滾影響）。機頭正對網牆時＝球機中心到護網的最短距離減去球機半徑；斜向時是沿該方向還能移動多遠才會碰到。0 表示已經貼著。程式執行中撞到護網會判定任務失敗' },
@@ -3115,7 +3115,9 @@ const TOOLBOX = {
             { kind: 'block', type: 'image_spin', inputs: { NAME: TXT('圖片1'), YAW: NUM(0), PITCH: NUM(0), ROLL: NUM(90) } },
             { kind: 'block', type: 'image_info', fields: { K: 'X' }, inputs: { NAME: TXT('圖片1') } },
             { kind: 'block', type: 'image_remove', inputs: { NAME: TXT('圖片1') } },
-            { kind: 'block', type: 'image_clear' }
+            { kind: 'block', type: 'image_clear' },
+            { kind: 'block', type: 'wait_sec', inputs: { SEC: NUM(1) } },
+            { kind: 'block', type: 'wait_until', inputs: { COND: { block: { type: 'logic_negate', inputs: { BOOL: { block: { type: 'image_info', fields: { K: 'MOVING' }, inputs: { NAME: TXT('圖片1') } } } } } } } }
         ] },
         { kind: 'category', name: '碰撞', colour: C_COLL, contents: [
             { kind: 'block', type: 'sensor_netdist', fields: { DIR: 'F', T: 'net' } },
@@ -3140,7 +3142,9 @@ const TOOLBOX = {
             { kind: 'block', type: 'controls_repeat_ext', inputs: { TIMES: NUM(4) } },
             { kind: 'block', type: 'controls_whileUntil' },
             { kind: 'block', type: 'controls_for', inputs: { FROM: NUM(1), TO: NUM(5), BY: NUM(1) } },
-            { kind: 'block', type: 'controls_flow_statements' }
+            { kind: 'block', type: 'controls_flow_statements' },
+            { kind: 'block', type: 'wait_sec', inputs: { SEC: NUM(1) } },
+            { kind: 'block', type: 'wait_until' }
         ] },
         { kind: 'category', name: '數學', categorystyle: 'math_category', contents: [
             { kind: 'block', type: 'math_number' }, { kind: 'block', type: 'math_arithmetic', inputs: { A: NUM(1), B: NUM(1) } },
