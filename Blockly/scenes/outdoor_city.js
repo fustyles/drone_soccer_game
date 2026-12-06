@@ -6,7 +6,7 @@
 // ============================================================
 (function () {
 'use strict';
-const mulberry32 = DroneScenes.util.mulberry32;
+const U = DroneScenes.util, mulberry32 = U.mulberry32;
 let group = null;      // build() 時由主程式提供的群組；所有物件都加到這裡，切換場景時整組移除
 
 // ============================================================
@@ -83,6 +83,7 @@ const LED_COLORS = [0x00e5ff, 0xff2bd6, 0xffb300, 0x39ff14, 0x7c4dff, 0xffffff, 
 
 function createCity() {
     const rnd = mulberry32(20261206);
+    resetProps();
     // ---- 地面：草地、廣場鋪面、環狀道路與人行道 ----
     const grassTex = canvasTex(256, 256, (g, w, h) => {
         g.fillStyle = '#6a9a45'; g.fillRect(0, 0, w, h);
@@ -127,6 +128,7 @@ function createCity() {
         const h = D.h[0] + rnd() * rnd() * (D.h[1] - D.h[0]) * (r > 50 ? 1.2 : 1);
         if (placed.some(p => Math.hypot(p[0] - bx, p[1] - bz) < (p[2] + Math.max(w, d)) * 0.55)) continue;
         placed.push([bx, bz, Math.max(w, d)]);
+        claim(bx, bz, Math.max(w, d) * 0.72);
         const rot = rnd() * Math.PI;
         const xf = g => { g.rotateY(rot); g.translate(bx, 0, bz); return g; };
         const g = new THREE.BoxGeometry(w, h, d);
@@ -181,13 +183,46 @@ function createCity() {
         group.add(m); leds.forEach(g => g.dispose());
     }
 
+    createStreetProps(rnd);   // 先放道路設施、車輛、行人，再種稀疏的樹
     createTrees(rnd);
-    createCars(rnd);
-    createStreetLamps();
     createLandmarks();
 }
 
-// ---- 樹：多種樹種與顏色，樹冠由數團球體組成 ----
+// ============================================================
+// 街景物件：稀疏的樹、各種車輛、行人、紅綠燈、斑馬線、腳踏車、機車、垃圾桶、長椅、郵筒…
+//   所有物件先向「佔位表」登記位置與半徑，彼此保持間距，不會擠在一起
+//   網籠周圍（|X| < 3.6、|Y| < 5.4）保持淨空，避免追蹤鏡頭穿進物件
+// ============================================================
+const occ = [];
+function isFree(x, z, r, gap) {
+    if (Math.abs(x) < 3.6 + r && Math.abs(z) < 5.4 + r) return false;            // 網籠周圍淨空
+    for (const o of occ) if (Math.hypot(o.x - x, o.z - z) < o.r + r + gap) return false;
+    return true;
+}
+function claim(x, z, r) { occ.push({ x, z, r }); }
+// 在 gen() 產生的位置中找一個空位；找不到就放棄（寧可少放也不要擠）
+function place(gen, r, gap, tries) {
+    for (let i = 0; i < (tries || 40); i++) {
+        const p = gen();
+        if (isFree(p[0], p[1], r, gap)) { claim(p[0], p[1], r); return p; }
+    }
+    return null;
+}
+const onRing = (rnd, r0, r1) => () => { const a = rnd() * Math.PI * 2, r = r0 + rnd() * (r1 - r0); return [Math.sin(a) * r, Math.cos(a) * r, a]; };
+const inPlaza = (rnd) => () => [(rnd() - 0.5) * 12, (rnd() - 0.5) * 16];
+const onGrassBand = (rnd) => onRing(rnd, 8.6, 10.4);
+const onSidewalk = (rnd) => onRing(rnd, 14.3, 15.3);
+
+// 依材質收集幾何，最後各合併成一個網格
+const P = { paint: [], dark: [], metal: [], glass: [], white: [], light: [] };
+function resetProps() { occ.length = 0; Object.keys(P).forEach(k => { P[k] = []; }); }
+function put(list, g, x, z, rot, y) { if (rot) g.rotateY(rot); g.translate(x, y || 0, z); list.push(g); return g; }
+function boxAt(w, h, d, px, py, pz) { const g = new THREE.BoxGeometry(w, h, d); g.translate(px, py, pz); return g; }
+function cylAt(r0, r1, h, px, py, pz, seg) { const g = new THREE.CylinderGeometry(r0, r1, h, seg || 10); g.translate(px, py, pz); return g; }
+// 把一組在本地座標建好的零件旋轉、平移後加到指定材質
+function addParts(parts, x, z, rot) { parts.forEach(([list, g]) => put(list, g, x, z, rot)); }
+
+// ---- 樹（稀疏）----
 const TREE_TYPES = [
     { w: 34, crown: [0x3f7d2c, 0x4c8c32, 0x5a9a3a, 0x356b25, 0x6aa84f] },   // 一般闊葉樹（各種綠）
     { w: 10, crown: [0xe3b505, 0xf2c94c, 0xd9a400] },                       // 銀杏（黃）
@@ -207,90 +242,209 @@ function createTrees(rnd) {
     function tree(x, z, s) {
         const t = pickTree(rnd), col = t.crown[Math.floor(rnd() * t.crown.length)];
         const th = (t.conifer ? 0.8 : 1.4) * s;
-        const tr = new THREE.CylinderGeometry(0.07 * s, 0.13 * s, th, 6); tr.translate(x, th / 2, z); trunks.push(tr);
+        trunks.push(cylAt(0.07 * s, 0.13 * s, th, x, th / 2, z, 6));
         if (t.conifer) {
-            for (let k = 0; k < 3; k++) {
-                const c = new THREE.ConeGeometry((1.0 - k * 0.25) * s, 1.4 * s, 8); c.translate(x, th + (0.5 + k * 0.75) * s, z);
-                crowns.push(tint(c, col, 1, rnd));
-            }
+            for (let k = 0; k < 3; k++) crowns.push(tint(cylAt(0, (1.0 - k * 0.25) * s, 1.4 * s, x, th + (0.5 + k * 0.75) * s, z, 8), col, 1, rnd));
         } else {
             const n = 3 + Math.floor(rnd() * 3);
             for (let k = 0; k < n; k++) {
-                const r = (0.55 + rnd() * 0.35) * s;
-                const c = new THREE.IcosahedronGeometry(r, 1);
+                const c = new THREE.IcosahedronGeometry((0.55 + rnd() * 0.35) * s, 1);
                 c.translate(x + (rnd() - 0.5) * 0.9 * s, th + (0.45 + rnd() * 0.6) * s, z + (rnd() - 0.5) * 0.9 * s);
                 crowns.push(tint(c, col, 1.2, rnd));
             }
         }
     }
-    // 廣場外圍一圈行道樹
-    for (let i = 0; i < 34; i++) {
-        const a = (i / 34) * Math.PI * 2 + rnd() * 0.08, r = 7.4 + (i % 2) * 1.5;
-        tree(Math.cos(a) * r * 0.9, Math.sin(a) * r * 1.15, 0.85 + rnd() * 0.5);
-    }
-    // 道路外側人行道樹
-    for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2, r = 16.2; tree(Math.cos(a) * r, Math.sin(a) * r, 0.9 + rnd() * 0.5); }
-    // 東側公園（世界 -x）：樹林
-    for (let i = 0; i < 70; i++) {
-        const x = -(17 + rnd() * 26), z = (rnd() - 0.5) * 40;
-        if (Math.hypot(x + 30, z) < 10) continue;                    // 溫室位置
-        tree(x, z, 0.9 + rnd() * 0.9);
-    }
-    // 其他方向零星樹
-    for (let i = 0; i < 45; i++) {
-        const a = rnd() * Math.PI * 2, r = 18 + rnd() * 50;
-        tree(Math.cos(a) * r, Math.sin(a) * r, 0.9 + rnd() * 0.7);
-    }
-    const tm = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(trunks), new THREE.MeshStandardMaterial({ color: 0x6b4a32, roughness: 0.9 }));
-    // 圓錐（有索引）與二十面體（無索引）要統一格式才能合併
-    for (let k = 0; k < crowns.length; k++) if (crowns[k].index) { const g = crowns[k].toNonIndexed(); crowns[k].dispose(); crowns[k] = g; }
-    const cm = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(crowns), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true }));
-    tm.castShadow = cm.castShadow = true;
-    group.add(tm); group.add(cm);
-    trunks.forEach(g => g.dispose()); crowns.forEach(g => g.dispose());
+    const plant = (gen, n, gap) => { for (let i = 0; i < n; i++) { const p = place(gen, 1.2, gap); if (p) tree(p[0], p[1], 0.9 + rnd() * 0.5); } };
+    plant(onRing(rnd, 7.0, 9.2), 9, 3.5);                  // 廣場外圍
+    plant(onRing(rnd, 16.2, 17.2), 12, 4);                 // 道路外側
+    plant(() => [-(18 + rnd() * 24), (rnd() - 0.5) * 36], 16, 3);   // 東側公園（世界 -x）
+    plant(onRing(rnd, 18, 60), 10, 5);                     // 零星
+    U.merge(group, trunks, new THREE.MeshStandardMaterial({ color: 0x6b4a32, roughness: 0.9 }));
+    U.merge(group, crowns, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true }));
 }
-// ---- 道路上的汽車（各種常見車色）----
-function createCars(rnd) {
-    const bodies = [], glass = [], wheels = [];
-    const colors = [0xf5f5f5, 0x1c1c1c, 0xb8bcc2, 0xb22222, 0x1f4e9a, 0x6b6e73, 0xf2c200, 0x2e7d32, 0x8b0000, 0xffffff];
-    for (let i = 0; i < 22; i++) {
-        // 每台車分配不同角度區段，避免重疊
-        const lane = i % 2 ? 11.8 : 13.2, dir = lane < 12.5 ? 1 : -1;
-        const a = (Math.floor(i / 2) / 11) * Math.PI * 2 + (i % 2) * 0.28 + rnd() * 0.12;
-        const x = Math.sin(a) * lane, z = Math.cos(a) * lane, rot = a + (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
-        const xf = g => { g.rotateY(rot); g.translate(x, 0, z); return g; };
-        const big = rnd() < 0.2;                                   // 少數廂型車
-        const L = big ? 4.8 : 4.1, Wd = 1.8, H = big ? 1.5 : 0.75;
-        const b = new THREE.BoxGeometry(Wd, H, L); b.translate(0, 0.35 + H / 2, 0);
-        bodies.push(xf(tint(b, colors[Math.floor(rnd() * colors.length)], 0.3, rnd)));
-        if (!big) {
-            const top = new THREE.BoxGeometry(Wd * 0.88, 0.55, L * 0.5); top.translate(0, 0.35 + H + 0.27, -0.1);
-            glass.push(xf(top));
-        } else {
-            const win = new THREE.BoxGeometry(Wd + 0.02, 0.45, L * 0.7); win.translate(0, 0.35 + H * 0.72, 0.2); glass.push(xf(win));
+
+// ---- 車輛 ----
+const CAR_COLORS = [0xf5f5f5, 0x1c1c1c, 0xb8bcc2, 0xb22222, 0x1f4e9a, 0x6b6e73, 0x2e7d32, 0x8b0000, 0xd9d4c5, 0x264653];
+function wheel(r, w, px, py, pz) { const g = new THREE.CylinderGeometry(r, r, w, 12); g.rotateZ(Math.PI / 2); g.translate(px, py, pz); return g; }
+function vehicle(kind, color, rnd) {
+    const parts = [];
+    const wheels4 = (W, L, r) => [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([sx, sz]) => parts.push([P.dark, wheel(r, 0.25, sx * W / 2, r, sz * L * 0.33)]));
+    if (kind === 'sedan' || kind === 'taxi') {
+        const c = kind === 'taxi' ? 0xf2c200 : color;
+        parts.push([P.paint, tint(boxAt(1.8, 0.7, 4.3, 0, 0.7, 0), c, 0.3, rnd)]);
+        parts.push([P.glass, boxAt(1.6, 0.55, 2.1, 0, 1.3, -0.15)]);
+        if (kind === 'taxi') parts.push([P.light, tint(boxAt(0.6, 0.2, 0.25, 0, 1.68, -0.15), 0xffffff)]);
+        wheels4(1.8, 4.3, 0.33);
+    } else if (kind === 'suv') {
+        parts.push([P.paint, tint(boxAt(1.9, 1.0, 4.6, 0, 0.85, 0), color, 0.3, rnd)]);
+        parts.push([P.glass, boxAt(1.8, 0.6, 2.8, 0, 1.65, -0.3)]);
+        parts.push([P.paint, tint(boxAt(1.85, 0.08, 2.9, 0, 1.99, -0.3), color, 0.3, rnd)]);
+        wheels4(1.9, 4.6, 0.38);
+    } else if (kind === 'van') {
+        parts.push([P.paint, tint(boxAt(1.9, 1.9, 4.9, 0, 1.3, 0), color, 0.2, rnd)]);
+        parts.push([P.glass, boxAt(1.92, 0.5, 3.6, 0, 1.85, 0.4)]);
+        wheels4(1.9, 4.9, 0.35);
+    } else if (kind === 'bus') {
+        const c = rnd() < 0.5 ? 0x1d4ed8 : 0xb91c1c;
+        parts.push([P.paint, tint(boxAt(2.5, 2.6, 10.5, 0, 1.75, 0), 0xf1f1ee)]);
+        parts.push([P.paint, tint(boxAt(2.52, 0.6, 10.52, 0, 0.75, 0), c)]);
+        parts.push([P.glass, boxAt(2.54, 0.9, 9.8, 0, 2.1, 0)]);
+        [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([sx, sz]) => parts.push([P.dark, wheel(0.5, 0.3, sx * 1.25, 0.5, sz * 3.6)]));
+    } else if (kind === 'truck') {
+        parts.push([P.paint, tint(boxAt(2.2, 2.0, 2.0, 0, 1.5, 2.6), color, 0.2, rnd)]);
+        parts.push([P.glass, boxAt(2.22, 0.7, 1.0, 0, 1.9, 3.15)]);
+        parts.push([P.paint, tint(boxAt(2.3, 2.5, 5.0, 0, 1.85, -1.1), 0xe5e7eb)]);
+        [[1, 2.6], [-1, 2.6], [1, -2.2], [-1, -2.2], [1, -0.9], [-1, -0.9]].forEach(([sx, z]) => parts.push([P.dark, wheel(0.48, 0.3, sx * 1.1, 0.48, z)]));
+    }
+    return parts;
+}
+function scooter(color, rnd) {
+    return [
+        [P.paint, tint(boxAt(0.5, 0.45, 1.3, 0, 0.55, 0), color, 0.2, rnd)],
+        [P.paint, tint(boxAt(0.5, 0.75, 0.2, 0, 0.85, 0.55), color, 0.2, rnd)],
+        [P.dark, boxAt(0.4, 0.12, 0.6, 0, 0.84, -0.2)],
+        [P.metal, boxAt(0.6, 0.05, 0.05, 0, 1.25, 0.6)],
+        [P.dark, wheel(0.22, 0.12, 0, 0.22, 0.55)], [P.dark, wheel(0.22, 0.12, 0, 0.22, -0.5)]
+    ];
+}
+function bicycle(color, rnd) {
+    const parts = [];
+    const tube = (x1, y1, z1, x2, y2, z2, r) => {
+        const a = new THREE.Vector3(x1, y1, z1), b = new THREE.Vector3(x2, y2, z2), len = a.distanceTo(b);
+        const g = new THREE.CylinderGeometry(r || 0.022, r || 0.022, len, 6);
+        g.applyMatrix4(new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()), new THREE.Vector3(1, 1, 1)));
+        return g;
+    };
+    [[0, 0.33, -0.52], [0, 0.33, 0.52]].forEach(([x, y, z]) => { const t = new THREE.TorusGeometry(0.33, 0.03, 6, 20); t.rotateY(Math.PI / 2); t.translate(x, y, z); parts.push([P.dark, t]); });
+    [[0, 0.33, -0.52, 0, 0.75, -0.1], [0, 0.75, -0.1, 0, 0.78, 0.42], [0, 0.33, 0.02, 0, 0.75, -0.1], [0, 0.33, 0.02, 0, 0.78, 0.42], [0, 0.33, 0.52, 0, 0.78, 0.42], [0, 0.33, -0.52, 0, 0.33, 0.02]]
+        .forEach(a => parts.push([P.paint, tint(tube(...a), color)]));
+    parts.push([P.dark, boxAt(0.12, 0.05, 0.25, 0, 0.82, -0.12)]);
+    parts.push([P.metal, boxAt(0.5, 0.03, 0.03, 0, 0.92, 0.42)]);
+    return parts;
+}
+// ---- 行人：不同膚色、髮色、衣褲顏色，站立或走路姿勢 ----
+const SHIRTS = [0xe63946, 0xf1faee, 0x457b9d, 0x1d3557, 0x2a9d8f, 0xe9c46a, 0xf4a261, 0x6a4c93, 0x111111, 0x8ac926, 0xff70a6, 0x9e9e9e];
+const PANTS = [0x1d3557, 0x2b2d42, 0x6c584c, 0x111111, 0x8d99ae, 0x3a5a40, 0xc9ada7, 0x264653];
+const SKINS = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac];
+const HAIRS = [0x1b1b1b, 0x3b2314, 0x6f4e37, 0xb5895a, 0x8a8a8a, 0xd4a017];
+function person(rnd) {
+    const pick = a => a[Math.floor(rnd() * a.length)];
+    const shirt = pick(SHIRTS), pants = pick(PANTS), skin = pick(SKINS), hair = pick(HAIRS), s = 0.92 + rnd() * 0.16;
+    const walk = rnd() < 0.6, swing = walk ? 0.35 : 0, parts = [];
+    const limb = (w, h, d, x, topY, ang, col) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(0, -h / 2, 0); g.rotateX(ang); g.translate(x, topY, 0); return tint(g, col); };
+    parts.push([P.paint, limb(0.15, 0.82, 0.17, 0.1, 0.86, swing, pants)]);
+    parts.push([P.paint, limb(0.15, 0.82, 0.17, -0.1, 0.86, -swing, pants)]);
+    parts.push([P.dark, boxAt(0.15, 0.08, 0.26, 0.1, 0.04 + 0, 0.05 + Math.sin(swing) * 0.4)]);
+    parts.push([P.dark, boxAt(0.15, 0.08, 0.26, -0.1, 0.04, 0.05 - Math.sin(swing) * 0.4)]);
+    parts.push([P.paint, tint(boxAt(0.42, 0.6, 0.24, 0, 1.15, 0), shirt)]);
+    const sleeve = rnd() < 0.5 ? shirt : skin;
+    parts.push([P.paint, limb(0.1, 0.6, 0.12, 0.27, 1.43, -swing * 0.8, sleeve)]);
+    parts.push([P.paint, limb(0.1, 0.6, 0.12, -0.27, 1.43, swing * 0.8, sleeve)]);
+    const head = new THREE.SphereGeometry(0.12, 12, 10); head.translate(0, 1.6, 0); parts.push([P.paint, tint(head, skin)]);
+    const hr = new THREE.SphereGeometry(0.128, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2); hr.translate(0, 1.62, -0.01); parts.push([P.paint, tint(hr, hair)]);
+    if (rnd() < 0.35) parts.push([P.paint, tint(boxAt(0.3, 0.38, 0.14, 0, 1.18, -0.19), pick([0x222222, 0xc0392b, 0x2c3e50, 0x16a085]))]);   // 背包
+    parts.forEach(([, g]) => g.scale(s, s, s));
+    return parts;
+}
+
+// ---- 路邊設施 ----
+function trashBin(color) {
+    return [[P.paint, tint(cylAt(0.28, 0.25, 0.85, 0, 0.43, 0, 14), color)], [P.paint, tint(cylAt(0.3, 0.3, 0.08, 0, 0.9, 0, 14), 0x374151)]];
+}
+function bench() {
+    const wood = 0x9c6b3f, parts = [];
+    for (let k = 0; k < 3; k++) parts.push([P.paint, tint(boxAt(1.6, 0.05, 0.12, 0, 0.45, -0.18 + k * 0.15), wood)]);
+    for (let k = 0; k < 2; k++) parts.push([P.paint, tint(boxAt(1.6, 0.1, 0.04, 0, 0.62 + k * 0.15, -0.27), wood)]);
+    [-0.7, 0.7].forEach(x => { parts.push([P.metal, boxAt(0.05, 0.45, 0.4, x, 0.22, -0.05)]); parts.push([P.metal, boxAt(0.05, 0.4, 0.05, x, 0.65, -0.28)]); });
+    return parts;
+}
+function mailboxes() {   // 台灣郵筒：紅（限時、航空）綠（平信）
+    const one = (x, c) => {
+        const top = new THREE.CylinderGeometry(0.2, 0.2, 0.4, 14); top.rotateX(Math.PI / 2); top.translate(x, 0.9, 0);   // 圓弧頂
+        return [[P.paint, tint(boxAt(0.4, 0.9, 0.4, x, 0.45, 0), c)], [P.paint, tint(top, c)], [P.dark, boxAt(0.26, 0.04, 0.02, x, 0.72, 0.21)]];
+    };
+    return one(-0.27, 0xc0392b).concat(one(0.27, 0x1e8449));
+}
+function hydrant() {
+    const nz = new THREE.CylinderGeometry(0.06, 0.06, 0.38, 8); nz.rotateZ(Math.PI / 2); nz.translate(0, 0.42, 0);   // 側邊出水口
+    return [[P.paint, tint(cylAt(0.13, 0.15, 0.6, 0, 0.3, 0, 12), 0xd62828)], [P.paint, tint(cylAt(0.05, 0.13, 0.12, 0, 0.66, 0, 12), 0xd62828)], [P.paint, tint(nz, 0xd62828)]];
+}
+function cone() {
+    return [[P.paint, tint(cylAt(0.03, 0.18, 0.6, 0, 0.32, 0, 14), 0xff6d00)], [P.white, cylAt(0.09, 0.12, 0.1, 0, 0.36, 0, 14)], [P.dark, boxAt(0.42, 0.04, 0.42, 0, 0.02, 0)]];
+}
+function busStop() {
+    const parts = [];
+    parts.push([P.metal, boxAt(3.2, 0.08, 1.4, 0, 2.5, 0)]);
+    [-1.5, 1.5].forEach(x => parts.push([P.metal, boxAt(0.08, 2.5, 0.08, x, 1.25, -0.6)]));
+    parts.push([P.glass, boxAt(3.0, 1.8, 0.04, 0, 1.4, -0.65)]);
+    parts.push([P.paint, tint(boxAt(2.6, 0.06, 0.4, 0, 0.45, -0.4), 0x9c6b3f)]);
+    parts.push([P.paint, tint(boxAt(0.8, 1.3, 0.06, 1.2, 1.4, -0.6), 0x2563eb)]);   // 站牌
+    return parts;
+}
+function trafficLight(state) {
+    const lit = { red: 0xff2a2a, yellow: 0xffc400, green: 0x22ff66 }, off = 0x2b2b2b, parts = [];
+    parts.push([P.metal, cylAt(0.07, 0.09, 3.2, 0, 1.6, 0, 8)]);
+    parts.push([P.dark, boxAt(0.32, 0.95, 0.28, 0, 3.0, 0)]);
+    ['red', 'yellow', 'green'].forEach((c, k) => {
+        const g = new THREE.SphereGeometry(0.09, 10, 8); g.translate(0, 3.3 - k * 0.3, 0.15);
+        parts.push(c === state ? [P.light, tint(g, lit[c])] : [P.paint, tint(g, off)]);
+    });
+    return parts;
+}
+function lamp() {
+    return [[P.metal, cylAt(0.06, 0.09, 4.2, 0, 2.1, 0, 8)], [P.metal, boxAt(0.06, 0.06, 0.6, 0, 4.15, 0.3)], [P.white, boxAt(0.24, 0.14, 0.4, 0, 4.08, 0.55)]];
+}
+
+function createStreetProps(rnd) {
+    const pick = a => a[Math.floor(rnd() * a.length)];
+    // 斑馬線與紅綠燈：四個方位各一處
+    [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach((a, i) => {
+        for (let k = 0; k < 6; k++) {
+            const r = 11.25 + k * 0.5, g = new THREE.PlaneGeometry(2.8, 0.28);
+            g.rotateX(-Math.PI / 2); put(P.white, g, Math.sin(a) * r, Math.cos(a) * r, a, -0.015);   // 白線沿車流方向（切線），橫跨整個路寬
         }
-        [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([sx, sz]) => {
-            const wh = new THREE.CylinderGeometry(0.33, 0.33, 0.25, 10); wh.rotateZ(Math.PI / 2); wh.translate(sx * Wd / 2, 0.33, sz * L * 0.33);
-            wheels.push(xf(wh));
+        claim(Math.sin(a) * 12.5, Math.cos(a) * 12.5, 2.2);
+        [[10.5, 1.6], [14.5, -1.6]].forEach(([r, side], j) => {
+            const ox = Math.sin(a) * r + Math.cos(a) * side, oz = Math.cos(a) * r - Math.sin(a) * side;
+            claim(ox, oz, 0.4);
+            addParts(trafficLight((i + j) % 2 ? 'red' : 'green'), ox, oz, a + (j ? 0 : Math.PI));
         });
+    });
+    // 車輛：沿環狀道路兩個車道，彼此保持距離
+    const kinds = ['sedan', 'sedan', 'sedan', 'taxi', 'taxi', 'suv', 'suv', 'van', 'bus', 'truck'];
+    kinds.forEach(kind => {
+        const lane = rnd() < 0.5 ? 11.8 : 13.2, len = kind === 'bus' ? 10.5 : kind === 'truck' ? 6.5 : 4.8;
+        const p = place(() => { const a = rnd() * Math.PI * 2; return [Math.sin(a) * lane, Math.cos(a) * lane, a]; }, len / 2, 2.5);
+        if (p) addParts(vehicle(kind, pick(CAR_COLORS), rnd), p[0], p[1], p[2] + (lane < 12.5 ? Math.PI / 2 : -Math.PI / 2));
+    });
+    // 機車（停在人行道邊）
+    for (let i = 0; i < 4; i++) { const p = place(onSidewalk(rnd), 0.8, 2.5); if (p) addParts(scooter(pick([0xffffff, 0x111111, 0xc0392b, 0x2980b9, 0x95a5a6, 0xf1c40f]), rnd), p[0], p[1], p[2]); }
+    // 腳踏車
+    for (let i = 0; i < 5; i++) { const p = place(rnd() < 0.5 ? onSidewalk(rnd) : onGrassBand(rnd), 0.7, 2.5); if (p) addParts(bicycle(pick([0xe63946, 0x1d3557, 0x2a9d8f, 0xf4a261, 0x111111, 0xf1f1f1]), rnd), p[0], p[1], rnd() * Math.PI * 2); }
+    // 行人：廣場、草地、人行道
+    for (let i = 0; i < 18; i++) {
+        const gen = [inPlaza(rnd), onGrassBand(rnd), onSidewalk(rnd)][i % 3];
+        const p = place(gen, 0.4, 2.2);
+        if (p) addParts(person(rnd), p[0], p[1], rnd() * Math.PI * 2);
     }
-    const bm = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(bodies), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.5 }));
-    bm.castShadow = true; group.add(bm); bodies.forEach(g => g.dispose());
-    addMerged(glass, 0x23303b, { roughness: 0.15, metalness: 0.6 });
-    addMerged(wheels, 0x161616, { roughness: 0.9 });
+    // 垃圾桶、長椅、郵筒、消防栓、交通錐、公車亭、路燈
+    for (let i = 0; i < 6; i++) { const p = place(rnd() < 0.5 ? onSidewalk(rnd) : inPlaza(rnd), 0.4, 3); if (p) addParts(trashBin(pick([0x2e7d32, 0x1565c0, 0x6d6d6d, 0xf9a825])), p[0], p[1], 0); }
+    for (let i = 0; i < 5; i++) { const p = place(rnd() < 0.5 ? onGrassBand(rnd) : inPlaza(rnd), 1.0, 3); if (p) addParts(bench(), p[0], p[1], Math.atan2(p[0], p[1]) + Math.PI); }
+    for (let i = 0; i < 2; i++) { const p = place(onSidewalk(rnd), 0.7, 4); if (p) addParts(mailboxes(), p[0], p[1], p[2] + Math.PI); }
+    for (let i = 0; i < 3; i++) { const p = place(onSidewalk(rnd), 0.3, 4); if (p) addParts(hydrant(), p[0], p[1], 0); }
+    for (let i = 0; i < 4; i++) { const p = place(inPlaza(rnd), 0.3, 2.5); if (p) addParts(cone(), p[0], p[1], 0); }
+    { const p = place(onSidewalk(rnd), 1.8, 3); if (p) addParts(busStop(), p[0], p[1], p[2] + Math.PI); }
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2, x = Math.sin(a) * 6.8, z = Math.cos(a) * 8.8; if (isFree(x, z, 0.3, 1)) { claim(x, z, 0.3); addParts(lamp(), x, z, a + Math.PI); } }
+
+    U.merge(group, P.paint, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15 }));
+    U.merge(group, P.dark, new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 }));
+    U.merge(group, P.metal, new THREE.MeshStandardMaterial({ color: 0x8a9097, roughness: 0.4, metalness: 0.6 }));
+    U.merge(group, P.glass, new THREE.MeshStandardMaterial({ color: 0x23303b, roughness: 0.15, metalness: 0.6 }));
+    U.merge(group, P.white, new THREE.MeshStandardMaterial({ color: 0xf5f5f0, roughness: 0.8 }), { castShadow: false });
+    U.merge(group, P.light, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), { castShadow: false });
 }
-// ---- 廣場路燈 ----
-function createStreetLamps() {
-    const poles = [], heads = [];
-    for (let i = 0; i < 12; i++) {
-        const a = i / 12 * Math.PI * 2, x = Math.cos(a) * 6.6, z = Math.sin(a) * 8.6;
-        const p = new THREE.CylinderGeometry(0.06, 0.09, 4.2, 8); p.translate(x, 2.1, z); poles.push(p);
-        const arm = new THREE.BoxGeometry(0.6, 0.06, 0.06); arm.translate(x - Math.sign(x || 1) * 0.3, 4.15, z); poles.push(arm);
-        const h = new THREE.BoxGeometry(0.4, 0.14, 0.24); h.translate(x - Math.sign(x || 1) * 0.55, 4.08, z); heads.push(h);
-    }
-    addMerged(poles, 0x3d4247, { metalness: 0.6, roughness: 0.4 });
-    addMerged(heads, 0xf4f1e8, { emissive: 0xfff6d5, emissiveIntensity: 0.3 });
-}
+
+
 // ---- 地標（寫實配色）----
 function createLandmarks() {
     const G = THREE;

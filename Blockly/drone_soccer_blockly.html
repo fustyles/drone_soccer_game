@@ -113,6 +113,8 @@
         .feed-snap:active { transform: scale(.95); }
         .feed.flash::after { content: ''; position: absolute; inset: 0; background: #fff; animation: flash .35s ease-out forwards; pointer-events: none; }
         @keyframes flash { from { opacity: .85; } to { opacity: 0; } }
+        #simPane.feeds-off #compassBox { margin-right: 0; }
+        .feed[hidden] { display: none; }
         #scenePanel { position: absolute; left: 10px; top: 52px; z-index: 6; padding: 10px 12px; width: 270px; font-size: 12px; }
         #scenePanel[hidden] { display: none; }
         .sp-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
@@ -128,9 +130,9 @@
         #snapPrefix { width: 110px; flex: none !important; min-width: 0 !important; }
         #codePane {
             position: relative;
-            width: 46%; min-width: 400px; max-width: 820px; flex: none;
+            width: 46%; min-width: 300px; flex: none;
             display: flex; flex-direction: column;
-            background: #fff7fb; border-right: 2px solid var(--line); z-index: 2;
+            background: #fff7fb; z-index: 2;
         }
         .pane-head {
             display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
@@ -170,6 +172,15 @@
         #logBox .info { color: #93c5fd; }
         #logBox .dim { color: #b88aa6; }
 
+        #splitter {
+            flex: none; width: 10px; cursor: col-resize; position: relative; z-index: 4; touch-action: none;
+            background: linear-gradient(90deg, #ffe4f0, #ffd0e5, #ffe4f0);
+            border-left: 1px solid var(--line); border-right: 1px solid var(--line);
+        }
+        #splitter::after { content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 3px; height: 36px; border-radius: 2px; background: #ff7eb6; }
+        #splitter:hover, #splitter.drag { background: #ffc2dc; }
+        body.split-dragging, body.split-dragging * { cursor: inherit !important; user-select: none !important; }
+        body.split-dragging #canvas-container, body.split-dragging #blocklyDiv { pointer-events: none; }
         #simPane { flex: 1; min-width: 0; position: relative; overflow: hidden; }
         #canvas-container { position: absolute; inset: 0; }
         .glass {
@@ -235,6 +246,15 @@
             transition: opacity .25s, transform .25s; white-space: nowrap; max-width: 90%; overflow: hidden; text-overflow: ellipsis;
         }
         #notify.show { opacity: 1; transform: translate(-50%, 0); }
+        #failDialog { position: fixed; inset: 0; z-index: 9000; display: flex; align-items: center; justify-content: center; background: rgba(45, 15, 34, .45); backdrop-filter: blur(2px); }
+        #failDialog[hidden] { display: none; }
+        .fd-box { width: min(440px, calc(100% - 32px)); background: #fff; border-radius: 16px; padding: 18px 20px; box-shadow: 0 20px 50px rgba(120, 10, 60, .35); border: 2px solid #fecdd3; }
+        .fd-title { font-size: 18px; font-weight: 800; color: #be123c; margin-bottom: 10px; }
+        .fd-body { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; color: #5a1740; margin-bottom: 10px; }
+        .fd-body b { color: #9d4b76; font-weight: 600; }
+        .fd-tip { font-size: 12px; line-height: 1.6; color: #7a2b55; background: #fff1f7; border-radius: 10px; padding: 8px 10px; margin-bottom: 12px; }
+        .fd-btns { display: flex; gap: 8px; justify-content: flex-end; }
+        .fd-ok { background: linear-gradient(90deg, #ff3d8b, #e11d74); color: #fff; border: none; }
         #loadErr { position: fixed; inset: 0; z-index: 99999; display: none; align-items: center; justify-content: center; background: #fff0f7; color: #be123c; font: 15px/1.8 sans-serif; text-align: center; padding: 24px; }
 
         /* Blockly 細節 */
@@ -247,7 +267,9 @@
         @media (max-width: 900px), (orientation: portrait) and (max-width: 1100px) {
             #app { flex-direction: column-reverse; }
             #simPane { flex: none; height: 46vh; }
-            #codePane { width: auto; max-width: none; min-width: 0; flex: 1; border-right: 0; border-top: 2px solid var(--line); }
+            #codePane { width: auto; max-width: none; min-width: 0; flex: 1; }
+            #splitter { width: auto; height: 10px; cursor: row-resize; }
+            #splitter::after { width: 36px; height: 3px; }
             :root { --feedW: clamp(110px, 26vw, 220px); }
             #feeds { gap: 6px; }
             #telemetry { min-width: 0; padding: 6px 10px; }
@@ -338,6 +360,9 @@
         <div id="logBox"></div>
     </section>
 
+    <!-- 可拖曳的分隔線：調整左右（窄螢幕為上下）比例，雙擊恢復預設 -->
+    <div id="splitter" title="拖曳調整版面比例（雙擊恢復預設）"></div>
+
     <!-- ========== 右側：3D 場景與 HUD ========== -->
     <section id="simPane">
         <div id="canvas-container"></div>
@@ -349,6 +374,7 @@
                 <button id="btnCam" class="hbtn glass" title="切換主畫面視角"><i class="ic ic-camera"></i><span id="camText">跟隨</span></button>
                 <button id="btnSound" class="hbtn glass" title="馬達聲音"><i class="ic ic-volume-xmark"></i></button>
                 <button id="btnReset" class="hbtn glass" title="重置無人機（停止程式）"><i class="ic ic-arrows-rotate"></i></button>
+                <button id="btnFeeds" class="hbtn glass" title="鏡頭畫面：前＋下／只有前／只有下／隱藏（鍵盤 V）"><i class="ic ic-camera"></i><span id="feedsText">前＋下</span></button>
                 <button id="btnScene" class="hbtn glass" title="切換場外場景與場內布置"><i class="ic ic-layer-group"></i><span>場景</span></button>
             </div>
             <div id="compassBox" class="glass">
@@ -389,6 +415,7 @@
                 <b>T L</b><span>起飛／降落</span><b>R</b><span>重置</span>
                 <b>B G</b><span>馬達／檔位</span><b>C M</b><span>視角／聲音</span>
                 <b>1 2</b><span>前／下鏡頭截圖</span>
+                <b>V</b><span>鏡頭畫面顯示切換</span>
             </div>
         </div>
         <div id="telemetry" class="glass">
@@ -407,6 +434,18 @@
     </section>
 </div>
 <div id="loadErr"></div>
+<div id="failDialog" hidden>
+    <div class="fd-box">
+        <div class="fd-title">✖ 任務失敗：撞到護網</div>
+        <div class="fd-body" id="failBody"></div>
+        <div class="fd-tip">💡 可用「感測 → 方向到護網的距離」積木，在靠近護網前先煞停或轉向；
+            也可以把距離和「主動煞停距離」比較，預留煞車需要的空間。出問題的積木已在左側標示。</div>
+        <div class="fd-btns">
+            <button id="failReset" class="tbtn">重置無人機</button>
+            <button id="failOk" class="tbtn fd-ok">我知道了</button>
+        </div>
+    </div>
+</div>
 
     <!-- shared:three:begin 共用區塊（由 tools/sync_shared.py 從 tools/shared/three.html 產生，請勿直接修改） -->
     <!-- Three.js r128 與擴充：先讀同資料夾的 lib/three/，讀不到就改從網路載入（document.write 可保證載入順序） -->
@@ -1269,6 +1308,7 @@ const FIELD_W = 3.0;          // 場地寬（世界 X 方向）
 const FIELD_L = 6.0;          // 場地長（世界 Z 方向）
 const CAGE_H = 3.0;
 const ALT_MIN = 0.10, ALT_MAX = 2.6;
+const ALT_CEIL = 2.75;        // 頂網（含頂部充氣管）碰撞時的球機中心高度
 const DRONE_CAGE_RADIUS = 0.10;   // 20 公分球型護籠
 const G = 9.8;
 let particles = [];
@@ -1784,10 +1824,23 @@ function predictCoast(dirx, dirz) {
     return coastDistance(Math.max(0, vAlong + Math.max(0, aAlong) * MOTOR.profile().tauAttitude));
 }
 // 主動反向傾斜煞車的停止距離（含反應延遲）
-function brakeDistance(v) {
-    const P = perf();
-    if (v <= 0) return 0;
-    return v * P.lagT + v * v / (2 * P.aBrake);
+// 「現在按煞停」實際會再滑多遠：用與「煞停」積木相同的速度控制器做一次快速模擬
+//   （速度迴路增益、姿態＋馬達反應延遲、最大傾角限制、目前機身傾斜造成的加速度都算進去）
+function brakeDistance() {
+    const v = drone.velocity, v0 = Math.hypot(v.x, v.z);
+    if (v0 < 0.02) return 0;
+    const P = perf(), c = drone.constants, m = c.mass, dx = v.x / v0, dz = v.z / v0;
+    _up.set(0, 1, 0).applyEuler(_eu.set(drone.currentPitch, 0, drone.currentRoll, 'YXZ')).applyAxisAngle(_Y, drone.rotation.y);
+    const drag = sp => (c.linearDrag + c.quadDrag * sp) * sp / m;
+    let a = (_up.x * dx + _up.z * dz) * (drone.motorThrust || 0) / m - drag(v0);   // 目前沿速度方向的淨加速度
+    const aMax = G * Math.tan(c.maxTilt), tau = P.lagT, dt = 0.004;
+    let sp = v0, x = 0;
+    for (let t = 0; t < 8 && sp > 0.03; t += dt) {
+        const tiltA = clamp(-P.kv * sp + drag(sp), -aMax, aMax);   // 控制器要的傾斜加速度（含抵銷阻力）
+        a += (tiltA - drag(sp) - a) * Math.min(1, dt / tau);
+        sp += a * dt; x += Math.max(0, sp) * dt;
+    }
+    return x * 1.15;   // 簡化模型實測約短 10～15%，乘上校正係數（寧可略為高估，留安全距離）
 }
 
 function horizSpeed() { return Math.hypot(drone.velocity.x, drone.velocity.z); }
@@ -1915,7 +1968,7 @@ function updateDronePhysicsStep(dt) {
     // 碰撞：記錄撞擊前「朝向該面」的速度（世界方向 n 指向被撞的面）
     const touch = {};
     if (drone.position.y < ALT_MIN) { touch.floor = -drone.velocity.y; drone.position.y = ALT_MIN; drone.velocity.y = 0; drone.velocity.multiplyScalar(0.5); }
-    if (drone.position.y > 2.75) { touch.ceiling = drone.velocity.y; drone.position.y = 2.75; drone.velocity.y = -0.1; }
+    if (drone.position.y > ALT_CEIL) { touch.ceiling = drone.velocity.y; drone.position.y = ALT_CEIL; drone.velocity.y = -0.1; }
     const xLim = FIELD_W / 2 - DRONE_CAGE_RADIUS, zLim = FIELD_L / 2 - DRONE_CAGE_RADIUS, e = 0.4;
     if (drone.position.x < -xLim) { touch.wallR = -drone.velocity.x; drone.position.x = -xLim; if (drone.velocity.x < 0) drone.velocity.x *= -e; }
     else if (drone.position.x > xLim) { touch.wallL = drone.velocity.x; drone.position.x = xLim; if (drone.velocity.x > 0) drone.velocity.x *= -e; }
@@ -1998,6 +2051,20 @@ function registerCollision(key, speed) {
     const msg = `💥 碰撞：機身${dir8}方撞到${S.name}${angle >= 0 ? `（相對機頭 ${angle}°）` : ''}，撞擊速度 ${speed.toFixed(2)} m/s`;
     log(msg, 'err');
     showSystemNotification(msg);
+    // 程式執行中撞到護網＝程式設計失敗：立即煞停、終止程式、跳出提示
+    if (Prog.running && !Prog.failure && failOnCollision(key)) {
+        Prog.failure = { surface: S.name, dir: dir8, angle, speed, x: fp.x, y: fp.y, alt: drone.position.y, time: Prog.simTime, blockId: Prog.curBlock };
+        stopProgram();
+    }
+}
+// 哪些碰撞算任務失敗（只在執行程式時判定；鍵盤手動飛行不算）
+const FAIL_ON = { net: true, obstacle: false, hardLanding: false };
+const NET_KEYS = ['wallL', 'wallR', 'wallRed', 'wallBlue', 'ceiling'];
+function failOnCollision(key) {
+    if (NET_KEYS.includes(key)) return FAIL_ON.net;
+    if (key.startsWith('obj')) return FAIL_ON.obstacle;
+    if (key === 'floor') return FAIL_ON.hardLanding;
+    return false;
 }
 function clearCollisions() { COLL.flag = false; COLL.last = null; COLL.count = 0; }
 
@@ -2093,6 +2160,7 @@ const api = {
     // 每個積木執行前呼叫：高亮積木、檢查是否按了停止
     async hl(id) {
         if (Prog.abort) throw new StopSignal();
+        Prog.curBlock = id;
         if (ws) ws.highlightBlock(id);
         await api.tick();
     },
@@ -2411,6 +2479,56 @@ const api = {
     },
     say(text) { if (Prog.abort) throw new StopSignal(); const s = String(text); log('💬 ' + s, 'info'); showSystemNotification(s); },
 
+    // ---------- 到護網的距離 ----------
+    // 沿機身某方向（水平，不受俯仰翻滾影響）還能移動多遠才會碰到：
+    // 機頭正對網牆時＝球機中心到護網的最短距離減去球機半徑；值為 0 表示已經貼著
+    netDist(dir, target) {
+        const withObs = target === 'all', r = DRONE_CAGE_RADIUS, p = drone.position;
+        const up = ALT_CEIL - p.y, down = p.y - ALT_MIN;
+        const vert = (sign) => {
+            let t = sign > 0 ? up : down;
+            if (withObs) SceneManager.colliders.forEach(c => {
+                if (p.x < c.min.x - r || p.x > c.max.x + r || p.z < c.min.z - r || p.z > c.max.z + r) return;
+                if (sign > 0 && c.min.y - r >= p.y) t = Math.min(t, c.min.y - r - p.y);
+                if (sign < 0 && c.max.y + r <= p.y) t = Math.min(t, p.y - c.max.y - r);
+            });
+            return Math.max(0, t);
+        };
+        const d = bodyDirs();
+        const horiz = (dx, dz) => {
+            const xl = FIELD_W / 2 - r, zl = FIELD_L / 2 - r;
+            let t = Infinity;
+            if (dx > 1e-9) t = Math.min(t, (xl - p.x) / dx); else if (dx < -1e-9) t = Math.min(t, (-xl - p.x) / dx);
+            if (dz > 1e-9) t = Math.min(t, (zl - p.z) / dz); else if (dz < -1e-9) t = Math.min(t, (-zl - p.z) / dz);
+            if (withObs) SceneManager.colliders.forEach(c => {
+                if (p.y < c.min.y - r || p.y > c.max.y + r) return;
+                let t0 = -Infinity, t1 = Infinity;
+                for (const [o, v, lo, hi] of [[p.x, dx, c.min.x - r, c.max.x + r], [p.z, dz, c.min.z - r, c.max.z + r]]) {
+                    if (Math.abs(v) < 1e-9) { if (o < lo || o > hi) return; continue; }
+                    let a = (lo - o) / v, b = (hi - o) / v; if (a > b) [a, b] = [b, a];
+                    t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+                }
+                if (t1 >= Math.max(t0, 0)) t = Math.min(t, Math.max(t0, 0));
+            });
+            return Math.max(0, t);
+        };
+        let v;
+        switch (dir) {
+            case 'F': v = horiz(d.fx, d.fz); break;
+            case 'B': v = horiz(-d.fx, -d.fz); break;
+            case 'R': v = horiz(d.rx, d.rz); break;
+            case 'L': v = horiz(-d.rx, -d.rz); break;
+            case 'U': v = vert(1); break;
+            case 'D': v = vert(-1); break;
+            default: {   // 最近（任何方向，不含地面）：到四面網牆與頂網的最短距離
+                const xl = FIELD_W / 2 - r, zl = FIELD_L / 2 - r;
+                v = Math.max(0, Math.min(xl - p.x, xl + p.x, zl - p.z, zl + p.z, up));
+                if (withObs) ['F', 'B', 'L', 'R'].forEach(k => { v = Math.min(v, api.netDist(k, 'all')); });
+            }
+        }
+        return +v.toFixed(3);
+    },
+
     // ---------- 感測 ----------
     sensor(name) {
         const p = drone.position, v = drone.velocity, f = toField(p.x, p.z), d = bodyDirs();
@@ -2427,7 +2545,7 @@ const api = {
             case 'THROTTLE': return Math.round(drone.input.throttle * 100);
             case 'TIME': return +Prog.simTime.toFixed(2);
             case 'COAST': return +predictCoast().toFixed(3);
-            case 'BRAKE': return +brakeDistance(horizSpeed()).toFixed(3);
+            case 'BRAKE': return +brakeDistance().toFixed(3);
             case 'VMAX': return +perf().vMax.toFixed(3);
         }
         return 0;
@@ -2466,6 +2584,7 @@ function defineBlocks() {
         { type: 'wait_until', message0: '等待直到 %1', args0: [{ type: 'input_value', name: 'COND', check: 'Boolean' }], previousStatement: null, nextStatement: null, colour: C_STICK, tooltip: '每個物理畫面檢查一次條件，成立才往下執行' },
         // 感測
         { type: 'sensor_value', message0: '%1', args0: [{ type: 'field_dropdown', name: 'S', options: [['高度（氣壓）m', 'ALT'], ['場地 X m', 'FX'], ['場地 Y m', 'FY'], ['水平速度 m/s', 'SPEED'], ['前進速度 m/s', 'VFWD'], ['右移速度 m/s', 'VRIGHT'], ['升降速度 m/s', 'VZ'], ['航向 度', 'HEADING'], ['電量 %', 'BATT'], ['油門 %', 'THROTTLE'], ['飛行時間 秒', 'TIME']] }], output: 'Number', colour: C_SENSE, tooltip: '讀取無人機感測值' },
+        { type: 'sensor_netdist', message0: '%1 方向到 %2 的距離 m', args0: [{ type: 'field_dropdown', name: 'DIR', options: [['前', 'F'], ['後', 'B'], ['左', 'L'], ['右', 'R'], ['上', 'U'], ['下（地面）', 'D'], ['最近（任何方向）', 'MIN']] }, { type: 'field_dropdown', name: 'T', options: [['護網', 'net'], ['護網或障礙物', 'all']] }], output: 'Number', colour: C_SENSE, tooltip: '以機身方向為準（水平量測，不受俯仰翻滾影響）。機頭正對網牆時＝球機中心到護網的最短距離減去球機半徑；斜向時是沿該方向還能移動多遠才會碰到。0 表示已經貼著。程式執行中撞到護網會判定任務失敗' },
         { type: 'sensor_inertia', message0: '%1', args0: [{ type: 'field_dropdown', name: 'S', options: [['放開搖桿的滑行距離 m', 'COAST'], ['主動煞停距離 m', 'BRAKE'], ['目前檔位極速 m/s', 'VMAX']] }], output: 'Number', colour: C_SENSE, tooltip: '依目前速度、馬達與檔位即時推算的慣性距離' },
         // Teachable Machine
         { type: 'tm_load', message0: '載入 Teachable Machine 圖像模型 %1', args0: [{ type: 'input_value', name: 'URL' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_AI, tooltip: '填入 Teachable Machine「匯出模型 → 上傳」後的共用連結（https://teachablemachine.withgoogle.com/models/…/）。同一個網址只會下載一次' },
@@ -2490,7 +2609,7 @@ function defineBlocks() {
         { type: 'yolo_in_tri', message0: '點 X %1 Y %2 在三角形 (%3 , %4) (%5 , %6) (%7 , %8) 範圍內？', args0: ['X', 'Y', 'X1', 'Y1', 'X2', 'Y2', 'X3', 'Y3'].map(n => ({ type: 'input_value', name: n, check: 'Number' })), inputsInline: true, output: 'Boolean', colour: C_YOLO, tooltip: '電子圍籬：三個頂點依序排列' },
         { type: 'yolo_in_quad', message0: '點 X %1 Y %2 在凸四邊形 (%3 , %4) (%5 , %6) (%7 , %8) (%9 , %10) 範圍內？', args0: ['X', 'Y', 'X1', 'Y1', 'X2', 'Y2', 'X3', 'Y3', 'X4', 'Y4'].map(n => ({ type: 'input_value', name: n, check: 'Number' })), inputsInline: true, output: 'Boolean', colour: C_YOLO, tooltip: '電子圍籬：四個頂點依序（順時針或逆時針）排列' },
         // 碰撞
-        { type: 'coll_happened', message0: '發生碰撞？', output: 'Boolean', colour: C_COLL, tooltip: '上次「清除碰撞旗標」之後，是否撞到網牆、頂網，或重重摔到地板（正常降落不算）' },
+        { type: 'coll_happened', message0: '發生碰撞？', output: 'Boolean', colour: C_COLL, tooltip: '上次「清除碰撞旗標」之後，是否撞到東西（網牆、頂網、場內障礙物，或重重摔到地板；正常降落不算）。注意：執行程式時撞到護網會直接判定任務失敗並終止程式' },
         { type: 'coll_info', message0: '最近一次碰撞的 %1', args0: [{ type: 'field_dropdown', name: 'K', options: [['機身方位（前／後／左／右／上／下）', 'DIR'], ['機身方位（8 方位：前、右前、右…）', 'DIR8'], ['撞到的位置', 'SURFACE'], ['相對機頭角度（度）', 'ANGLE'], ['撞擊速度 m/s', 'SPEED'], ['距今秒數', 'AGO'], ['累計碰撞次數', 'COUNT']] }], output: null, colour: C_COLL, tooltip: '方位以機身為準。角度：0° 正前方、90° 右、180° 後、270° 左（撞頂網或地板時為 -1）。還沒碰撞過時方位為「無」' },
         { type: 'coll_dir_is', message0: '最近碰撞方位是 %1 ？', args0: [{ type: 'field_dropdown', name: 'DIR', options: [['前', '前'], ['後', '後'], ['左', '左'], ['右', '右'], ['上', '上'], ['下', '下']] }], output: 'Boolean', colour: C_COLL, tooltip: '判斷最近一次碰撞是否在機身的這個方位' },
         { type: 'coll_clear', message0: '清除碰撞旗標', previousStatement: null, nextStatement: null, colour: C_COLL, tooltip: '把「發生碰撞？」設回否（保留最近一次碰撞的資料與累計次數）' },
@@ -2524,6 +2643,7 @@ function defineGenerators() {
     F.wait_sec = b => `await api.wait(${v(b, 'SEC', 1)});\n`;
     F.wait_until = b => `while (!(${JS.valueToCode(b, 'COND', O.NONE) || 'false'})) { await api.frame(); }\n`;
     F.sensor_value = b => [`api.sensor(${q(b.getFieldValue('S'))})`, O.FUNCTION_CALL];
+    F.sensor_netdist = b => [`api.netDist(${q(b.getFieldValue('DIR'))}, ${q(b.getFieldValue('T'))})`, O.FUNCTION_CALL];
     F.sensor_inertia = b => [`api.sensor(${q(b.getFieldValue('S'))})`, O.FUNCTION_CALL];
     F.tm_load = b => `await api.tmLoad(${JS.valueToCode(b, 'URL', O.NONE) || "''"});\n`;
     F.tm_classify = b => `await api.tmClassify(${q(b.getFieldValue('CAM'))});\n`;
@@ -2592,7 +2712,9 @@ const TOOLBOX = {
             { kind: 'block', type: 'sensor_value', fields: { S: 'FY' } },
             { kind: 'block', type: 'sensor_value', fields: { S: 'SPEED' } },
             { kind: 'block', type: 'sensor_inertia', fields: { S: 'COAST' } },
-            { kind: 'block', type: 'sensor_inertia', fields: { S: 'BRAKE' } }
+            { kind: 'block', type: 'sensor_inertia', fields: { S: 'BRAKE' } },
+            { kind: 'block', type: 'sensor_netdist', fields: { DIR: 'F', T: 'net' } },
+            { kind: 'block', type: 'wait_until', inputs: { COND: { block: { type: 'logic_compare', fields: { OP: 'LT' }, inputs: { A: { block: { type: 'sensor_netdist', fields: { DIR: 'F', T: 'net' } } }, B: NUM(0.3) } } } } }
         ] },
         { kind: 'category', name: 'AI 物件偵測 YOLO', colour: C_YOLO, contents: [
             { kind: 'block', type: 'yolo_builtin', inputs: { THR: NUM(50) } },
@@ -2623,6 +2745,7 @@ const TOOLBOX = {
             { kind: 'block', type: 'tm_snapshot', inputs: { PREFIX: TXT('樣本') } }
         ] },
         { kind: 'category', name: '碰撞', colour: C_COLL, contents: [
+            { kind: 'block', type: 'sensor_netdist', fields: { DIR: 'F', T: 'net' } },
             { kind: 'block', type: 'coll_happened' },
             { kind: 'block', type: 'coll_info', fields: { K: 'DIR' } },
             { kind: 'block', type: 'coll_info', fields: { K: 'ANGLE' } },
@@ -2715,7 +2838,7 @@ const EXAMPLES = {
     stick: { name: '4. 搖桿類比值', prog: () => program([
         B('drone_takeoff', {}, { H: 1.3 }),
         B('stick_xy_time', { END: 'brake' }, { X: 0, Y: 80, POWER: 60, TIME: 1.2 }),
-        B('stick_xy_time', { END: 'coast' }, { X: -60, Y: -40, POWER: 100, TIME: 0.8 }),
+        B('stick_xy_time', { END: 'coast' }, { X: -60, Y: -40, POWER: 70, TIME: 0.6 }),
         B('wait_until', {}, { COND: CMP('LT', S('SPEED'), 0.03) }),
         B('stick_set', {}, { X: 0, Y: 0, YAW: 40, Z: 30 }),
         B('wait_sec', {}, { SEC: 2 }),
@@ -2762,19 +2885,17 @@ const EXAMPLES = {
         ] }),
         B('drone_land')
     ]) },
-    collide: { name: '6. 碰撞偵測：撞牆後退再轉向', prog: () => program([
+    collide: { name: '6. 距離感測：靠近護網前煞停並轉向', prog: () => program([
         B('drone_takeoff', {}, { H: 1.2 }),
-        B('controls_repeat_ext', {}, { TIMES: 3, DO: [
-            B('coll_clear'),
-            B('stick_set', {}, { X: 0, Y: 45, YAW: 0, Z: 0 }),
-            B('wait_until', {}, { COND: B('coll_happened') }),
+        B('controls_repeat_ext', {}, { TIMES: 4, DO: [
+            B('stick_set', {}, { X: 0, Y: 40, YAW: 0, Z: 0 }),
+            // 前方剩餘距離 < 煞車距離＋35 公分（預留反應時間）就煞停
+            B('wait_until', {}, { COND: CMP('LT', B('sensor_netdist', { DIR: 'F', T: 'net' }), ADD(SI('BRAKE'), 0.35)) }),
             B('drone_brake'),
-            B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: '撞到 ', ADD1: B('coll_info', { K: 'SURFACE' }), ADD2: '，在機身', ADD3: B('coll_info', { K: 'DIR' }) }) }),
-            B('move_dir_dist', { DIR: 'B', STOP: 'brake' }, { DIST: 0.4, SPEED: 0.5 }),
+            B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: '停在護網前 ', ADD1: B('sensor_netdist', { DIR: 'F', T: 'net' }), ADD2: ' m' }) }),
             B('drone_turn', { DIR: 'R' }, { DEG: 90 })
         ] }),
-        B('move_to_xy', {}, { X: 0, Y: 0, SPEED: 0.6 }),
-        B('drone_land')
+        B('go_home', { MODE: 'land' }, { SPEED: 0.6 })
     ]) },
     tmScan: { name: '7. AI 辨識：旋轉一圈逐一辨識前鏡頭', prog: () => program([
         B('tm_load', {}, { URL: 'https://teachablemachine.withgoogle.com/models/你的模型代碼/' }),
@@ -2881,7 +3002,8 @@ async function runProgram() {
     let code;
     try { code = generateCode(); } catch (e) { log('✖ ' + e.message, 'err'); return; }
     if (!audioCtx) initAudio();
-    Prog.running = true; Prog.abort = false;
+    Prog.running = true; Prog.abort = false; Prog.failure = null; Prog.curBlock = null;
+    hideFailDialog();
     Prog.autoStart = $('chkStartPos').checked;
     Prog.moved = false;
     if (Prog.autoStart) {
@@ -2903,11 +3025,18 @@ async function runProgram() {
         await new AsyncFunction('api', code)(api);
         log(`✔ 程式執行完畢（模擬時間 ${(Prog.simTime - t0).toFixed(1)} 秒）`, 'ok');
     } catch (e) {
-        if (e && e.isStop) log('■ 已停止', 'err');
+        if (Prog.failure) log(`✖ 任務失敗：機身${Prog.failure.dir}方撞到${Prog.failure.surface}，程式已終止`, 'err');
+        else if (e && e.isStop) log('■ 已停止', 'err');
         else { log('✖ ' + (e && e.message ? e.message : e), 'err'); if (!(e instanceof UserError)) console.error(e); }
     } finally {
         Prog.running = false; Prog.task = null; Prog.abort = false;
-        if (ws) ws.highlightBlock(null);
+        const fail = Prog.failure;
+        Prog.failure = null;
+        if (ws) {
+            ws.highlightBlock(fail && fail.blockId ? fail.blockId : null);   // 失敗時保留高亮在出問題的積木
+            if (fail && fail.blockId) { const blk = ws.getBlockById(fail.blockId); if (blk) { blk.select(); ws.centerOnBlock(fail.blockId); } }
+        }
+        if (fail) setTimeout(() => showFailDialog(fail), 0);
         if (!isGrounded()) { fcHold(); FC.altRamp = null; if (drone.autoFlightState === 'takingoff') drone.autoFlightState = 'none'; }
         else fcRelease();
         setRunUI(false);
@@ -3387,9 +3516,39 @@ function updateHUD() {
     hudEls.compassDir.innerText = `(${names[Math.round(hd / 45) % 8]})`;
     hudEls.pitchAngle.innerText = Math.round(drone.currentPitch * 180 / Math.PI) + '°';
     hudEls.rollAngle.innerText = Math.round(drone.currentRoll * 180 / Math.PI) + '°';
-    hudEls.feedFrontInfo.innerText = `HDG ${String(hd).padStart(3, '0')}°`;
+    hudEls.feedFrontInfo.innerText = `HDG ${String(hd).padStart(3, '0')}° · 前方 ${api.netDist('F', 'all').toFixed(2)}m`;
     hudEls.feedDownInfo.innerText = `ALT ${drone.baroAlt.toFixed(2)}m`;
 }
+
+// 鏡頭畫面顯示切換：前＋下 → 只有前 → 只有下 → 隱藏（隱藏的畫面不繪製，也省效能；AI 辨識與截圖不受影響）
+const FEED_MODES = [{ label: '前＋下', front: true, down: true }, { label: '前', front: true, down: false }, { label: '下', front: false, down: true }, { label: '隱藏', front: false, down: false }];
+let feedMode = 0;
+function applyFeedMode() {
+    const m = FEED_MODES[feedMode];
+    $('feedFront').hidden = !m.front; $('feedDown').hidden = !m.down;
+    $('feedsText').textContent = m.label;
+    simPane.classList.toggle('feeds-off', !m.front && !m.down);
+    try { localStorage.setItem('droneFeeds.v1', String(feedMode)); } catch (e) { }
+    if (m.front) drawYoloOverlay('front');
+    if (m.down) drawYoloOverlay('down');
+}
+function cycleFeeds() { feedMode = (feedMode + 1) % FEED_MODES.length; applyFeedMode(); showSystemNotification('鏡頭畫面：' + FEED_MODES[feedMode].label); }
+
+function showFailDialog(f) {
+    const rows = [
+        ['撞到', f.surface],
+        ['機身方位', f.dir + (f.angle >= 0 ? `（相對機頭 ${f.angle}°）` : '')],
+        ['撞擊速度', f.speed.toFixed(2) + ' m/s'],
+        ['位置', `X ${f.x.toFixed(2)}、Y ${f.y.toFixed(2)}、高度 ${f.alt.toFixed(2)} m`],
+        ['發生時間', `模擬時間 ${f.time.toFixed(1)} 秒`]
+    ];
+    const body = $('failBody');
+    body.innerHTML = '';
+    rows.forEach(([k, v]) => { const a = document.createElement('b'); a.textContent = k; const b = document.createElement('span'); b.textContent = v; body.append(a, b); });
+    $('failDialog').hidden = false;
+    $('failOk').focus();
+}
+function hideFailDialog() { const d = $('failDialog'); if (d) d.hidden = true; }
 
 let notifyTimer = null;
 function showSystemNotification(text) {
@@ -3422,6 +3581,7 @@ function setupKeyboard() {
         // 不影響飛行的鍵：隨時可用
         if (!e.repeat && k === 'c') { cycleCameraMode(); return; }
         if (!e.repeat && k === 'm') { toggleSound(); return; }
+        if (!e.repeat && k === 'v') { cycleFeeds(); return; }
         if (!e.repeat && (k === '1' || k === '2')) { saveSnapshot(k === '1' ? 'front' : 'down'); return; }
         if (!KB_LOCKED.includes(k)) return;
         if (Prog.running) { if (!e.repeat) showSystemNotification('🔒 程式執行中，鍵盤飛行控制已鎖定（按「停止」後可再使用）'); return; }
@@ -3508,6 +3668,51 @@ function onWindowResize() {
     renderer.setSize(w, h);
 }
 
+// ---- 左右（窄螢幕為上下）版面比例：拖曳分隔線調整，比例記在瀏覽器 ----
+const SPLIT_STORE = 'droneSplit.v1';
+const split = { w: null, h: null };     // w：積木區佔寬度比例；h：3D 畫面佔高度比例（直向版面）
+function isColumnLayout() { return getComputedStyle($('app')).flexDirection.startsWith('column'); }
+function applySplit() {
+    const cp = $('codePane');
+    if (isColumnLayout()) { cp.style.width = ''; simPane.style.height = split.h ? (split.h * 100) + 'vh' : ''; }
+    else { simPane.style.height = ''; cp.style.width = split.w ? (split.w * 100) + '%' : ''; }
+}
+function setupSplitter() {
+    try { Object.assign(split, JSON.parse(localStorage.getItem(SPLIT_STORE) || '{}')); } catch (e) { }
+    applySplit();
+    window.addEventListener('resize', applySplit);
+    const sp = $('splitter');
+    let dragging = false;
+    sp.addEventListener('pointerdown', e => {
+        dragging = true; sp.setPointerCapture(e.pointerId);
+        sp.classList.add('drag'); document.body.classList.add('split-dragging');
+        document.body.style.cursor = isColumnLayout() ? 'row-resize' : 'col-resize';
+        e.preventDefault();
+    });
+    sp.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        const r = $('app').getBoundingClientRect();
+        if (isColumnLayout()) split.h = clamp((e.clientY - r.top) / r.height, 0.2, 0.8);
+        else split.w = clamp((e.clientX - r.left) / r.width, 300 / r.width, 1 - 320 / r.width);
+        applySplit();
+    });
+    const end = () => {
+        if (!dragging) return;
+        dragging = false; sp.classList.remove('drag'); document.body.classList.remove('split-dragging'); document.body.style.cursor = '';
+        try { localStorage.setItem(SPLIT_STORE, JSON.stringify(split)); } catch (e) { }
+        if (ws) Blockly.svgResize(ws);
+        drawYoloOverlay('front'); drawYoloOverlay('down');
+    };
+    sp.addEventListener('pointerup', end);
+    sp.addEventListener('pointercancel', end);
+    sp.addEventListener('dblclick', () => {
+        if (isColumnLayout()) split.h = null; else split.w = null;
+        applySplit();
+        try { localStorage.setItem(SPLIT_STORE, JSON.stringify(split)); } catch (e) { }
+        if (ws) Blockly.svgResize(ws);
+    });
+}
+
 function bindUIEvents() {
     $('btnRun').addEventListener('click', runProgram);
     $('btnStop').addEventListener('click', () => stopProgram());
@@ -3528,6 +3733,11 @@ function bindUIEvents() {
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     });
+    $('btnFeeds').addEventListener('click', cycleFeeds);
+    try { feedMode = Math.min(3, Math.max(0, parseInt(localStorage.getItem('droneFeeds.v1') || '0', 10) || 0)); } catch (e) { }
+    applyFeedMode();
+    $('failOk').addEventListener('click', hideFailDialog);
+    $('failReset').addEventListener('click', () => { hideFailDialog(); resetGame(); });
     $('btnScene').addEventListener('click', () => { $('scenePanel').hidden = !$('scenePanel').hidden; });
     $('selOutdoor').addEventListener('change', e => {
         if (Prog.running) { SceneManager.fillMenu(); return; }
@@ -3587,6 +3797,7 @@ window.addEventListener('load', function () {
     initBlockly();
     bindUIEvents();
     setupKeyboard();
+    setupSplitter();
     log('歡迎！把積木接在「▶ 按下執行程式時」下面，再按「執行程式」。', 'info');
     log('場地座標：X 西→東（-1.5～1.5）、Y 南→北（-3～3）。航向 0° 朝北，順時針增加。', 'dim');
     animate();
