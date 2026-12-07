@@ -16,6 +16,7 @@ Blockly/
 ├── lib/                        離線函式庫（不連網也能執行）
 │   ├── three/                  three.min.js、OrbitControls.js、BufferGeometryUtils.js（r128）
 │   ├── tfjs/                   tf-4.20.0.min.js（AI 積木用）
+│   ├── tmpose/                 teachablemachine-pose-0.8.6.min.js（Teachable Machine 姿態分類）
 │   └── blockly/                Blockly 12.3.1（Apache-2.0 授權）
 ├── plugin/ContinuousToolbox/   連續工具箱外掛（法蘭斯 開發，需 Blockly 12.3.1）
 ├── png/                        工具箱目錄圖示（檔名＝categorystyle 名稱，192×192）
@@ -69,8 +70,9 @@ Blockly/
 | Blockly 12.3.1 | `lib/blockly/`（`blockly_compressed.js`、`blocks_compressed.js`、`javascript_compressed.js`、`msg/zh-hant.js`、`media/`） | jsDelivr |
 | 連續工具箱外掛、目錄圖示、場景 | `plugin/ContinuousToolbox/`、`png/`、`scenes/` | 線上遊戲網址（https://fustyles.github.io/drone_soccer_game/Blockly/） |
 | TensorFlow.js 4.20.0（AI 積木第一次使用時才載入） | `lib/tfjs/tf-4.20.0.min.js` | jsDelivr |
+| Teachable Machine 姿態函式庫 tmPose 0.8.6（載入姿態模型時才載入，內含自己的 TensorFlow.js 1.3.1，Apache-2.0） | `lib/tmpose/teachablemachine-pose-0.8.6.min.js` | https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js |
 
-YOLO 與 Teachable Machine 模型一律從遠端網址載入，所以 AI 積木載入模型時仍需要網路；其他功能（飛行、感測、碰撞、圖片物件、存檔／開啟）都可完全離線使用。
+YOLO 與 Teachable Machine 模型一律從遠端網址載入（姿態模型載入時，tmPose 還會從 Google 下載它需要的 PoseNet 權重），所以 AI 積木載入模型時仍需要網路；其他功能（飛行、感測、碰撞、圖片物件、存檔／開啟）都可完全離線使用。
 
 `lib/blockly/` 必須是 **12.3.1**（連續工具箱外掛依此版本開發）；版本不符時會改從網路載入 12.3.1。
 
@@ -120,6 +122,20 @@ YOLO 與 Teachable Machine 模型一律從遠端網址載入，所以 AI 積木�
 ## YOLO 物件名稱
 
 「內建模型物件 [person（人）▾]」積木列出內建 YOLOv8n 的 80 種物件（英文名稱＋中文），可直接放進「偵測到…的數目」「有偵測到…？」「第 N 個…物件的…」的物件名稱空格；實際代入的是模型輸出的英文名稱。把它拖走後，空格會恢復成文字欄位（留空＝全部物件），自訂模型仍可自己填名稱。
+
+## Teachable Machine 圖像／姿態模型
+
+「載入 Teachable Machine [圖像 ▾／姿態 ▾] 模型」支援 Teachable Machine 的兩種視覺專案：
+
+- **圖像**：整張鏡頭畫面直接分類（例如紅門、藍門、背景）。
+- **姿態**：採用 Teachable Machine 官方姿態函式庫 tmPose，作法與官方相同：`tmPose.load(model.json, metadata.json)` 載入，辨識時 `estimatePose(畫面)` 取得姿勢與 posenetOutput，再 `predict(posenetOutput)` 得到各姿勢分類（例如站立、舉手、蹲下）的機率。辨識後鏡頭畫面會畫出黃色人體骨架。
+- 實際種類以模型的 `metadata.json` 為準；積木選錯會自動更正並在訊息區提示。「AI 模型」面板的網址與「從檔案載入」也會自動判斷。
+- 分類結果一樣用「辨識結果的…」「分類…的信心度」「辨識結果是…？」等積木讀取。
+- 姿態專用積木：
+  - 「有偵測到人體姿態？」：畫面中有找到人（姿勢信心度 ≥ 30%）。
+  - 「姿態關鍵點 [鼻子 ▾] 的 [X ▾／Y／偏離畫面中央 X／信心度 %]」：座標以 640×480 鏡頭畫面為準（左上角 0,0，和 YOLO 相同）；左、右指畫面中那個人自己的左右。沒有結果時回傳 -1。
+- 範例 20 示範姿態模型：人物照片放在正前方，每 0.5 秒辨識一次並顯示姿勢、鼻子偏移與右手腕高度（請把網址換成你的姿態模型）。
+- Teachable Machine 的音訊專案需要麥克風聲音，模擬器的無人機鏡頭無法提供，所以沒有支援。
 
 ## 工具箱
 

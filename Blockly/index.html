@@ -347,7 +347,7 @@
             <div id="yoloStatus" class="ai-status">尚未載入 YOLO 模型</div>
             <div id="yoloResult" class="yolo-list tech-font"></div>
             <hr class="ai-hr">
-            <h4>Teachable Machine 圖像分類模型</h4>
+            <h4>Teachable Machine 模型（圖像／姿態，自動判斷）</h4>
             <div class="tm-row">
                 <input type="text" id="tmUrl" placeholder="https://teachablemachine.withgoogle.com/models/xxxxxx/">
                 <button id="tmLoadUrl" class="tbtn">載入網址</button>
@@ -2909,7 +2909,15 @@ const api = {
         log(msg, 'info'); showSystemNotification(msg);
     },
     // ---------- Teachable Machine ----------
-    tmLoad(url) { if (Prog.abort) throw new StopSignal(); return tmLoadUrl(url); },
+    tmLoad(url, kind) { if (Prog.abort) throw new StopSignal(); return tmLoadUrl(url, kind); },
+    tmPoseFound() { const P = TM.last && TM.last.pose; return !!P && P.score >= 30; },
+    tmPoseKp(i, k) {
+        const P = TM.last && TM.last.pose, kp = P && P.keypoints[i];
+        if (!kp) { if (TM.model && TM.kind !== 'pose' && !api._tmPoseWarned) { api._tmPoseWarned = true; log('⚠ 「姿態關鍵點」要搭配 Teachable Machine 姿態模型', 'err'); } return -1; }
+        if (k === 'SCORE') return kp.score;
+        if (k === 'OFFX') return Math.round(kp.x - YOLO_IMG_W / 2);
+        return k === 'Y' ? kp.y : kp.x;
+    },
     async tmClassify(cam) { if (Prog.abort) throw new StopSignal(); await tmClassify(cam); },
     tmTop(k) { const L = TM.last; if (!L) return k === 'LABEL' ? '' : 0; return k === 'LABEL' ? L.top.label : L.top.conf; },
     tmConf(name) {
@@ -3196,8 +3204,10 @@ function defineBlocks() {
         { type: 'sensor_netdist', message0: '%1 方向到 %2 的距離 m', args0: [{ type: 'field_dropdown', name: 'DIR', options: [['前', 'F'], ['後', 'B'], ['左', 'L'], ['右', 'R'], ['上', 'U'], ['下（地面）', 'D'], ['最近（任何方向）', 'MIN']] }, { type: 'field_dropdown', name: 'T', options: [['護網', 'net'], ['護網或障礙物', 'all']] }], output: 'Number', colour: C_SENSE, tooltip: '以機身方向為準（水平量測，不受俯仰翻滾影響）。機頭正對網牆時＝球機中心到護網的最短距離減去球機半徑；斜向時是沿該方向還能移動多遠才會碰到。0 表示已經貼著。程式執行中撞到護網會判定任務失敗' },
         { type: 'sensor_inertia', message0: '%1', args0: [{ type: 'field_dropdown', name: 'S', options: [['放開搖桿的滑行距離 m', 'COAST'], ['主動煞停距離 m', 'BRAKE'], ['目前檔位極速 m/s', 'VMAX']] }], output: 'Number', colour: C_SENSE, tooltip: '依目前速度、馬達與檔位即時推算的慣性距離' },
         // Teachable Machine
-        { type: 'tm_load', message0: '載入 Teachable Machine 圖像模型 %1 模型網址 %2', args0: [{ type: 'input_dummy' }, { type: 'input_value', name: 'URL' }], inputsInline: false, previousStatement: null, nextStatement: null, colour: C_AI, tooltip: '填入 Teachable Machine「匯出模型 → 上傳」後的共用連結（https://teachablemachine.withgoogle.com/models/…/）。同一個網址只會下載一次' },
-        { type: 'tm_classify', message0: '用模型辨識 %1 畫面', args0: [{ type: 'field_dropdown', name: 'CAM', options: [['前鏡頭', 'front'], ['下鏡頭', 'down']] }], previousStatement: null, nextStatement: null, colour: C_AI, tooltip: '擷取一張鏡頭畫面做圖像分類，結果保留到下一次辨識，用下面的積木讀取' },
+        { type: 'tm_load', message0: '載入 Teachable Machine %1 模型 %2 模型網址 %3', args0: [{ type: 'field_dropdown', name: 'KIND', options: [['圖像', 'image'], ['姿態', 'pose']] }, { type: 'input_dummy' }, { type: 'input_value', name: 'URL' }], inputsInline: false, previousStatement: null, nextStatement: null, colour: C_AI, tooltip: '填入 Teachable Machine「匯出模型 → 上傳」後的共用連結（https://teachablemachine.withgoogle.com/models/…/）。圖像專案選「圖像」、姿勢專案選「姿態」（選錯會依模型自動更正）。同一個網址只會下載一次' },
+        { type: 'tm_classify', message0: '用模型辨識 %1 畫面', args0: [{ type: 'field_dropdown', name: 'CAM', options: [['前鏡頭', 'front'], ['下鏡頭', 'down']] }], previousStatement: null, nextStatement: null, colour: C_AI, tooltip: '擷取一張鏡頭畫面辨識，結果保留到下一次辨識，用下面的積木讀取。圖像模型：整張畫面分類；姿態模型：用 Teachable Machine 姿態分類判斷人物姿勢，鏡頭畫面上會畫出人體骨架' },
+        { type: 'tm_pose_found', message0: '有偵測到人體姿態？', output: 'Boolean', colour: C_AI, tooltip: '姿態模型最近一次辨識時，畫面中是否找到人（姿勢信心度 ≥ 30%）' },
+        { type: 'tm_pose_kp', message0: '姿態關鍵點 %1 的 %2', args0: [{ type: 'field_dropdown', name: 'PART', options: POSE_PARTS.map((p, i) => [p[1], String(i)]) }, { type: 'field_dropdown', name: 'K', options: [['X（像素）', 'X'], ['Y（像素）', 'Y'], ['偏離畫面中央 X（右為正）', 'OFFX'], ['信心度 %', 'SCORE']] }], output: 'Number', colour: C_AI, tooltip: '姿態模型最近一次辨識時，人體關鍵點的位置。座標以 640×480 鏡頭畫面為準（左上角為 0,0，和 YOLO 相同）；「左」「右」是畫面中那個人自己的左右。沒有辨識結果時回傳 -1' },
         { type: 'tm_top', message0: '辨識結果的 %1', args0: [{ type: 'field_dropdown', name: 'K', options: [['最高信心分類名稱', 'LABEL'], ['最高信心度 %', 'CONF']] }], output: null, colour: C_AI, tooltip: '最近一次辨識中，信心度最高的分類' },
         { type: 'tm_conf', message0: '分類 %1 的信心度 %%', args0: [{ type: 'input_value', name: 'NAME' }], inputsInline: true, output: 'Number', colour: C_AI, tooltip: '最近一次辨識中，指定分類的信心度（0～100）。名稱要和 Teachable Machine 裡的類別名稱完全相同' },
         { type: 'tm_is', message0: '辨識結果是 %1 且信心度 ≥ %2 %%？', args0: [{ type: 'input_value', name: 'NAME' }, { type: 'input_value', name: 'MIN', check: 'Number' }], inputsInline: true, output: 'Boolean', colour: C_AI, tooltip: '最高信心的分類是這個名稱，且信心度達到門檻' },
@@ -3416,7 +3426,9 @@ function defineGenerators() {
     F.sensor_value = b => [`api.sensor(${q(b.getFieldValue('S'))})`, O.FUNCTION_CALL];
     F.sensor_netdist = b => [`api.netDist(${q(b.getFieldValue('DIR'))}, ${q(b.getFieldValue('T'))})`, O.FUNCTION_CALL];
     F.sensor_inertia = b => [`api.sensor(${q(b.getFieldValue('S'))})`, O.FUNCTION_CALL];
-    F.tm_load = b => `await api.tmLoad(${JS.valueToCode(b, 'URL', O.NONE) || "''"});\n`;
+    F.tm_load = b => `await api.tmLoad(${JS.valueToCode(b, 'URL', O.NONE) || "''"}, ${q(b.getFieldValue('KIND') || 'image')});\n`;
+    F.tm_pose_found = () => ['api.tmPoseFound()', O.FUNCTION_CALL];
+    F.tm_pose_kp = b => [`api.tmPoseKp(${Number(b.getFieldValue('PART')) || 0}, ${q(b.getFieldValue('K'))})`, O.FUNCTION_CALL];
     F.tm_classify = b => `await api.tmClassify(${q(b.getFieldValue('CAM'))});\n`;
     F.tm_top = b => [`api.tmTop(${q(b.getFieldValue('K'))})`, O.FUNCTION_CALL];
     F.tm_conf = b => [`api.tmConf(${JS.valueToCode(b, 'NAME', O.NONE) || "''"})`, O.FUNCTION_CALL];
@@ -3542,7 +3554,8 @@ const TOOLBOX = {
             // 暫時隱藏（積木定義仍保留，舊程式可正常載入）：{ kind: 'block', type: 'yolo_in_quad', inputs: { X: NUM(320), Y: NUM(240), X1: NUM(160), Y1: NUM(120), X2: NUM(480), Y2: NUM(120), X3: NUM(480), Y3: NUM(360), X4: NUM(160), Y4: NUM(360) } }
         ] },
         { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_TM}', categorystyle: 'drone_tm_category', contents: [
-            { kind: 'block', type: 'tm_load', inputs: { URL: TXT('https://teachablemachine.withgoogle.com/models/你的模型代碼/') } },
+            { kind: 'block', type: 'tm_load', fields: { KIND: 'image' }, inputs: { URL: TXT('https://teachablemachine.withgoogle.com/models/你的模型代碼/') } },
+            { kind: 'block', type: 'tm_load', fields: { KIND: 'pose' }, inputs: { URL: TXT('https://teachablemachine.withgoogle.com/models/你的模型代碼/') } },
             { kind: 'block', type: 'tm_classify' },
             { kind: 'block', type: 'tm_top', fields: { K: 'LABEL' } },
             { kind: 'block', type: 'tm_top', fields: { K: 'CONF' } },
@@ -3552,6 +3565,9 @@ const TOOLBOX = {
             { kind: 'block', type: 'tm_nth', inputs: { N: NUM(1) }, fields: { K: 'LABEL' } },
             { kind: 'block', type: 'tm_nth', inputs: { N: NUM(1) }, fields: { K: 'CONF' } },
             { kind: 'block', type: 'tm_text' },
+            { kind: 'block', type: 'tm_pose_found' },
+            { kind: 'block', type: 'tm_pose_kp', fields: { PART: '0', K: 'OFFX' } },
+            { kind: 'block', type: 'tm_pose_kp', fields: { PART: '9', K: 'Y' } },
             { kind: 'block', type: 'tm_snapshot', inputs: { PREFIX: TXT('樣本') } }
         ] },
         { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_OBJECT}', categorystyle: 'drone_object_category', contents: [
@@ -4011,7 +4027,7 @@ const EXAMPLES = {
         B('go_home', { MODE: 'land' }, { SPEED: 0.6 })
     ]) },
     tmScan: { name: '7. AI 辨識：旋轉一圈逐一辨識前鏡頭', prog: () => program([
-        B('tm_load', {}, { URL: 'https://teachablemachine.withgoogle.com/models/你的模型代碼/' }),
+        B('tm_load', { KIND: 'image' }, { URL: 'https://teachablemachine.withgoogle.com/models/你的模型代碼/' }),
         B('drone_takeoff', {}, { H: 1.2 }),
         B('controls_repeat_ext', {}, { TIMES: 8, DO: [
             B('drone_hover', {}, { SEC: 0.3 }),
@@ -4028,6 +4044,26 @@ const EXAMPLES = {
             B('drone_hover', {}, { SEC: 0.5 }),
             B('tm_snapshot', { CAM: 'front' }, { PREFIX: '樣本' }),
             B('drone_turn', { DIR: 'R' }, { DEG: 45 })
+        ] }),
+        B('drone_land')
+    ]) },
+    tmPose: { name: '20. AI 姿態：辨識人物姿勢並顯示關鍵點位置', prog: () => program([
+        // 人物照片放在無人機正前方，面向無人機
+        B('set_start', {}, { X: 0, Y: -1.5, H: 0 }),
+        B('image_builtin', { PIC: 'frans', COLLIDE: 'no' }, { NAME: '男士', X: 0, Y: 0.5, Z: 0, W: 0, H: 1.75, T: 0.01, HDG: 180 }),
+        B('tm_load', { KIND: 'pose' }, { URL: 'https://teachablemachine.withgoogle.com/models/你的模型代碼/' }),
+        B('drone_takeoff', {}, { H: 1 }),
+        B('controls_repeat_ext', {}, { TIMES: 10, DO: [
+            B('tm_classify', { CAM: 'front' }),
+            B('controls_if', {}, {
+                IF0: B('tm_pose_found'),
+                DO0: [
+                    B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: '姿勢：', ADD1: B('tm_top', { K: 'LABEL' }), ADD2: ' ', ADD3: B('tm_top', { K: 'CONF' }), ADD4: '%' }) }),
+                    B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: '鼻子偏離中央 X：', ADD1: B('tm_pose_kp', { PART: '0', K: 'OFFX' }), ADD2: '　右手腕 Y：', ADD3: B('tm_pose_kp', { PART: '10', K: 'Y' }) }) })
+                ],
+                ELSE: [B('drone_say', {}, { TEXT: '沒看到人' })]
+            }),
+            B('drone_hover', {}, { SEC: 0.5 })
         ] }),
         B('drone_land')
     ]) }
@@ -4224,7 +4260,8 @@ async function runProgram() {
             if (fail && fail.blockId) { const blk = ws.getBlockById(fail.blockId); if (blk) { blk.select(); ws.centerOnBlock(fail.blockId); } }
         }
         if (fail) setTimeout(() => showFailDialog(fail), 0);
-        yoloClear();   // 程式結束（完成、停止或失敗）就清掉鏡頭畫面上的 YOLO 方框
+        TM.poseByCam = {};
+        yoloClear();   // 程式結束（完成、停止或失敗）就清掉鏡頭畫面上的 YOLO 方框與姿態骨架
         if (!isGrounded()) { fcHold(); FC.altRamp = null; if (drone.autoFlightState === 'takingoff') drone.autoFlightState = 'none'; }
         else fcRelease();
         setRunUI(false);
@@ -4374,8 +4411,13 @@ const fileErr = (e) => location.protocol === 'file:'
     ? '用檔案（file://）開啟網頁時，瀏覽器不允許讀取本機資料夾的模型，請改用網址（https://…）或「從檔案載入」'
     : (e && e.message || String(e));
 
-// ---------------- Teachable Machine 圖像分類 ----------------
-const TM = { model: null, labels: [], imageSize: 224, source: '', last: null, loading: null };
+// ---------------- Teachable Machine 圖像分類／姿態分類 ----------------
+// 人體 17 個關鍵點（PoseNet 順序）：[英文, 中文]
+const POSE_PARTS = [['nose', '鼻子'], ['leftEye', '左眼'], ['rightEye', '右眼'], ['leftEar', '左耳'], ['rightEar', '右耳'],
+    ['leftShoulder', '左肩'], ['rightShoulder', '右肩'], ['leftElbow', '左手肘'], ['rightElbow', '右手肘'], ['leftWrist', '左手腕'], ['rightWrist', '右手腕'],
+    ['leftHip', '左髖'], ['rightHip', '右髖'], ['leftKnee', '左膝'], ['rightKnee', '右膝'], ['leftAnkle', '左腳踝'], ['rightAnkle', '右腳踝']];
+const POSE_EDGES = [[5, 6], [5, 7], [7, 9], [6, 8], [8, 10], [5, 11], [6, 12], [11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [0, 1], [0, 2], [1, 3], [2, 4]];
+const TM = { model: null, kind: 'image', labels: [], imageSize: 224, source: '', last: null, loading: null, poseByCam: {} };
 function tmBaseUrl(u) {
     u = String(u || '').trim();
     if (!u) throw new UserError('請填入 Teachable Machine 模型網址');
@@ -4383,19 +4425,41 @@ function tmBaseUrl(u) {
     if (/model\.json$/i.test(u)) return u.replace(/model\.json$/i, '');
     return u.endsWith('/') ? u : u + '/';
 }
-function tmAfterLoad(net, meta, source) {
-    if (TM.model && TM.model !== net) TM.model.dispose();
-    TM.model = net; TM.source = source; TM.last = null;
-    TM.labels = (meta && meta.labels) || [];
+// 從 metadata 判斷是圖像還是姿態模型
+function tmDetectKind(meta) {
+    return meta && (/pose/i.test(meta.packageName || '') || (meta.modelSettings && meta.modelSettings.posenet)) ? 'pose' : 'image';
+}
+// 姿態分類採用 Teachable Machine 官方函式庫 tmPose（內含自己的 TensorFlow.js 1.3.1）：先讀本機 lib/tmpose/，讀不到才從 jsDelivr 載入
+const TMPOSE_VER = '0.8.6';
+const TMPOSE_CDN = 'https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js';
+let tmPoseLoading = null;
+function ensureTMPose() {
+    if (window.tmPose && tmPose.load) return Promise.resolve();
+    if (!tmPoseLoading) tmPoseLoading = loadScriptWithFallback(`lib/tmpose/teachablemachine-pose-${TMPOSE_VER}.min.js`, TMPOSE_CDN)
+        .then(() => { if (!window.tmPose) throw new Error('Teachable Machine 姿態函式庫（tmPose）載入失敗'); })
+        .catch(e => { tmPoseLoading = null; throw e; });
+    return tmPoseLoading;
+}
+async function tmAfterLoad(net, meta, source, wantKind) {
+    const kind = net && net.estimatePose ? 'pose' : 'image';
+    if (TM.model && TM.model !== net) { try { TM.model.dispose(); } catch (e) { } }
+    TM.model = net; TM.kind = kind; TM.source = source; TM.last = null; TM.poseByCam = {};
+    TM.labels = (kind === 'pose' ? net.getClassLabels() : (meta && meta.labels)) || [];
     TM.imageSize = (meta && meta.imageSize) || 224;
-    const msg = `模型已載入：${TM.labels.length} 個分類（${TM.labels.join('、')}）`;
+    const kindName = kind === 'pose' ? '姿態' : '圖像';
+    if (wantKind && wantKind !== kind) log(`⚠ 這是 Teachable Machine ${kindName}模型，已自動改用${kindName}分類（積木選的是「${wantKind === 'pose' ? '姿態' : '圖像'}」）`, 'err');
+    const msg = `${kindName}模型已載入：${TM.labels.length} 個分類（${TM.labels.join('、')}）`;
     aiStatus('tmStatus', msg); log('🧠 ' + msg, 'ok');
     $('tmResult').innerHTML = '';
     $('feedFrontAI').textContent = $('feedDownAI').textContent = '';
+    drawYoloOverlay('front'); drawYoloOverlay('down');
 }
-async function tmLoadUrl(url) {
+async function tmLoadUrl(url, wantKind) {
     const base = tmBaseUrl(url);
-    if (TM.model && TM.source === base) return;            // 同一個模型不重複載入
+    if (TM.model && TM.source === base) {                  // 同一個模型不重複載入
+        if (wantKind && wantKind !== TM.kind && !TM._kindWarned) { TM._kindWarned = true; log(`⚠ 這是 Teachable Machine ${TM.kind === 'pose' ? '姿態' : '圖像'}模型，已自動改用對應的辨識方式`, 'err'); }
+        return;
+    }
     if (TM.loading && TM.loading.base === base) return TM.loading.p;
     const p = (async () => {
         aiStatus('tmStatus', '載入 TensorFlow.js…');
@@ -4406,9 +4470,15 @@ async function tmLoadUrl(url) {
             const r = await fetch(base + 'metadata.json');
             if (!r.ok) throw new Error('找不到 metadata.json（HTTP ' + r.status + '）');
             meta = await r.json();
-            net = await tf.loadLayersModel(base + 'model.json');
+            if (tmDetectKind(meta) === 'pose') {
+                aiStatus('tmStatus', '載入 Teachable Machine 姿態函式庫…');
+                await ensureTMPose();
+                aiStatus('tmStatus', '下載姿態模型中… ' + base);
+                net = await tmPose.load(base + 'model.json', base + 'metadata.json');
+            } else net = await tf.loadLayersModel(base + 'model.json');
         } catch (e) { throw new UserError('模型載入失敗：' + fileErr(e)); }
-        tmAfterLoad(net, meta, base);
+        TM._kindWarned = false;
+        await tmAfterLoad(net, meta, base, wantKind);
         $('tmUrl').value = base;
     })();
     TM.loading = { base, p };
@@ -4423,7 +4493,10 @@ async function tmLoadFiles(fileList) {
         await ensureTF();
         aiStatus('tmStatus', '讀取模型檔案中…');
         const meta = JSON.parse(await md.text());
-        tmAfterLoad(await tf.loadLayersModel(tf.io.browserFiles([m, w])), meta, '檔案：' + m.name);
+        let net;
+        if (tmDetectKind(meta) === 'pose') { await ensureTMPose(); net = await tmPose.loadFromFiles(m, w, md); }
+        else net = await tf.loadLayersModel(tf.io.browserFiles([m, w]));
+        await tmAfterLoad(net, meta, '檔案：' + m.name);
     } catch (e) { aiStatus('tmStatus', '模型載入失敗：' + (e.message || e), true); }
 }
 const _capCanvas = {};
@@ -4436,28 +4509,48 @@ function captureCanvas(cam, w = 320, h = 240, key) {
     return cv;
 }
 const _tmCrop = document.createElement('canvas');
-async function tmClassify(cam) {
-    if (!TM.model) throw new UserError('還沒有載入 Teachable Machine 模型：請先用「載入圖像模型」積木，或按上方「AI 模型」載入');
-    cam = cam === 'down' ? 'down' : 'front';
-    const src = captureCanvas(cam, 320, 240, 'tm'), S = TM.imageSize, m = Math.min(src.width, src.height);
-    _tmCrop.width = _tmCrop.height = S;
-    _tmCrop.getContext('2d').drawImage(src, (src.width - m) / 2, (src.height - m) / 2, m, m, 0, 0, S, S);
-    const probs = tf.tidy(() => {
-        let x = tf.cast(tf.browser.fromPixels(_tmCrop), 'float32').div(127).sub(1);
-        const inShape = TM.model.inputs[0].shape;
-        if (inShape && inShape[3] === 1) x = tf.image.rgbToGrayscale(x);
-        return TM.model.predict(x.expandDims(0));
+// 姿態分類（與 Teachable Machine 官方寫法相同）：estimatePose 取得姿勢與 posenetOutput，再 predict 分類
+async function tmPoseInfer(src) {
+    const { pose, posenetOutput } = await TM.model.estimatePose(src);
+    const prediction = await TM.model.predict(posenetOutput);
+    const values = prediction.map(p => p.probability);
+    const kps = (pose && pose.keypoints) || [];
+    const keypoints = POSE_PARTS.map(([part, name]) => {
+        const k = kps.find(x => x.part === part);
+        return k ? { part, name, x: Math.round(k.position.x), y: Math.round(k.position.y), score: Math.round(k.score * 1000) / 10 } : { part, name, x: -1, y: -1, score: 0 };
     });
-    const values = await probs.data();
-    probs.dispose();
+    return { values, pose: { keypoints, score: pose ? Math.round(pose.score * 1000) / 10 : 0, imgW: src.width, imgH: src.height } };
+}
+async function tmClassify(cam) {
+    if (!TM.model) throw new UserError('還沒有載入 Teachable Machine 模型：請先用「載入 Teachable Machine 模型」積木，或按上方「AI 模型」載入');
+    cam = cam === 'down' ? 'down' : 'front';
+    let values, pose = null;
+    if (TM.kind === 'pose') {
+        const r = await tmPoseInfer(captureCanvas(cam, YOLO_IMG_W, YOLO_IMG_H, 'tmpose'));
+        values = r.values; pose = r.pose;
+    } else {
+        const src = captureCanvas(cam, 320, 240, 'tm'), S = TM.imageSize, m = Math.min(src.width, src.height);
+        _tmCrop.width = _tmCrop.height = S;
+        _tmCrop.getContext('2d').drawImage(src, (src.width - m) / 2, (src.height - m) / 2, m, m, 0, 0, S, S);
+        const probs = tf.tidy(() => {
+            let x = tf.cast(tf.browser.fromPixels(_tmCrop), 'float32').div(127).sub(1);
+            const inShape = TM.model.inputs[0].shape;
+            if (inShape && inShape[3] === 1) x = tf.image.rgbToGrayscale(x);
+            return TM.model.predict(x.expandDims(0));
+        });
+        values = await probs.data();
+        probs.dispose();
+    }
     const results = Array.from(values).map((v, i) => ({ label: TM.labels[i] || ('類別' + (i + 1)), conf: Math.round(v * 1000) / 10 }));
     let top = results[0];
     results.forEach(r => { if (r.conf > top.conf) top = r; });
-    TM.last = { cam, results, top, time: Prog.simTime };
-    (cam === 'down' ? $('feedDownAI') : $('feedFrontAI')).textContent = `🧠 ${top.label} ${top.conf.toFixed(0)}%`;
+    TM.last = { cam, results, top, pose, time: Prog.simTime };
+    if (pose) { TM.poseByCam = { [cam]: pose }; drawYoloOverlay(cam); drawYoloOverlay(cam === 'down' ? 'front' : 'down'); }
+    (cam === 'down' ? $('feedDownAI') : $('feedFrontAI')).textContent = `🧠 ${top.label} ${top.conf.toFixed(0)}%` + (pose && pose.score < 30 ? '（沒看到人）' : '');
     renderTMBars();
     return TM.last;
 }
+function tmPoseClear() { TM.poseByCam = {}; drawYoloOverlay('front'); drawYoloOverlay('down'); }
 function renderTMBars() {
     const L = TM.last, box = $('tmResult');
     box.innerHTML = '';
@@ -4599,6 +4692,14 @@ function drawYoloOverlay(cam) {
     const g = cv.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
+    const P = TM.poseByCam && TM.poseByCam[cam];
+    if (P && P.score >= 30) {
+        const px = w / P.imgW, py = h / P.imgH, ok = k => P.keypoints[k].score >= 30;
+        g.lineWidth = 2; g.strokeStyle = 'rgba(250,204,21,.95)';
+        POSE_EDGES.forEach(([a, b]) => { if (ok(a) && ok(b)) { g.beginPath(); g.moveTo(P.keypoints[a].x * px, P.keypoints[a].y * py); g.lineTo(P.keypoints[b].x * px, P.keypoints[b].y * py); g.stroke(); } });
+        g.fillStyle = '#f43f5e';
+        P.keypoints.forEach((kp, k) => { if (ok(k)) { g.beginPath(); g.arc(kp.x * px, kp.y * py, 2.5, 0, Math.PI * 2); g.fill(); } });
+    }
     const L = YOLO.byCam[cam];
     if (!L) return;
     const sx = w / L.imgW, sy = h / L.imgH;
