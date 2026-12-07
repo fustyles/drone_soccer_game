@@ -4425,7 +4425,7 @@ function updateFpvCam() {
     const fov = a >= 4 / 3 ? 78 : 2 * Math.atan(Math.tan(39 * Math.PI / 180) * (4 / 3) / a) * 180 / Math.PI;
     if (Math.abs(fpvCam.aspect - a) > 1e-4 || Math.abs(fpvCam.fov - fov) > 1e-3) { fpvCam.aspect = a; fpvCam.fov = Math.min(fov, 120); fpvCam.updateProjectionMatrix(); }
 }
-// 自由視角：鏡頭拉進網籠內，放在無人機斜後上方 1.2 公尺；之後可用滑鼠拖曳旋轉、滾輪拉近拉遠，鏡頭會跟著無人機移動
+// 自由視角：鏡頭拉進網籠內，放在無人機斜後方約 1.5 公尺、只比無人機高一點（接近平視，不會變成往下看地板）；之後可用滑鼠拖曳旋轉、滾輪拉近拉遠，鏡頭會跟著無人機移動
 const CAGE_IN = 0.08;
 function clampInCage(v) {
     v.x = clamp(v.x, -FIELD_W / 2 + CAGE_IN, FIELD_W / 2 - CAGE_IN);
@@ -4435,10 +4435,10 @@ function clampInCage(v) {
 }
 const _freeLast = new THREE.Vector3();
 function enterFreeCam() {
-    orbitControls.target.copy(drone.position);
-    _v1.set(0.55, 0.55, -1.0).applyAxisAngle(_v2.set(0, 1, 0), drone.rotation.y).add(drone.position);
+    orbitControls.target.copy(drone.position).y += 0.12;            // 看向無人機稍上方，地平線大約在畫面中間
+    _v1.set(0.45, 0.22, -1.45).applyAxisAngle(_v2.set(0, 1, 0), drone.rotation.y).add(drone.position);
     camera.position.copy(clampInCage(_v1));
-    camera.lookAt(drone.position);
+    camera.lookAt(orbitControls.target);
     _freeLast.copy(drone.position);
     orbitControls.update();
 }
