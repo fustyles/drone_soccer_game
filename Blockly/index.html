@@ -215,6 +215,14 @@
         #compassDir { font-size: 11px; color: #9d4b76; }
 
         /* 機上鏡頭輔助畫面：框內透明，3D 畫布在這個位置另外繪製鏡頭影像 */
+        /* 計時器面板：工作區有計時器積木時才顯示 */
+        #timerPanel { position: absolute; left: 10px; top: 92px; z-index: 6; display: flex; align-items: center; gap: 8px; padding: 6px 12px; pointer-events: none; }
+        #timerPanel[hidden] { display: none; }
+        #timerPanel .tp-ic { font-size: 18px; }
+        #timerVal { font-size: 26px; font-weight: 800; color: #9d174d; letter-spacing: .02em; min-width: 7.2ch; font-variant-numeric: tabular-nums; }
+        #timerState { font: 700 11px/18px system-ui, sans-serif; padding: 0 8px; border-radius: 999px; background: #e5e7eb; color: #374151; }
+        #timerPanel.run #timerState { background: #16a34a; color: #fff; }
+        #timerPanel.stop #timerState { background: #dc2626; color: #fff; }
         /* FPV：主畫面改成前鏡頭第一人稱 */
         #fpvOv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; display: none; }
         #fpvHud { position: absolute; inset: 0; pointer-events: none; z-index: 2; display: none; }
@@ -399,6 +407,7 @@
     <section id="simPane">
         <div id="canvas-container"></div>
         <canvas id="fpvOv"></canvas>
+        <div id="timerPanel" class="glass" hidden><span class="tp-ic">⏱</span><span id="timerVal" class="tech-font">00:00.00</span><span id="timerState">待命</span></div>
         <div id="fpvHud"><span class="fpv-tag">FPV 前鏡頭</span><span class="fpv-cross"></span></div>
 
         <div class="hud-top">
@@ -2582,9 +2591,41 @@ function failOnCollision(key) {
 }
 function clearCollisions() { COLL.flag = false; COLL.last = null; COLL.count = 0; }
 
+// ---------------- 計時器（以模擬時間計算，精準到 0.01 秒）----------------
+//   state：idle 待命、run 計時中、stop 已停止（可再「繼續」）；時間只在 run 時累加
+//   開始／停止／繼續的時間點取「積木真正接著執行的那一刻」（等待類積木在物理子步進中結束的模擬時間），
+//   不受畫面更新頻率影響：等待 1.5 秒後停止，就是 1.50 秒
+const TIMER = {
+    state: 'idle', acc: 0, startAt: 0, shown: '',
+    now() { return (Prog.resumeAt != null && Prog.resumeAt >= Prog.frameT0) ? Prog.resumeAt : Prog.simTime; },
+    elapsed(live) { return this.acc + (this.state === 'run' ? (live ? Prog.simTime : this.now()) - this.startAt : 0); },
+    value() { return Math.round(this.elapsed(false) * 100) / 100; },
+    reset() { this.state = 'idle'; this.acc = 0; },
+    get t() { return Math.max(0, this.elapsed(true)); },
+    text() { const c = Math.floor(this.t * 100 + 1e-6), m = Math.floor(c / 6000), sec = Math.floor(c / 100) % 60, cs = c % 100; return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}.${String(cs).padStart(2, '0')}`; }
+};
+const TIMER_STATE_TEXT = { idle: '待命', run: '計時中', stop: '已停止' };
+function timerRender(force) {
+    const el = $('timerPanel'); if (!el || el.hidden) return;
+    const s = TIMER.text() + TIMER.state;
+    if (!force && s === TIMER.shown) return;
+    TIMER.shown = s;
+    $('timerVal').textContent = TIMER.text();
+    $('timerState').textContent = TIMER_STATE_TEXT[TIMER.state];
+    el.className = 'glass ' + TIMER.state;
+}
+// 工作區有（未停用的）計時器積木時才顯示計時面板
+function timerPanelUpdate() {
+    if (!ws) return;
+    const use = ws.getAllBlocks(false).some(b => /^timer_/.test(b.type) && b.isEnabled());
+    $('timerPanel').hidden = !use;
+    if (use) timerRender(true);
+}
+
 // 一個畫面格的模擬：固定子步進（見 MOTOR.subSteps）
 function simStep(delta) {
     const n = MOTOR.subSteps(delta), h = delta / n;
+    Prog.frameT0 = Prog.simTime;   // 這一格開始時的模擬時間（計時器判斷積木接續執行的時間點用）
     for (let i = 0; i < n; i++) {
         MOTOR.apply(drone);
         fcStep(h);
@@ -2626,10 +2667,11 @@ function taskStep(h) {
         t.elapsed += h;
         let done = false;
         try { done = t.update(h); } catch (e) { Prog.tasks.delete(t); t.reject(e); continue; }
-        if (done) { Prog.tasks.delete(t); t.resolve(t.result); }
+        if (done) { Prog.tasks.delete(t); Prog.resumeAt = Prog.simTime; t.resolve(t.result); }
         else if (t.timeout && t.elapsed > t.timeout) {
             Prog.tasks.delete(t);
             log(`⚠ 「${t.name}」超過 ${t.timeout.toFixed(0)} 秒未完成，自動跳到下一個積木`, 'err');
+            Prog.resumeAt = Prog.simTime;
             t.resolve(t.result);
         }
     }
@@ -2652,7 +2694,9 @@ function runTask(task) {
     task.owner = Prog.cur || null;
     if (task.kind === 'drone') takeOverDrone(task.owner);
     return new Promise((resolve, reject) => {
-        task.resolve = resolve; task.reject = reject; task.elapsed = 0;
+        task.resolve = resolve; task.reject = reject;
+        // 純等待：從積木真正接著執行的那一刻起算（扣掉同一畫面格裡已經過去的子步進），讓「等待 1.5 秒」剛好 1.5 秒
+        task.elapsed = task.kind === 'wait' ? Math.max(0, Prog.simTime - TIMER.now()) : 0;
         Prog.tasks.add(task);
         if (task.start) task.start();
     });
@@ -3052,6 +3096,19 @@ const api = {
         const r = ImageObjects.placeBox({ name, x, y, z, w, h, d, color, heading, collide: collide !== 'no' });
         log(`🧊 放置 3D 立方體「${name}」：(${num(x, 0).toFixed(2)}, ${num(y, 0).toFixed(2)})，離地 ${num(z, 0).toFixed(2)} m，長 ${r.d.toFixed(2)} × 寬 ${r.w.toFixed(2)} × 高 ${r.h.toFixed(2)} m${collide === 'no' ? '（不碰撞）' : ''}`, 'info');
     },
+    timer(cmd) {
+        if (Prog.abort) throw new StopSignal();
+        const T = TIMER, v = () => T.value().toFixed(2);
+        if (cmd === 'start') { T.acc = 0; T.startAt = T.now(); T.state = 'run'; log('⏱ 計時器開始', 'info'); }
+        else if (cmd === 'stop') { if (T.state === 'run') { T.acc += T.now() - T.startAt; T.state = 'stop'; log(`⏱ 計時器停止：${v()} 秒`, 'ok'); } }
+        else if (cmd === 'resume') {
+            if (T.state === 'stop') { T.startAt = T.now(); T.state = 'run'; log(`⏱ 計時器繼續（從 ${v()} 秒接著計）`, 'info'); }
+            else if (T.state === 'idle') log('⚠ 計時器還沒開始，「繼續」不會有動作（請先用「計時器 開始」）', 'err');
+        }
+        timerRender(true);
+    },
+    timerValue() { return TIMER.value(); },
+    timerIs(st) { return TIMER.state === st; },
     placeBall(name, x, y, z, w, h, d, color, heading, collide) {
         if (Prog.abort) throw new StopSignal();
         const r = ImageObjects.placeBall({ name, x, y, z, w, h, d, color, heading, collide: collide !== 'no' });
@@ -3301,6 +3358,11 @@ function defineBlocks() {
         { type: 'coll_clear', message0: '清除碰撞旗標', previousStatement: null, nextStatement: null, colour: C_COLL, tooltip: '把「發生碰撞？」設回否（保留最近一次碰撞的資料與累計次數）' },
         // 設定
         { type: 'drone_motor', message0: '設定馬達 %1 速度檔 %2', args0: [{ type: 'field_dropdown', name: 'TYPE', options: [['有刷', 'brushed'], ['無刷', 'brushless']] }, { type: 'field_dropdown', name: 'GEAR', options: [['低速', '0'], ['中速', '1'], ['高速', '2']] }], previousStatement: null, nextStatement: null, colour: C_SET, tooltip: '取代鍵盤 B／G。更換馬達類型需在地面（換電池），檔位空中也可切換' },
+        { type: 'timer_ctrl', message0: '計時器 %1', args0: [{ type: 'field_dropdown', name: 'CMD', options: [['開始', 'start'], ['停止', 'stop'], ['繼續', 'resume']] }],
+          previousStatement: null, nextStatement: null, colour: C_SET,
+          tooltip: '控制畫面上的計時器（工作區有計時器積木時，3D 畫面左上方會出現計時面板）。開始：從 00:00.00 開始計時；停止：停住時間（面板保留這個時間）；繼續：從停止的時間接著計。以模擬時間計算，顯示到 0.01 秒；每次執行程式會自動歸零，程式結束時若還在計時會自動停止' },
+        { type: 'timer_value', message0: '計時器的時間（秒）', output: 'Number', colour: C_SET, tooltip: '目前計時器的時間，單位秒，到小數第 2 位（0.01 秒），例如 12.34' },
+        { type: 'timer_is', message0: '計時器 %1 ？', args0: [{ type: 'field_dropdown', name: 'ST', options: [['計時中', 'run'], ['已停止', 'stop'], ['待命（未開始）', 'idle']] }], output: 'Boolean', colour: C_SET, tooltip: '計時器目前的狀態' },
         { type: 'drone_say', message0: '顯示訊息 %1', args0: [{ type: 'input_value', name: 'TEXT' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_SET, tooltip: '在畫面與記錄區顯示文字或數值' }
     ]);
 }
@@ -3530,6 +3592,9 @@ function defineGenerators() {
     F.image_builtin = b => { const it = BUILTIN_IMAGES()[b.getFieldValue('PIC')] || BUILTIN_IMAGES().frans;
         return `await api.placeImage(${JSON.stringify(it.data)}, ${tv(b, 'NAME', "'圖片物件'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'W', 0)}, ${v(b, 'H', 0)}, ${v(b, 'HDG', 180)}, ${q(b.getFieldValue('COLLIDE'))}, ${v(b, 'T', 0.2)}, ${it.size || 0}, ${it.flat ? 'true' : 'false'}, ${it.height || 0});\n`; };
     F.shape_number = b => `await api.placeNumber(${tv(b, 'NAME', "'數字'")}, ${tv(b, 'NUM', "'1'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'H', 0.5)}, ${v(b, 'TH', 0.1)}, ${q(b.getFieldValue('COLOR'))}, ${v(b, 'HDG', 180)}, ${q(b.getFieldValue('COLLIDE'))});\n`;
+    F.timer_ctrl = b => `api.timer(${q(b.getFieldValue('CMD'))});\n`;
+    F.timer_value = () => ['api.timerValue()', O.FUNCTION_CALL];
+    F.timer_is = b => [`api.timerIs(${q(b.getFieldValue('ST'))})`, O.FUNCTION_CALL];
     F.shape_ball = b => `api.placeBall(${tv(b, 'NAME', "'圓球'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'W', 0.5)}, ${v(b, 'H', 0.5)}, ${v(b, 'D', 0.5)}, ${q(b.getFieldValue('COLOR'))}, ${v(b, 'HDG', 180)}, ${q(b.getFieldValue('COLLIDE'))});\n`;
     F.shape_box = b => `api.placeBox(${tv(b, 'NAME', "'立方體'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'W', 0.5)}, ${v(b, 'H', 0.5)}, ${v(b, 'D', 0.5)}, ${q(b.getFieldValue('COLOR'))}, ${v(b, 'HDG', 180)}, ${q(b.getFieldValue('COLLIDE'))});\n`;
     F.image_wait_exist = b => `await api.waitObject(${tv(b, 'NAME', "''")}, ${v(b, 'SEC', 0)});\n`;
@@ -3686,7 +3751,13 @@ const TOOLBOX = {
         ] },
         { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_SET}', categorystyle: 'drone_set_category', contents: [
             { kind: 'block', type: 'drone_motor' },
-            { kind: 'block', type: 'drone_say', inputs: { TEXT: TXT('哈囉') } }
+            { kind: 'block', type: 'drone_say', inputs: { TEXT: TXT('哈囉') } },
+            { kind: 'block', type: 'timer_ctrl', fields: { CMD: 'start' } },
+            { kind: 'block', type: 'timer_ctrl', fields: { CMD: 'stop' } },
+            { kind: 'block', type: 'timer_ctrl', fields: { CMD: 'resume' } },
+            { kind: 'block', type: 'timer_value' },
+            { kind: 'block', type: 'drone_say', inputs: { TEXT: { block: { type: 'text_join', extraState: { itemCount: 3 }, inputs: { ADD0: TXT('用時 '), ADD1: { block: { type: 'timer_value' } }, ADD2: TXT(' 秒') } } } } },
+            { kind: 'block', type: 'timer_is', fields: { ST: 'run' } }
         ] },
         { kind: 'CATEGORY', name: '%{BKY_CATLOGIC}', categorystyle: 'logic_category', contents: [
             { kind: 'block', type: 'controls_if' }, { kind: 'block', type: 'logic_compare' }, { kind: 'block', type: 'logic_operation' },
@@ -4275,10 +4346,12 @@ function initBlockly() {
     let saveTimer = null;
     ws.addChangeListener(e => {
         if (e.isUiEvent) return;
+        timerPanelUpdate();
         clearTimeout(saveTimer);
         saveTimer = setTimeout(() => { try { localStorage.setItem(STORE_KEY, JSON.stringify(Blockly.serialization.workspaces.save(ws))); } catch (err) { } }, 400);
     });
 
+    timerPanelUpdate();
     const sel = document.getElementById('selExample');
     Object.entries(EXAMPLES).sort((x, y) => parseInt(x[1].name) - parseInt(y[1].name)).forEach(([k, ex]) => { const o = document.createElement('option'); o.value = k; o.textContent = ex.name; sel.appendChild(o); });
     sel.addEventListener('change', () => { if (sel.value) loadExample(sel.value); sel.value = ''; sel.blur(); });
@@ -4367,6 +4440,7 @@ async function runProgram() {
     }
     releaseKeys(); kbActive = false; FC.stickX = FC.stickY = FC.stickYaw = FC.stickZ = 0;   // 鍵盤鎖定
     setRunUI(true);
+    TIMER.reset(); timerRender(true);   // 每次執行，計時器都從 00:00.00 待命開始
     log('▶ 開始執行', 'ok');
     const t0 = Prog.simTime;
     try {
@@ -4394,6 +4468,8 @@ async function runProgram() {
         }
         if (fail) setTimeout(() => showFailDialog(fail), 0);
         TM.poseByCam = {};
+        if (TIMER.state === 'run') { TIMER.acc += Prog.simTime - TIMER.startAt; TIMER.state = 'stop'; log(`⏱ 程式結束，計時器停止：${TIMER.value().toFixed(2)} 秒`, 'info'); }
+        timerRender(true);
         yoloClear();   // 程式結束（完成、停止或失敗）就清掉鏡頭畫面上的 YOLO 方框與姿態骨架
         if (!isGrounded()) { fcHold(); FC.altRamp = null; if (drone.autoFlightState === 'takingoff') drone.autoFlightState = 'none'; }
         else fcRelease();
@@ -4964,6 +5040,7 @@ window.DroneAPI = api;
 const $ = id => document.getElementById(id);
 const hudEls = {};
 function updateHUD() {
+    timerRender();
     if (!hudEls.ready) {
         ['telemetrySpeed', 'speedBar', 'telemetryAlt', 'altBar', 'telemetryThrottle', 'throttleBar', 'flightMode', 'compassVal', 'compassDir',
             'pitchAngle', 'rollAngle', 'telemetryXY', 'telemetryCoast', 'feedFrontInfo', 'feedDownInfo'].forEach(id => { hudEls[id] = $(id); });
