@@ -501,6 +501,16 @@ html.touch-device #gameClockPanel {
             </div>
             <p class="text-xs text-slate-400 leading-relaxed">先撥動兩支搖桿，確認畫面上的點跟著正確移動。方向不對時用下方的軸號、反向或對調按鈕調整；中心偏移時按「自動校正」，或在下方的校正範圍表直接設定最小值、中位、最大值。設定會自動記住。</p>
 
+            <div id="psRoleBar" class="flex flex-wrap items-center gap-3 rounded-xl bg-slate-950/40 p-3" style="border:1px solid rgba(251,191,36,.35)">
+                <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer" style="color:#fbbf24"><input type="checkbox" id="psCoachOn" style="width:16px;height:16px;accent-color:#fbbf24">教練機模式</label>
+                <div id="psRoleSeg" class="ps-seg" role="group" aria-label="設定對象">
+                    <button type="button" id="psRoleStu" aria-pressed="true">學員設定</button>
+                    <button type="button" id="psRoleCoach" aria-pressed="false">教練設定</button>
+                </div>
+                <label id="psDevWrap" for="psDevSel" class="flex items-center gap-1.5 text-xs text-slate-400">裝置 <select id="psDevSel" class="ps-sel"></select></label>
+                <span id="psRoleHint" class="text-[11px] text-slate-400 flex-1 min-w-[14rem]"></span>
+            </div>
+
             <div class="flex flex-wrap items-center gap-3 rounded-xl border border-slate-700/50 bg-slate-950/40 p-3">
                 <span class="text-xs text-slate-300 font-semibold">飛行模式</span>
                 <div class="ps-seg" role="group" aria-label="飛行模式">
@@ -608,6 +618,7 @@ html.touch-device #gameClockPanel {
 // 5. 粒子用 InstancedMesh 物件池：不論場上多少顆，都只要 1 次 draw call
 // 6. HUD 文字／class 內容沒變就不寫入 DOM，避免每格觸發樣式重算
 // 網址參數：?debug 顯示效能面板；?dynres=0 關閉動態畫質；?shadows=lite 一開始就關閉角落陰影
+// 7. 陰影暫時全部隱藏（SHADOWS_OFF）：場地地板上不顯示任何影子；網址加 ?shadows=on 可恢復原本的陰影
 // ============================================================
 window.PERF = (function () {
     'use strict';
@@ -615,6 +626,7 @@ window.PERF = (function () {
     const DEBUG = Q.has('debug');
     const DYNAMIC = Q.get('dynres') !== '0';
     const LITE_FORCED = Q.get('shadows') === 'lite';
+    const SHADOWS_OFF = Q.get('shadows') !== 'on';   // 暫時隱藏所有陰影（要恢復：把這行改成 false，或網址加 ?shadows=on）
     const PR_CAP = Math.min(window.devicePixelRatio || 1, 1.5);
     const STEPS = [PR_CAP, 1.25, 1].filter((v, i, a) => v <= PR_CAP && a.indexOf(v) === i).map(pr => ({ pr, lite: LITE_FORCED }));
     STEPS.push({ pr: 1, lite: true }, { pr: 0.75, lite: true });
@@ -705,6 +717,7 @@ window.PERF = (function () {
         // 換關卡時被移除的舊燈，從清單中拿掉（避免越換關清單越長）
         const alive = l => { let o = l; while (o) { if (o === scene) return true; o = o.parent; } return false; };
         [staticLights, dynamicLights].forEach(list => { for (let i = list.length - 1; i >= 0; i--) if (!alive(list[i])) list.splice(i, 1); });
+        if (SHADOWS_OFF) { scene.traverse(o => { if (o.isLight && o.castShadow) o.castShadow = false; }); return; }
         scene.traverse(o => {
             if (!o.isSpotLight || !o.castShadow || o.userData.perfClassified) return;
             o.userData.perfClassified = true;                                    // 換關卡新建的燈，下次重烤時才分類
@@ -1326,11 +1339,14 @@ window.GOAL_VIEW = (function () {
 //   · 起飛、降落、馬達、速度檔位兩人都能按（沿用原本的按鍵與按鈕）
 //   鍵盤版：學員用原本鍵位；教練用 G／V 升降、F／B 偏航、U／H 前後、Y／J 左右、N 接管
 //           （開啟教練機模式時，馬達／檔位改按 Shift+B／Shift+G，與鍵盤多人版相同）
-//   手把、藍牙控制板、序列埠控制板版：教練用第二支 USB 手把
+//   USB 手把版：在「搖桿設定」面板的「教練」頁指定教練手把並校正（可不指定）
+//   藍牙控制板、序列埠控制板版：在「搖桿設定」的「教練」頁連第二塊控制板（第二台藍牙／第二個序列埠），或改選 USB 手把；
+//           教練控制板送出第 5 個值為 1 時接管（例如「左X,左Y,右X,右Y,R1」按住 R1）；各版本都可按鍵盤 N 切換接管
 //   遊戲端整合：
 //     鍵盤版：COACH.setup({ kind: 'keyboard' })；每個物理步呼叫 COACH.mixKeys(keys, studentKeys)，
 //             觸控輸入在 COACH.owns(軸) 為 true 時不生效
-//     手把類：COACH.setup({ kind: 'pad' 或 'board', getStudentIndex, setStudentIndex, coachMap })；
+//     手把類：COACH.setup({ kind: 'pad' 或 'board', getStudentIndex, setStudentIndex, readSticks(教練裝置), openSetup(角色) })；
+//             控制板版另給 board：{ type: 'serial'|'ble', lineRe, student: { get, close, open }, baud, portLabel, bleOptions, bleFindChar, makeFeeder }
 //             pollGamepad() 讀完學員搖桿後呼叫 COACH.mixPad(gamepadInput, 是否暫停)
 // ============================================================
 const COACH = (function () {
@@ -1338,13 +1354,12 @@ const COACH = (function () {
     const AXIS_NAME = { alt: '高度', yaw: '偏航', pitch: '前後', roll: '左右' };
     const STORE_KEY = 'droneCoachMode1';
     const GRACE_MS = 400;          // 教練回中後延遲交還學員的時間
-    const PAD_DZ = 0.12;           // 教練手把死區
     const PAD_ACTIVE = 0.15;       // 教練搖桿超過此量視為介入
     const TAKEOVER_BUTTONS = [4, 5, 6, 7];   // 標準配置：LB、RB、LT、RT
     const KEY_MAP = { g: ['alt', 1], v: ['alt', -1], f: ['yaw', -1], b: ['yaw', 1], u: ['pitch', 1], h: ['pitch', -1], y: ['roll', -1], j: ['roll', 1] };
     const TAKEOVER_KEY = 'n';
 
-    let cfg = { kind: 'keyboard', notify: null, getStudentIndex: null, setStudentIndex: null, coachMap: null };
+    let cfg = { kind: 'keyboard', notify: null, getStudentIndex: null, setStudentIndex: null, readSticks: null, openSetup: null, board: null };
     let enabled = false;
     try { enabled = localStorage.getItem(STORE_KEY) === '1'; } catch (e) {}
 
@@ -1358,7 +1373,7 @@ const COACH = (function () {
     const stats = { count: 0, ms: 0 };
 
     function notify(t) { if (cfg.notify) cfg.notify(t); }
-    function takeover() { return enabled && (keyTakeover || padTakeover); }
+    function takeover() { return enabled && (keyTakeover || padTakeover || boardTakeover); }
     function owns(a) { return enabled && owner[a]; }
 
     // ---------------- 混控：決定每一軸聽誰的 ----------------
@@ -1405,11 +1420,12 @@ const COACH = (function () {
         return tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
     }
     function onKeyDown(e) {
-        if (!enabled || cfg.kind !== 'keyboard' || e.ctrlKey || e.altKey || e.metaKey || editable(e)) return;
+        if (!enabled || e.ctrlKey || e.altKey || e.metaKey || editable(e)) return;
         const k = (e.key || '').toLowerCase();
+        if (k === TAKEOVER_KEY && !e.shiftKey) { if (!e.repeat) { keyTakeover = !keyTakeover; update(); } return; }   // 各版本都可用 N 切換接管
+        if (cfg.kind !== 'keyboard') return;
         if (e.shiftKey && (k === 'b' || k === 'g')) return;   // Shift+B／Shift+G：馬達與檔位
         if (k in KEY_MAP) { keyDown[k] = true; e.preventDefault(); }
-        else if (k === TAKEOVER_KEY && !e.repeat) { keyTakeover = !keyTakeover; update(); }
     }
     function onKeyUp(e) {
         const k = (e.key || '').toLowerCase();
@@ -1417,27 +1433,31 @@ const COACH = (function () {
     }
     function clearKeys() { for (const k in keyDown) keyDown[k] = false; }
 
-    // ---------------- 手把類：教練用第二支 USB 手把 ----------------
-    function axis(p, i, inv) {
-        let v = (p.axes && p.axes[i]) || 0;
-        const m = Math.abs(v);
-        v = m < PAD_DZ ? 0 : Math.sign(v) * Math.min(1, (m - PAD_DZ) / (1 - PAD_DZ));
-        return inv ? -v : v;
-    }
+    // ---------------- 手把類：教練手把在「搖桿設定」面板指定（可不指定） ----------------
+    const COACH_PAD_KEY = 'droneCoachPad1';
+    try { const v = localStorage.getItem(COACH_PAD_KEY); if (v !== null && v !== '') coachIndex = +v; } catch (e) {}
     function padList() {
         try { return navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch (e) { return []; }
     }
     function studentIndex() { return cfg.kind === 'pad' && cfg.getStudentIndex ? cfg.getStudentIndex() : null; }
+    // 指定教練手把（null＝不使用）
+    function setCoachPad(i) {
+        coachIndex = (i === null || i === undefined || i === '') ? null : +i;
+        try { localStorage.setItem(COACH_PAD_KEY, coachIndex === null ? '' : String(coachIndex)); } catch (e) {}
+        renderPanel();
+    }
     function findCoachPad() {
-        if (cfg.kind === 'keyboard') return null;
-        const list = padList(), stu = studentIndex();
-        let p = coachIndex !== null ? list[coachIndex] : null;
-        if (p && (p.index === stu || p.connected === false)) p = null;
-        if (!p) for (const q of list) { if (q && q.connected !== false && q.index !== stu) { p = q; break; } }
-        coachIndex = p ? p.index : null;
-        coachPadName = p ? p.id : '';
-        if (p) coachPadSeen = true;
-        return p;
+        if (cfg.kind === 'keyboard' || coachIndex === null) { coachPadName = ''; return null; }
+        const p = padList()[coachIndex] || null;
+        const ok = p && p.connected !== false && p.index !== studentIndex();
+        coachPadName = ok ? p.id : '';
+        if (ok) coachPadSeen = true;
+        return ok ? p : null;
+    }
+    // 讀教練搖桿：用頁面的 readSticks 套上教練自己的軸對應、校正與死區
+    function applySticks(dev) {
+        const st = cfg.readSticks ? cfg.readSticks(dev) : [{ x: 0, y: 0 }, { x: 0, y: 0 }];
+        coach.yaw = st[0].x; coach.alt = st[0].y; coach.roll = st[1].x; coach.pitch = st[1].y;
     }
     function readCoachPad(blocked) {
         AXES.forEach(a => { coach[a] = 0; });
@@ -1445,21 +1465,264 @@ const COACH = (function () {
         if (!enabled) return null;
         const p = findCoachPad();
         if (!p || blocked) return p;
-        let L, R;
-        if (p.mapping === 'standard' || !cfg.coachMap) {
-            L = { x: axis(p, 0), y: -axis(p, 1) }; R = { x: axis(p, 2), y: -axis(p, 3) };
-        } else {
-            const m = cfg.coachMap();
-            L = { x: axis(p, m[0].x, m[0].xi), y: -axis(p, m[0].y, m[0].yi) };
-            R = { x: axis(p, m[1].x, m[1].xi), y: -axis(p, m[1].y, m[1].yi) };
-        }
-        coach.yaw = L.x; coach.alt = L.y; coach.roll = R.x; coach.pitch = R.y;
+        applySticks(p);
         padTakeover = TAKEOVER_BUTTONS.some(b => p.buttons[b] && (p.buttons[b].pressed || p.buttons[b].value > 0.5));
         return p;
     }
+    // ---------------- 控制板版：教練連第二塊控制板（序列埠／藍牙） ----------------
+    const BOARD_TIMEOUT_MS = 500;   // 超過 0.5 秒沒收到資料視為訊號中斷，教練輸入歸零
+    const BLE_COACH_KEY = 'droneCoachBle1';
+    const cb = { port: null, reader: null, loop: null, device: null, ch: null, onValue: null, closing: false, connecting: false,
+                 label: '', error: '', raw: null, btn: 0, lastAt: 0, retryTimer: null };
+    let boardTakeover = false;
+    function bc() { return cfg.board || null; }
+    function boardFresh() { return !!(cb.port || cb.device) && cb.lastAt > 0 && performance.now() - cb.lastAt < BOARD_TIMEOUT_MS; }
+    // 每行「左X,左Y,右X,右Y」（0～255）；第 5 個值為 1 時當作教練接管鍵
+    function boardLine(line) {
+        const b = bc();
+        const m = b && b.lineRe.exec(line);
+        if (!m) return;
+        const v = [+m[1], +m[2], +m[3], +m[4]];
+        if (v.some(n => n > 255)) return;
+        const extra = line.split(',')[4];
+        cb.raw = v;
+        cb.btn = extra !== undefined && +extra === 1 ? 1 : 0;
+        cb.lastAt = performance.now();
+    }
+    // X：0(左)～127(中)～255(右)；Y：0(上)～128(中)～255(下)；換成和學員虛擬手把相同的 -1～+1 原始值，校正由頁面處理
+    function bx(v) { return v >= 127 ? (v - 127) / 128 : (v - 127) / 127; }
+    function by(v) { return v >= 128 ? (v - 128) / 127 : (v - 128) / 128; }
+    const boardPad = { id: '教練控制板', index: -1, axes: [0, 0, 0, 0], buttons: [] };
+    function boardOpen() { return !!(cb.port || cb.device); }
+    function updateBoardPad() {
+        const v = cb.raw && boardFresh() ? cb.raw : [127, 128, 127, 128];
+        boardPad.axes[0] = bx(v[0]); boardPad.axes[1] = by(v[1]); boardPad.axes[2] = bx(v[2]); boardPad.axes[3] = by(v[3]);
+        boardPad.id = '教練控制板：' + (cb.label || '');
+        return boardPad;
+    }
+    function boardStatus() {
+        if (cb.connecting) return '連線中…';
+        if (!cb.port && !cb.device) return cb.error || '未連線';
+        if (cb.error) return `${cb.label}：${cb.error}`;
+        if (!cb.lastAt) return `${cb.label}：已連線，等待搖桿資料…`;
+        if (!boardFresh()) return `${cb.label}：訊號中斷（超過 0.5 秒沒收到資料）`;
+        return `${cb.label}：收到資料`;
+    }
+    function boardErr(t) { cb.error = t; renderPanel(); }
+
+    // 序列埠
+    async function serialLoop(port) {
+        const decoder = new TextDecoder();
+        let buf = '';
+        while (port.readable && !cb.closing) {
+            const reader = port.readable.getReader();
+            cb.reader = reader;
+            try {
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    buf += decoder.decode(value, { stream: true });
+                    let i;
+                    while ((i = buf.indexOf('\n')) >= 0) { boardLine(buf.slice(0, i)); buf = buf.slice(i + 1); }
+                    if (buf.length > 256) buf = '';   // 一直沒有換行，多半是鮑率錯誤造成的亂碼
+                }
+            } catch (e) {
+                // 雜訊造成的讀取錯誤可以繼續讀；拔掉 USB 時 port.readable 會變成 null，迴圈自然結束
+            } finally {
+                try { reader.releaseLock(); } catch (e) {}
+                cb.reader = null;
+            }
+        }
+    }
+    async function serialOpenCoach(port, quiet) {
+        const b = bc();
+        if (cb.port || cb.connecting) return false;
+        if (port === b.student.get()) { if (!quiet) boardErr('這個序列埠是學員的控制板，請選另一個'); return false; }
+        cb.connecting = true; cb.error = ''; renderPanel();
+        try { await port.open({ baudRate: b.baud(), bufferSize: 4096 }); }
+        catch (e) {
+            cb.connecting = false;
+            if (!quiet) boardErr(e && e.name === 'InvalidStateError'
+                ? '這個序列埠已被開啟（學員控制板、Arduino 序列埠監控視窗或其他分頁正在使用），請選另一個'
+                : '無法開啟序列埠：' + (e && e.message ? e.message : e));
+            else renderPanel();
+            return false;
+        }
+        cb.port = port; cb.closing = false; cb.connecting = false; cb.lastAt = 0; cb.raw = null; cb.error = '';
+        cb.label = b.portLabel ? b.portLabel(port) : '序列埠';
+        cb.loop = serialLoop(port).then(async () => {
+            if (cb.closing || cb.port !== port) return;
+            try { await port.close(); } catch (e) {}
+            cb.port = null;
+            cb.error = '教練控制板已中斷連線（USB 被拔除？）';
+            renderPanel();
+        });
+        notify('教練控制板序列埠已開啟');
+        renderPanel();
+        return true;
+    }
+    async function serialCloseCoach() {
+        const port = cb.port;
+        if (!port) return;
+        cb.closing = true;
+        try { if (cb.reader) await cb.reader.cancel(); } catch (e) {}
+        try { await cb.loop; } catch (e) {}
+        try { await port.close(); } catch (e) {}
+        cb.port = null; cb.closing = false; cb.error = ''; cb.lastAt = 0; cb.raw = null;
+        renderPanel();
+    }
+    async function serialRequestCoach() {
+        if (!navigator.serial) { boardErr('這個瀏覽器不支援序列埠，請用電腦版 Chrome 或 Edge'); return; }
+        let port;
+        try { port = await navigator.serial.requestPort(); }
+        catch (e) { if (!(e && e.name === 'NotFoundError')) boardErr('無法選擇序列埠：' + (e && e.message ? e.message : e)); return; }
+        await serialOpenCoach(port, false);
+    }
+    // 已授權過、目前沒有被開啟、也不是學員用的序列埠，自動接成教練控制板（學員控制板要先連上）
+    function serialAutoCoach() {
+        const b = bc();
+        if (!enabled || cb.port || cb.connecting || !navigator.serial) return;
+        navigator.serial.getPorts().then(ports => {
+            const stu = b.student.get();
+            if (!stu) return;
+            const p = ports.find(q => q !== stu && !q.readable);
+            if (p) serialOpenCoach(p, true);
+        }).catch(() => {});
+    }
+
+    // 藍牙
+    async function bleConnectCoach(device) {
+        const b = bc();
+        cb.connecting = true; renderPanel();
+        try {
+            const server = await device.gatt.connect();
+            const found = await b.bleFindChar(server);
+            if (!found) throw new Error('這台裝置沒有支援的藍牙透傳服務');
+            if (cb.device !== device || cb.closing) { try { device.gatt.disconnect(); } catch (e) {} return false; }
+            const feed = b.makeFeeder(boardLine);
+            cb.ch = found.ch;
+            cb.onValue = ev => feed(ev.target.value);
+            found.ch.addEventListener('characteristicvaluechanged', cb.onValue);
+            await found.ch.startNotifications();
+            cb.connecting = false; cb.error = ''; cb.lastAt = 0; cb.raw = null;
+            renderPanel();
+            return true;
+        } catch (e) {
+            cb.connecting = false;
+            cb.error = '連線失敗：' + (e && e.message ? e.message : e);
+            renderPanel();
+            return false;
+        }
+    }
+    function bleDetachCoach() {
+        if (cb.ch && cb.onValue) { try { cb.ch.removeEventListener('characteristicvaluechanged', cb.onValue); } catch (e) {} }
+        cb.ch = null; cb.onValue = null;
+    }
+    function bleRetryCoach(device) {
+        clearTimeout(cb.retryTimer);
+        cb.retryTimer = setTimeout(async () => {
+            if (cb.device !== device || cb.closing || !enabled) return;
+            if (!(await bleConnectCoach(device)) && cb.device === device) bleRetryCoach(device);
+        }, 2000);
+    }
+    async function bleAdoptCoach(device, quiet) {
+        const b = bc();
+        if (cb.device) return false;
+        if (device === b.student.get()) { if (!quiet) boardErr('這台是學員的藍牙控制板，請選另一台'); return false; }
+        cb.device = device; cb.closing = false; cb.label = device.name || '未命名藍牙裝置';
+        if (!device.__droneCoachHooked) {
+            device.__droneCoachHooked = true;
+            device.addEventListener('gattserverdisconnected', () => {
+                if (cb.device !== device || cb.closing) return;
+                bleDetachCoach();
+                cb.error = '連線中斷，正在自動重新連線…';
+                renderPanel();
+                bleRetryCoach(device);
+            });
+        }
+        try { localStorage.setItem(BLE_COACH_KEY, device.id); } catch (e) {}
+        const ok = await bleConnectCoach(device);
+        if (ok) notify('教練藍牙控制板已連線');
+        else if (quiet) bleRetryCoach(device);
+        else { cb.device = null; renderPanel(); }
+        return ok;
+    }
+    async function bleCloseCoach() {
+        const device = cb.device;
+        if (!device) return;
+        cb.closing = true;
+        clearTimeout(cb.retryTimer);
+        try { if (cb.ch) await cb.ch.stopNotifications(); } catch (e) {}
+        bleDetachCoach();
+        try { if (device.gatt.connected) device.gatt.disconnect(); } catch (e) {}
+        cb.device = null; cb.closing = false; cb.connecting = false; cb.error = ''; cb.lastAt = 0; cb.raw = null;
+        renderPanel();
+    }
+    async function bleRequestCoach() {
+        if (!navigator.bluetooth) { boardErr('這個瀏覽器不支援 Web Bluetooth，請用 Chrome 或 Edge'); return; }
+        let device;
+        try { device = await navigator.bluetooth.requestDevice(bc().bleOptions()); }
+        catch (e) { if (!(e && e.name === 'NotFoundError')) boardErr('無法選擇藍牙裝置：' + (e && e.message ? e.message : e)); return; }
+        await bleAdoptCoach(device, false);
+    }
+    // 開網頁時接回上次的教練藍牙控制板（瀏覽器支援 getDevices 時）
+    function bleAutoCoach() {
+        if (!enabled || cb.device || !navigator.bluetooth || typeof navigator.bluetooth.getDevices !== 'function') return;
+        let last = null;
+        try { last = localStorage.getItem(BLE_COACH_KEY); } catch (e) {}
+        if (!last) return;
+        navigator.bluetooth.getDevices().then(devices => {
+            const d = devices.find(x => x.id === last);
+            if (d && d !== bc().student.get()) bleAdoptCoach(d, true);
+        }).catch(() => {});
+    }
+
+    function boardConnect() { const b = bc(); if (!b) return; if (b.type === 'serial') serialRequestCoach(); else bleRequestCoach(); }
+    function boardClose() { const b = bc(); if (!b) return Promise.resolve(); return b.type === 'serial' ? serialCloseCoach() : bleCloseCoach(); }
+    function boardAuto() { const b = bc(); if (!b) return; if (b.type === 'serial') serialAutoCoach(); else bleAutoCoach(); }
+    // 對調學員與教練控制板：兩邊都先中斷，再交換重新連上（不用重新選裝置）
+    async function swapBoards() {
+        const b = bc();
+        const stu = b && b.student.get(), co = b && (b.type === 'serial' ? cb.port : cb.device);
+        if (!stu || !co) { notify('需要學員與教練兩塊控制板都連線才能對調'); return; }
+        await boardClose();
+        await b.student.close();
+        await b.student.open(co);
+        if (b.type === 'serial') await serialOpenCoach(stu, false); else await bleAdoptCoach(stu, false);
+        notify('已對調學員與教練控制板');
+    }
+
+    // 讀教練輸入：控制板版優先用教練控制板，沒有時改用 USB 手把
+    function readCoach(blocked) {
+        boardTakeover = false;
+        if (enabled && cfg.kind === 'board' && boardFresh()) {
+            AXES.forEach(a => { coach[a] = 0; });
+            padTakeover = false;
+            if (!blocked) {
+                applySticks(updateBoardPad());
+                boardTakeover = cb.btn === 1;
+            }
+            return 'board';
+        }
+        return readCoachPad(blocked) ? 'pad' : null;
+    }
+
+    // 搖桿設定面板「教練」頁監看的裝置：教練控制板（有連線時）或指定的教練手把
+    function device() {
+        if (!enabled) return null;
+        if (cfg.kind === 'board' && boardOpen()) return updateBoardPad();
+        return findCoachPad();
+    }
+    function deviceStatus() {
+        if (cfg.kind === 'board' && boardOpen()) return '教練控制板 · ' + boardStatus();
+        const p = findCoachPad();
+        if (p) return '教練手把 · ' + p.id;
+        return cfg.kind === 'board' ? '教練：尚未連接控制板或選擇 USB 手把（可不設定）' : '教練：尚未選擇手把（可不設定）';
+    }
+
     // gi：遊戲物理讀取的手把輸入 { connected, lx, ly, rx, ry }（已填入學員搖桿）；blocked：設定面板開啟中
     function mixPad(gi, blocked) {
-        const p = readCoachPad(blocked);
+        const p = readCoach(blocked);
         update();
         if (!enabled) return;
         if (owner.alt) gi.ly = coach.alt;
@@ -1470,16 +1733,6 @@ const COACH = (function () {
     }
     // 學員手把自動挑選時，略過教練手把
     function isCoachPad(q) { return enabled && cfg.kind === 'pad' && q && q.index === coachIndex; }
-    function swapPads() {
-        if (cfg.kind !== 'pad' || !cfg.setStudentIndex) return;
-        const stu = studentIndex();
-        if (coachIndex === null || stu === null) { notify('需要接上兩支手把才能對調'); return; }
-        const c = coachIndex;
-        coachIndex = stu;
-        cfg.setStudentIndex(c);
-        notify('已對調學員與教練手把');
-        renderPanel();
-    }
 
     // ---------------- 開關 ----------------
     function setEnabled(on) {
@@ -1489,6 +1742,7 @@ const COACH = (function () {
         clearKeys();
         AXES.forEach(a => { coach[a] = 0; owner[a] = false; });
         if (cfg.kind === 'keyboard' && typeof MOTOR !== 'undefined' && MOTOR.setShiftKeys) MOTOR.setShiftKeys(enabled);
+        if (cfg.kind === 'board') { if (enabled) boardAuto(); else boardClose(); }
         update();
         refreshButton();
         renderPanel();
@@ -1506,7 +1760,8 @@ const COACH = (function () {
     }
     function state() {
         if (!enabled) return { key: 'off' };
-        if (cfg.kind !== 'keyboard' && coachIndex === null) return { key: 'wait', text: '教練機模式 · 未偵測到教練手把', color: C.muted };
+        if (cfg.kind !== 'keyboard' && coachIndex === null && !boardFresh())
+            return { key: 'wait', text: cfg.kind === 'board' ? '教練機模式 · 未連接教練控制板或手把' : '教練機模式 · 未偵測到教練手把', color: C.muted };
         if (takeover()) return { key: 'take', text: '教練接管', color: C.take };
         const ax = AXES.filter(a => owner[a]);
         if (ax.length) return { key: 'axes' + ax.join(), text: '教練介入：' + ax.map(a => AXIS_NAME[a]).join('、'), color: C.coach };
@@ -1539,14 +1794,13 @@ const COACH = (function () {
                 row('教練接管', 'N 切換（再按一次放開）') +
                 row('馬達／檔位', enabled ? 'Shift+B／Shift+G（B、G 是教練鍵）' : 'B／G（開啟教練機模式後改為 Shift+B／Shift+G）');
         } else {
-            const list = padList(), stu = studentIndex();
-            const name = (p) => p ? p.id.replace(/\s*\(.*$/, '').slice(0, 40) : '';
-            const sp = cfg.kind === 'pad' ? (stu !== null && list[stu] ? name(list[stu]) : '未連線') : (cfg.kind === 'board' ? '控制板（藍牙／序列埠）' : '');
-            const cp = coachIndex !== null && list[coachIndex] ? name(list[coachIndex]) : '未偵測到：接上第二支 USB 手把後按任一按鍵';
-            dev = `<div style="margin-top:10px;font-weight:700;color:#e2e8f0">裝置分配</div>` +
-                row('學員', sp) + row('教練手把', cp) +
-                row('教練接管', '按住 LB／RB／LT／RT 任一鍵') +
-                (cfg.kind === 'pad' ? `<button type="button" data-coach-swap style="margin-top:6px;padding:4px 10px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;cursor:pointer">對調學員／教練手把</button>` : '');
+            const btnCss = 'margin-top:6px;padding:4px 10px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;cursor:pointer';
+            dev = `<div style="margin-top:10px;font-weight:700;color:#e2e8f0">裝置</div>` +
+                row('學員', cfg.kind === 'board' ? '控制板（搖桿設定「學員」頁）' : '搖桿設定「學員」頁選的手把') +
+                row('教練', `<span data-coach-dev>${enabled ? deviceStatus() : '開啟教練機模式後設定'}</span>`) +
+                row('教練接管', (cfg.kind === 'board' ? '教練控制板送出第 5 個值為 1（例如按住 R1）、' : '') + 'USB 手把按住 LB／RB／LT／RT，或按鍵盤 N 切換') +
+                `<div style="margin-top:4px">教練的裝置在「搖桿設定」面板的「教練」頁選擇與校正，也可以不設定（只用鍵盤 N 接管）。</div>` +
+                (cfg.openSetup ? `<button type="button" data-coach-setup style="${btnCss}">開啟搖桿設定（教練）</button>` : '');
         }
         const s = state();
         const html =
@@ -1563,6 +1817,7 @@ const COACH = (function () {
             `<div style="margin-top:4px">教練介入 ${stats.count} 次，共 ${fmtTime(stats.ms)} ` +
             `<button type="button" data-coach-reset style="margin-left:6px;padding:2px 8px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#94a3b8;cursor:pointer">歸零</button></div>`;
         if (body.innerHTML !== html) body.innerHTML = html;
+
     }
     let panelTimer = null;
     function openPanel() {
@@ -1597,7 +1852,7 @@ const COACH = (function () {
         panel.addEventListener('click', (ev) => {
             const t = ev.target;
             if (t === panel || t.closest('[data-coach-close]')) closePanel();
-            else if (t.closest('[data-coach-swap]')) swapPads();
+            else if (t.closest('[data-coach-setup]')) { closePanel(); if (cfg.openSetup) cfg.openSetup('coach'); }
             else if (t.closest('[data-coach-reset]')) { stats.count = 0; stats.ms = 0; renderPanel(); }
             ev.stopPropagation();
         });
@@ -1619,17 +1874,28 @@ const COACH = (function () {
 
     function setup(options) {
         cfg = Object.assign(cfg, options || {});
+        window.addEventListener('keydown', onKeyDown, true);
         if (cfg.kind === 'keyboard') {
-            window.addEventListener('keydown', onKeyDown, true);
             window.addEventListener('keyup', onKeyUp, true);
             window.addEventListener('blur', clearKeys);
             if (enabled && typeof MOTOR !== 'undefined' && MOTOR.setShiftKeys) MOTOR.setShiftKeys(true);
+        }
+        if (cfg.kind === 'board' && cfg.board) {
+            // 學員控制板先自動接回，之後才接教練控制板
+            setTimeout(boardAuto, 1500);
+            if (cfg.board.type === 'serial' && navigator.serial) {
+                navigator.serial.addEventListener('connect', () => setTimeout(boardAuto, 600));
+            }
         }
         const run = () => setTimeout(initUI, 0);
         if (document.readyState === 'complete') run(); else window.addEventListener('load', run);
     }
 
-    return { setup, mixKeys, mixPad, owns, isCoachPad, setEnabled, swapPads, get enabled() { return enabled; }, stats };
+    return {
+        setup, mixKeys, mixPad, owns, isCoachPad, setEnabled, setCoachPad, device, deviceStatus,
+        swapBoards, boardConnect, boardClose, boardOpen, boardStatus, boardLine, padList,
+        get coachPadIndex() { return coachIndex; }, get enabled() { return enabled; }, stats,
+    };
 })();
     </script>
     <!-- shared:coach:end -->
@@ -2035,33 +2301,41 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
         // 預設：左搖桿 左右=軸4、上下=軸2；右搖桿 軸0/1。RC 模擬器線往上推回報正值，所以 Y 軸預設反向。
         const PAD_DEFAULT_MAP = [{ x: 4, y: 2, xi: false, yi: true }, { x: 0, y: 1, xi: false, yi: true }];
         const PAD_MAP_KEY = 'stickmap4', PAD_CAL_KEY = 'stickcal1', PAD_DZ_KEY = 'stickdz1';
-        const padCfg = { map: PAD_DEFAULT_MAP.map(m => ({ ...m })), cal: {}, dz: 0.03 };
-        try {
-            const m = JSON.parse(localStorage.getItem(PAD_MAP_KEY));
-            if (Array.isArray(m) && m.length === 2) padCfg.map = m.map((v, i) => ({ ...PAD_DEFAULT_MAP[i], ...v }));
-        } catch (e) {}
-        try { padCfg.cal = JSON.parse(localStorage.getItem(PAD_CAL_KEY)) || {}; } catch (e) { padCfg.cal = {}; }
-        try { const d = parseFloat(localStorage.getItem(PAD_DZ_KEY)); if (!isNaN(d)) padCfg.dz = d; } catch (e) {}
-        function savePadMap() { try { localStorage.setItem(PAD_MAP_KEY, JSON.stringify(padCfg.map)); } catch (e) {} }
-        function savePadCal() { try { localStorage.setItem(PAD_CAL_KEY, JSON.stringify(padCfg.cal)); } catch (e) {} }
-        function savePadDz() { try { localStorage.setItem(PAD_DZ_KEY, String(padCfg.dz)); } catch (e) {} }
+        // 學員與教練各一組設定（軸對應、校正、死區）；教練的儲存鍵加上 coach_ 前綴（教練機模式用）
+        function loadPadCfg(prefix) {
+            const c = { map: PAD_DEFAULT_MAP.map(m => ({ ...m })), cal: {}, dz: 0.03 };
+            try {
+                const m = JSON.parse(localStorage.getItem(prefix + PAD_MAP_KEY));
+                if (Array.isArray(m) && m.length === 2) c.map = m.map((v, i) => ({ ...PAD_DEFAULT_MAP[i], ...v }));
+            } catch (e) {}
+            try { c.cal = JSON.parse(localStorage.getItem(prefix + PAD_CAL_KEY)) || {}; } catch (e) { c.cal = {}; }
+            try { const d = parseFloat(localStorage.getItem(prefix + PAD_DZ_KEY)); if (!isNaN(d)) c.dz = d; } catch (e) {}
+            return c;
+        }
+        const studentPadCfg = loadPadCfg(''), coachPadCfg = loadPadCfg('coach_');
+        // 搖桿設定面板目前編輯的那一組；遊戲進行中一律是學員
+        let padCfg = studentPadCfg;
+        const padKey = k => (padCfg === coachPadCfg ? 'coach_' : '') + k;
+        function savePadMap() { try { localStorage.setItem(padKey(PAD_MAP_KEY), JSON.stringify(padCfg.map)); } catch (e) {} }
+        function savePadCal() { try { localStorage.setItem(padKey(PAD_CAL_KEY), JSON.stringify(padCfg.cal)); } catch (e) {} }
+        function savePadDz() { try { localStorage.setItem(padKey(PAD_DZ_KEY), String(padCfg.dz)); } catch (e) {} }
 
         // 校正：把該軸的中心值對到 0、最小/最大值拉到 ±1，再扣掉中央死區
-        function padApplyCal(axis, v) {
-            const c = padCfg.cal[axis];
+        function padApplyCal(axis, v, pc = padCfg) {
+            const c = pc.cal[axis];
             let out = v;
             if (c) {
                 const lo = c.center - c.min, hi = c.max - c.center, d = v - c.center;
                 if (d < 0 && lo > 0.05) out = d / lo; else if (d >= 0 && hi > 0.05) out = d / hi; else out = d;
             }
             out = Math.max(-1, Math.min(1, out));
-            const m = Math.abs(out), dz = padCfg.dz;
+            const m = Math.abs(out), dz = pc.dz;
             return m < dz ? 0 : Math.sign(out) * (m - dz) / (1 - dz);
         }
         // 讀出兩支搖桿：x 右為正，y 上為正（數值 -1 ~ +1，已套用校正與死區）
-        function readSticks(p) {
-            return padCfg.map.map(m => {
-                let x = padApplyCal(m.x, p.axes[m.x] ?? 0), y = padApplyCal(m.y, p.axes[m.y] ?? 0);
+        function readSticks(p, pc = padCfg) {
+            return pc.map.map(m => {
+                let x = padApplyCal(m.x, p.axes[m.x] ?? 0, pc), y = padApplyCal(m.y, p.axes[m.y] ?? 0, pc);
                 if (m.xi) x = -x;
                 if (m.yi) y = -y;
                 return { x, y: -y };
@@ -2127,7 +2401,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             const p = getPad();
             gamepadInput.connected = !!p;
             if (p && !padSetupOpen) {
-                const s = readSticks(p);
+                const s = readSticks(p, studentPadCfg);
                 gamepadInput.lx = s[0].x; gamepadInput.ly = s[0].y;
                 gamepadInput.rx = s[1].x; gamepadInput.ry = s[1].y;
             } else {
@@ -2140,7 +2414,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
                 if (dot) dot.className = 'w-2 h-2 rounded-full ' + (p ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]' : 'bg-slate-500');
                 if (!padSetupOpen) showSystemNotification(p ? '手把已連線' : '手把已中斷，請重新接上');
             }
-            if (padSetupOpen) padMonitorUpdate(p);
+            if (padSetupOpen) padMonitorUpdate(psRole === 'coach' ? COACH.device() : p);
         }
 
         // ---- 搖桿設定面板（雙搖桿監看器） ----
@@ -2457,11 +2731,12 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
         }
 
         function padMonitorUpdate(p) {
+            psRoleTick();
             if (!p) {
                 if (psAxisCount !== 0) {
                     psAxisCount = 0;
                     psEls.dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-600 flex-none';
-                    psSetText(psEls.status, padBlocked
+                    psSetText(psEls.status, psRole === 'coach' ? COACH.deviceStatus() : padBlocked
                         ? '這個環境禁止讀取手把，請下載 HTML 檔用 Chrome 或 Edge 直接開啟'
                         : '尚未偵測到手把，請接上後撥動搖桿或按任一鍵');
                 }
@@ -2474,7 +2749,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
                 psFillSelects(p.axes.length);
                 psEls.dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 flex-none shadow-[0_0_6px_rgba(52,211,153,0.8)]';
             }
-            psSetText(psEls.status, `${p.id}（${p.axes.length} 軸、${p.buttons.length} 鍵）`);
+            psSetText(psEls.status, (psRole === 'coach' ? '教練 · ' : '') + `${p.id}（${p.axes.length} 軸、${p.buttons.length} 鍵）`);
             const axes = p.axes;
             psLastAxes = Array.from(axes);
             if (psSweep) axes.forEach((v, a) => {
@@ -2503,13 +2778,93 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             });
         }
 
-        function openPadSetup() {
+        // ---- 搖桿設定「學員／教練」兩頁（教練機模式）：兩人各自選裝置、各自校正，開始前就確定誰是學員誰是教練 ----
+        let psRole = 'student', psRoleSig = '', psRoleAt = 0;
+        function psSetRole(role) {
+            if (role === 'coach' && !COACH.enabled) role = 'student';
+            if (psSweep) { psSweep = null; psEls.calBox.hidden = true; } // 校正做到一半就切換：不套用
+            psRole = role;
+            padCfg = role === 'coach' ? coachPadCfg : studentPadCfg;
+            psAxisCount = -1; psLastAxes = [];
+            psTrails[0].length = 0; psTrails[1].length = 0; psDirty[0] = psDirty[1] = true;
+            if (!psEls.sel) return;
+            psFillSelects(0); psRefreshCalTable(); psMarkCal();
+            const dzEl = document.getElementById('psDz');
+            dzEl.value = padCfg.dz;
+            document.getElementById('psDzv').textContent = Math.round(padCfg.dz * 100) + '%';
+            psRoleSig = ''; psRoleAt = 0;
+            psRoleTick();
+        }
+        function psPadName(q) { return (q.id || '').replace(/\s*\(.*$/, '').slice(0, 36) || '手把'; }
+        function psRoleTick() {
+            const now = performance.now();
+            if (now - psRoleAt < 250) return;
+            psRoleAt = now;
+            const el = id => document.getElementById(id);
+            const on = COACH.enabled, coach = psRole === 'coach';
+            el('psCoachOn').checked = on;
+            el('psRoleStu').setAttribute('aria-pressed', String(!coach));
+            el('psRoleCoach').setAttribute('aria-pressed', String(coach));
+            el('psRoleCoach').disabled = !on;
+            el('psRoleCoach').style.opacity = on ? '' : '0.45';
+            const pads = COACH.padList().filter(q => q && q.connected !== false);
+            const cIdx = COACH.coachPadIndex, sIdx = padIndex;
+            const showSel = true || coach;
+            el('psDevWrap').style.display = showSel ? '' : 'none';
+            if (showSel) {
+                const cur = coach ? cIdx : sIdx;
+                const sig = [psRole, cur, cIdx, sIdx, on, pads.map(q => q.index + q.id).join(',')].join('|');
+                if (sig !== psRoleSig) {
+                    psRoleSig = sig;
+                    const sel = el('psDevSel'), opts = [];
+                    if (coach) opts.push(['', true ? '不使用教練手把' : '不使用 USB 手把']);
+                    else if (!pads.length) opts.push(['', '尚未偵測到手把（接上後按任一鍵）']);
+                    pads.forEach(q => {
+                        const tag = coach ? (q.index === sIdx ? '（目前是學員）' : '') : (on && q.index === cIdx ? '（目前是教練）' : '');
+                        opts.push([String(q.index), `手把 ${q.index + 1}：${psPadName(q)}${tag}`]);
+                    });
+                    sel.innerHTML = '';
+                    opts.forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); });
+                    sel.value = cur === null || cur === undefined ? '' : String(cur);
+                    if (sel.selectedIndex < 0) sel.selectedIndex = 0;
+                }
+            }
+            psSetText(el('psRoleHint'), !on ? '開啟後可另外設定教練的裝置（可不設定），兩人同時操控同一台無人機'
+                : coach ? '教練的裝置與校正（可不設定）。教練推哪一軸就接手哪一軸；接管：教練手把按住 LB／RB／LT／RT、或鍵盤 N'
+                : '學員的裝置與校正；切到「教練設定」可指定並校正教練的裝置');
+        }
+        function setupRoleBar() {
+            const el = id => document.getElementById(id);
+            el('psCoachOn').addEventListener('change', e => {
+                COACH.setEnabled(e.target.checked);
+                if (!COACH.enabled && psRole === 'coach') psSetRole('student');
+                psRoleSig = ''; psRoleAt = 0; psRoleTick();
+            });
+            el('psRoleStu').addEventListener('click', () => psSetRole('student'));
+            el('psRoleCoach').addEventListener('click', () => psSetRole('coach'));
+            el('psDevSel').addEventListener('change', () => {
+                const raw = el('psDevSel').value, v = raw === '' ? null : +raw;
+                if (psRole === 'coach') {
+                    if (v !== null && v === padIndex) padIndex = COACH.coachPadIndex; // 選到學員的手把：兩人對調
+                    COACH.setCoachPad(v);
+                } else if (v !== null) {
+                    if (v === COACH.coachPadIndex) COACH.setCoachPad(padIndex); // 選到教練的手把：兩人對調
+                    padIndex = v;
+                }
+                psAxisCount = -1; psRoleSig = ''; psRoleAt = 0; psRoleTick();
+            });
+            psRoleTick();
+        }
+
+        function openPadSetup(role) {
             padSetupOpen = true;
+            psSetRole(role === 'coach' ? 'coach' : 'student');
             psDirty[0] = psDirty[1] = true;
             psEls.close.textContent = psFirstLaunch ? '進入遊戲' : '返回遊戲';
             psEls.root.style.display = '';
         }
         function closePadSetup() {
+            psSetRole('student'); // 遊戲中一律用學員的設定
             if (psSweep) { psSweep = null; psEls.calBox.hidden = true; } // 校正做到一半就離開：不套用
             padSetupOpen = false;
             psEls.root.style.display = 'none';
@@ -2574,7 +2929,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             });
             document.getElementById('psCalClear').addEventListener('click', () => {
                 padCfg.cal = {}; psSweep = null; psEls.calBox.hidden = true;
-                try { localStorage.removeItem(PAD_CAL_KEY); } catch (e) {}
+                try { localStorage.removeItem(padKey(PAD_CAL_KEY)); } catch (e) {}
                 psMarkCal(); psRefreshCalTable();
             });
             psEls.close.addEventListener('click', closePadSetup);
@@ -2598,6 +2953,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             document.getElementById('psModeManual').addEventListener('click', () => setFlightMode(true, padSetupOpen));
             document.getElementById('btnFlightMode').addEventListener('click', () => setFlightMode(!flightModeManual));
             updateFlightModeUI();
+            setupRoleBar();
         }
 
         // 6. 攝影機模式 (0: Chase, 1: Cockpit, 2: Free)
@@ -4759,7 +5115,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
 
         // 啟動馬達模組（單人版：B／G 切換）
         MOTOR.setup({ mode: 'single', notify: (t) => showSystemNotification(t) });
-        COACH.setup({ kind: 'pad', notify: (t) => showSystemNotification(t), getStudentIndex: () => padIndex, setStudentIndex: (i) => { padIndex = i; }, coachMap: () => padCfg.map });
+        COACH.setup({ kind: 'pad', notify: (t) => showSystemNotification(t), getStudentIndex: () => padIndex, setStudentIndex: (i) => { padIndex = i; }, readSticks: (d) => readSticks(d, coachPadCfg), openSetup: (r) => openPadSetup(r) });
 </script>
 <script>
 // 比賽計時面板（右下角）避開「操控指南」面板：指南有顯示時（大螢幕、鍵盤裝置），計時面板移到指南正上方、右緣對齊；

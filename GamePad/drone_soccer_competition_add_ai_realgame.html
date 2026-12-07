@@ -461,6 +461,7 @@ html.touch-device [id$="-gameClockPanel"] {
 // 5. 粒子用 InstancedMesh 物件池：不論場上多少顆，都只要 1 次 draw call
 // 6. HUD 文字／class 內容沒變就不寫入 DOM，避免每格觸發樣式重算
 // 網址參數：?debug 顯示效能面板；?dynres=0 關閉動態畫質；?shadows=lite 一開始就關閉角落陰影
+// 7. 陰影暫時全部隱藏（SHADOWS_OFF）：場地地板上不顯示任何影子；網址加 ?shadows=on 可恢復原本的陰影
 // ============================================================
 window.PERF = (function () {
     'use strict';
@@ -468,6 +469,7 @@ window.PERF = (function () {
     const DEBUG = Q.has('debug');
     const DYNAMIC = Q.get('dynres') !== '0';
     const LITE_FORCED = Q.get('shadows') === 'lite';
+    const SHADOWS_OFF = Q.get('shadows') !== 'on';   // 暫時隱藏所有陰影（要恢復：把這行改成 false，或網址加 ?shadows=on）
     const PR_CAP = Math.min(window.devicePixelRatio || 1, 1.5);
     const STEPS = [PR_CAP, 1.25, 1].filter((v, i, a) => v <= PR_CAP && a.indexOf(v) === i).map(pr => ({ pr, lite: LITE_FORCED }));
     STEPS.push({ pr: 1, lite: true }, { pr: 0.75, lite: true });
@@ -558,6 +560,7 @@ window.PERF = (function () {
         // 換關卡時被移除的舊燈，從清單中拿掉（避免越換關清單越長）
         const alive = l => { let o = l; while (o) { if (o === scene) return true; o = o.parent; } return false; };
         [staticLights, dynamicLights].forEach(list => { for (let i = list.length - 1; i >= 0; i--) if (!alive(list[i])) list.splice(i, 1); });
+        if (SHADOWS_OFF) { scene.traverse(o => { if (o.isLight && o.castShadow) o.castShadow = false; }); return; }
         scene.traverse(o => {
             if (!o.isSpotLight || !o.castShadow || o.userData.perfClassified) return;
             o.userData.perfClassified = true;                                    // 換關卡新建的燈，下次重烤時才分類
