@@ -215,6 +215,16 @@
         #compassDir { font-size: 11px; color: #9d4b76; }
 
         /* 機上鏡頭輔助畫面：框內透明，3D 畫布在這個位置另外繪製鏡頭影像 */
+        /* FPV：主畫面改成前鏡頭第一人稱 */
+        #fpvOv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; display: none; }
+        #fpvHud { position: absolute; inset: 0; pointer-events: none; z-index: 2; display: none; }
+        #simPane.fpv #fpvOv, #simPane.fpv #fpvHud { display: block; }
+        #fpvHud .fpv-tag { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); padding: 2px 10px; border-radius: 999px; background: rgba(236, 72, 153, .85); color: #fff; font: 700 12px/20px ui-monospace, Consolas, monospace; letter-spacing: .08em; }
+        #fpvHud .fpv-cross { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 2px solid rgba(255, 255, 255, .85); border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, .25); }
+        #fpvHud .fpv-cross::before, #fpvHud .fpv-cross::after { content: ''; position: absolute; background: rgba(255, 255, 255, .9); }
+        #fpvHud .fpv-cross::before { left: 50%; top: -10px; bottom: -10px; width: 2px; margin-left: -1px; }
+        #fpvHud .fpv-cross::after { top: 50%; left: -10px; right: -10px; height: 2px; margin-top: -1px; }
+        #simPane.fpv #feedFront .feed-info, #simPane.fpv #feedFront .feed-ai { display: none; }
         #feeds { position: absolute; right: 10px; top: 10px; z-index: 5; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
         .feed {
             position: relative; width: var(--feedW); aspect-ratio: 4 / 3; box-sizing: border-box;
@@ -388,12 +398,14 @@
     <!-- ========== 右側：3D 場景與 HUD ========== -->
     <section id="simPane">
         <div id="canvas-container"></div>
+        <canvas id="fpvOv"></canvas>
+        <div id="fpvHud"><span class="fpv-tag">FPV 前鏡頭</span><span class="fpv-cross"></span></div>
 
         <div class="hud-top">
             <div class="hud-btns">
                 <button id="btnTakeoff" class="hbtn glass" title="手動起飛（程式未執行時）"><i class="ic ic-plane-departure"></i><span>起飛</span></button>
                 <button id="btnLand" class="hbtn glass land" title="緊急降落：會停止執行中的程式"><i class="ic ic-plane-arrival"></i><span>降落</span></button>
-                <button id="btnCam" class="hbtn glass" title="切換主畫面視角"><i class="ic ic-camera"></i><span id="camText">跟隨</span></button>
+                <button id="btnCam" class="hbtn glass" title="切換主畫面視角：跟隨／全場／自由（網籠內繞著無人機，滑鼠拖曳旋轉、滾輪縮放）／FPV（前鏡頭第一人稱）（鍵盤 C）"><i class="ic ic-camera"></i><span id="camText">跟隨</span></button>
                 <button id="btnSound" class="hbtn glass" title="馬達聲音"><i class="ic ic-volume-xmark"></i></button>
                 <button id="btnReset" class="hbtn glass" title="重置無人機（停止程式）"><i class="ic ic-arrows-rotate"></i></button>
                 <button id="btnFeeds" class="hbtn glass" title="鏡頭畫面：前＋下／只有前／只有下／隱藏（鍵盤 V）"><i class="ic ic-camera"></i><span id="feedsText">前＋下</span></button>
@@ -1421,8 +1433,9 @@ const drone = {
 };
 
 let cameraMode = 0;
-const CAMERA_MODES = ['跟隨', '全場', '自由'];
-let camFront = null, camDown = null;
+const CAMERA_MODES = ['跟隨', '全場', '自由', 'FPV'];   // FPV：主畫面改用前鏡頭（第一人稱），右上小畫面改成跟隨視角
+const CAM_FPV = 3;
+let camFront = null, camDown = null, fpvCam = null;
 const BARO = { noise: false };
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
@@ -1487,7 +1500,9 @@ function initScene() {
     orbitControls = new THREE.OrbitControls(camera, renderer.domElement);
     orbitControls.enableDamping = true;
     orbitControls.dampingFactor = 0.05;
-    orbitControls.maxPolarAngle = Math.PI / 2 - 0.02;
+    orbitControls.maxPolarAngle = Math.PI - 0.15;   // 自由視角在網籠內：可以從下方往上看
+    orbitControls.minDistance = 0.3;                 // 自由視角：繞著無人機看，最近 0.3 公尺、最遠 2.5 公尺
+    orbitControls.maxDistance = 2.5;
     orbitControls.enabled = false;
 
     onWindowResize();
@@ -2224,6 +2239,9 @@ function buildDrone() {
     camFront.lookAt(0, 0, 1);
     camFront.position.set(0, 0.0, 0.085);
     droneGroup.add(camFront);
+    // FPV 主畫面用的鏡頭：掛在前鏡頭上（位置、方向完全相同），畫面比例跟著主畫面
+    fpvCam = new THREE.PerspectiveCamera(78, 4 / 3, 0.02, 400);
+    camFront.add(fpvCam);
     // 下鏡頭：垂直朝下，畫面上方＝機頭方向，FOV 80°（1.5 公尺高約可看到 2.5 公尺見方）
     camDown = new THREE.PerspectiveCamera(80, 4 / 3, 0.01, 50);
     camDown.up.set(0, 0, 1);
@@ -4381,9 +4399,48 @@ function log(msg, kind) {
 function cycleCameraMode() {
     cameraMode = (cameraMode + 1) % CAMERA_MODES.length;
     orbitControls.enabled = cameraMode === 2;
-    if (cameraMode === 2) orbitControls.target.copy(drone.position);
+    if (cameraMode === 2) enterFreeCam();
     document.getElementById('camText').innerText = CAMERA_MODES[cameraMode];
-    showSystemNotification(`主畫面視角：${CAMERA_MODES[cameraMode]}`);
+    applyFpvMode();
+    showSystemNotification(cameraMode === CAM_FPV ? '主畫面視角：FPV（前鏡頭第一人稱，右上小畫面改為跟隨視角）'
+        : cameraMode === 2 ? '主畫面視角：自由（網籠內繞著無人機；滑鼠拖曳旋轉、滾輪拉近拉遠）' : `主畫面視角：${CAMERA_MODES[cameraMode]}`);
+}
+// FPV：主畫面切換成前鏡頭；右上「前鏡頭」小框改顯示跟隨視角（子母畫面互換）
+function applyFpvMode() {
+    const on = cameraMode === CAM_FPV;
+    $('simPane').classList.toggle('fpv', on);
+    const lab = $('feedFront').querySelector('.feed-label');
+    if (lab) lab.textContent = on ? '跟隨 CHASE' : '前鏡頭 FRONT';
+    drawYoloOverlay('front');
+}
+// FPV 主畫面中，和前鏡頭小框（640×480）完全相同的 4:3 範圍：寬螢幕時上下填滿，直式時左右填滿
+function fpvRect(w, h) {
+    if (w / h >= 4 / 3) { const rw = h * 4 / 3; return { x: (w - rw) / 2, y: 0, w: rw, h }; }
+    const rh = w * 3 / 4; return { x: 0, y: (h - rh) / 2, w, h: rh };
+}
+function updateFpvCam() {
+    if (!fpvCam) return;
+    const w = Math.max(1, simPane.clientWidth), h = Math.max(1, simPane.clientHeight), a = w / h;
+    // 寬螢幕：垂直視角與前鏡頭相同（78°）；直式：水平視角與前鏡頭相同
+    const fov = a >= 4 / 3 ? 78 : 2 * Math.atan(Math.tan(39 * Math.PI / 180) * (4 / 3) / a) * 180 / Math.PI;
+    if (Math.abs(fpvCam.aspect - a) > 1e-4 || Math.abs(fpvCam.fov - fov) > 1e-3) { fpvCam.aspect = a; fpvCam.fov = Math.min(fov, 120); fpvCam.updateProjectionMatrix(); }
+}
+// 自由視角：鏡頭拉進網籠內，放在無人機斜後上方 1.2 公尺；之後可用滑鼠拖曳旋轉、滾輪拉近拉遠，鏡頭會跟著無人機移動
+const CAGE_IN = 0.08;
+function clampInCage(v) {
+    v.x = clamp(v.x, -FIELD_W / 2 + CAGE_IN, FIELD_W / 2 - CAGE_IN);
+    v.z = clamp(v.z, -FIELD_L / 2 + CAGE_IN, FIELD_L / 2 - CAGE_IN);
+    v.y = clamp(v.y, 0.06, CAGE_H - CAGE_IN);
+    return v;
+}
+const _freeLast = new THREE.Vector3();
+function enterFreeCam() {
+    orbitControls.target.copy(drone.position);
+    _v1.set(0.55, 0.55, -1.0).applyAxisAngle(_v2.set(0, 1, 0), drone.rotation.y).add(drone.position);
+    camera.position.copy(clampInCage(_v1));
+    camera.lookAt(drone.position);
+    _freeLast.copy(drone.position);
+    orbitControls.update();
 }
 const CHASE_CAM_MAX_Y = 2.55;
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3();
@@ -4392,7 +4449,7 @@ const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3();
 const camFollow = (base, dt) => 1 - Math.pow(1 - base, Math.min(dt, 0.1) * 60);
 function updateCamera(dt = 1 / 60) {
     if (!drone.mesh) return;
-    if (cameraMode === 0) {
+    if (cameraMode === 0 || cameraMode === CAM_FPV) {
         _v1.set(0, 0.55, -1.6).applyAxisAngle(_v2.set(0, 1, 0), drone.rotation.y).add(drone.position);
         const drop = Math.max(0, _v1.y - CHASE_CAM_MAX_Y);
         _v1.y -= drop;
@@ -4403,14 +4460,18 @@ function updateCamera(dt = 1 / 60) {
         camera.position.lerp(_v1.set(0, 5.2, -6.6), camFollow(0.08, dt));
         camera.lookAt(0, 0.2, 0.4);
     } else {
-        orbitControls.target.lerp(drone.position, camFollow(0.1, dt));
+        // 鏡頭跟著無人機平移（保持使用者轉好的角度），並限制在網籠內
+        _v1.copy(drone.position).sub(_freeLast);
+        camera.position.add(_v1); orbitControls.target.add(_v1);
+        _freeLast.copy(drone.position);
         orbitControls.update();
+        clampInCage(camera.position);
     }
 }
 
 const feeds = [];
 function initFeeds() {
-    feeds.push({ el: document.getElementById('feedFront'), cam: () => camFront });
+    feeds.push({ el: document.getElementById('feedFront'), cam: () => cameraMode === CAM_FPV ? camera : camFront });
     feeds.push({ el: document.getElementById('feedDown'), cam: () => camDown });
 }
 // 在 3D 畫布上，對齊兩個鏡頭框的位置，各畫一次機上鏡頭的影像（共用同一個渲染器與陰影）
@@ -4425,10 +4486,12 @@ function renderFeeds() {
         const x = r.left + f.el.clientLeft - cr.left;
         const y = cr.bottom - (r.top + f.el.clientTop + h);
         const cam = f.cam();
+        setDroneVisualsVisible(cam === camera);          // 跟隨視角要看得到無人機；機上鏡頭不要拍到自己
         if (Math.abs(cam.aspect - w / h) > 1e-3) { cam.aspect = w / h; cam.updateProjectionMatrix(); }
         renderer.setViewport(x, y, w, h);
         renderer.setScissor(x, y, w, h);
         renderer.render(scene, cam);
+        if (cam === camera) { camera.aspect = cr.width / cr.height; camera.updateProjectionMatrix(); }   // 還原主畫面比例
     }
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, cr.width, cr.height);
@@ -4764,11 +4827,23 @@ function yoloClear() { YOLO.last = null; YOLO.byCam = {}; drawYoloOverlay('front
 // 在鏡頭框上畫出偵測框
 function drawYoloOverlay(cam) {
     const fe = cam === 'down' ? $('feedDown') : $('feedFront');
+    const fpv = cam !== 'down' && cameraMode === CAM_FPV;
+    // FPV 時，前鏡頭的框框畫在主畫面上（對齊主畫面中央 4:3 範圍），右上小框（跟隨視角）不畫
+    if (cam !== 'down') {
+        const ov = $('fpvOv'), pw = simPane.clientWidth, ph = simPane.clientHeight, d = window.devicePixelRatio || 1;
+        if (ov.width !== Math.round(pw * d) || ov.height !== Math.round(ph * d)) { ov.width = Math.round(pw * d); ov.height = Math.round(ph * d); }
+        const og = ov.getContext('2d'); og.setTransform(1, 0, 0, 1, 0, 0); og.clearRect(0, 0, ov.width, ov.height);
+        if (fpv) { const r = fpvRect(pw, ph); drawDetections(og, d, r.x, r.y, r.w, r.h, cam); }
+    }
     const cv = fe.querySelector('canvas.feed-ov'), w = fe.clientWidth, h = fe.clientHeight, dpr = window.devicePixelRatio || 1;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-    const g = cv.getContext('2d');
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, w, h);
+    const g0 = cv.getContext('2d');
+    g0.setTransform(1, 0, 0, 1, 0, 0); g0.clearRect(0, 0, cv.width, cv.height);
+    if (!fpv) drawDetections(g0, dpr, 0, 0, w, h, cam);
+}
+// 在 (ox, oy, w, h) 範圍內畫出姿態骨架與 YOLO 方框（座標以 640×480 鏡頭畫面換算）
+function drawDetections(g, dpr, ox, oy, w, h, cam) {
+    g.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
     const P = TM.poseByCam && TM.poseByCam[cam];
     if (P && P.score >= 30) {
         const px = w / P.imgW, py = h / P.imgH, ok = k => P.keypoints[k].score >= 30;
@@ -5182,7 +5257,12 @@ function animate() {
     updateCamera(delta);
     updateDroneSound();
     updateHUD();
-    PERF.renderSingle(scene, camera, null);
+    if (cameraMode === CAM_FPV) {
+        updateFpvCam();
+        setDroneVisualsVisible(false);                   // FPV：不拍到自己的保護罩
+        PERF.renderSingle(scene, fpvCam, null);
+        setDroneVisualsVisible(true);
+    } else PERF.renderSingle(scene, camera, null);
     renderFeeds();
 }
 
@@ -5214,6 +5294,7 @@ function onWindowResize() {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
+    if (cameraMode === CAM_FPV) drawYoloOverlay('front');
 }
 
 // ---- 左右（窄螢幕為上下）版面比例：拖曳分隔線調整，比例記在瀏覽器 ----
