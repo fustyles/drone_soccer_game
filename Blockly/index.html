@@ -3254,9 +3254,9 @@ function defineImageBlocks() {
         goal_7040_red: { name: '球門：7040紅', data: GOAL_PNG.goal_7040_red, thumb: BUILTIN_THUMBS.goal_7040_red, size: 0.7 },
         goal_7040_blue: { name: '球門：7040藍', data: GOAL_PNG.goal_7040_blue, thumb: BUILTIN_THUMBS.goal_7040_blue, size: 0.7 },
         // flat：平放在地面（正面朝上，「正面朝向」＝ N 字指向的方位），只當地面標誌、不碰撞
-        helipad: { name: '標誌：停機坪紅', data: HELIPAD_PNG, thumb: BUILTIN_THUMBS.helipad, size: 0.6, flat: true },
-        helipad_blue: { name: '標誌：停機坪藍', data: HELIPAD_BLUE_PNG, thumb: BUILTIN_THUMBS.helipad_blue, size: 0.6, flat: true },
-        no_landing: { name: '標誌：禁止降落', data: NO_LANDING_PNG, thumb: BUILTIN_THUMBS.no_landing, size: 0.6, flat: true }
+        helipad: { name: '標誌：停機坪紅', data: HELIPAD_PNG, thumb: BUILTIN_THUMBS.helipad, size: 0.5, flat: true },
+        helipad_blue: { name: '標誌：停機坪藍', data: HELIPAD_BLUE_PNG, thumb: BUILTIN_THUMBS.helipad_blue, size: 0.5, flat: true },
+        no_landing: { name: '標誌：禁止降落', data: NO_LANDING_PNG, thumb: BUILTIN_THUMBS.no_landing, size: 0.5, flat: true }
     });
     window.BUILTIN_IMAGES = BUILTIN_IMAGES;
     Blockly.Blocks['image_builtin'] = {
@@ -3282,7 +3282,7 @@ function defineImageBlocks() {
             this.setInputsInline(true);
             this.setPreviousStatement(true); this.setNextStatement(true);
             this.setColour(C_OBJ);
-            this.setTooltip('從內建圖片選一張做成立體物件放進空間（不用貼 base64），預設厚度 0.2 公尺。寬或高填 0 會依圖片比例自動計算；寬、高都填 0＝實際尺寸（球門 6040 外徑 0.6 m、7040 外徑 0.7 m）。透明的部分（例如球門中間）可以穿越。男士全身照可讓內建 YOLO 辨識為 person。「標誌：停機坪紅／藍」「標誌：禁止降落」會平放在地面（直徑 0.6 m，正面朝向＝N 字指向的方位，0＝朝北），只當地面標誌、不碰撞，可練習精準降落或設計禁止降落區');
+            this.setTooltip('從內建圖片選一張做成立體物件放進空間（不用貼 base64），預設厚度 0.2 公尺。寬或高填 0 會依圖片比例自動計算；寬、高都填 0＝實際尺寸（球門 6040 外徑 0.6 m、7040 外徑 0.7 m）。透明的部分（例如球門中間）可以穿越。男士全身照可讓內建 YOLO 辨識為 person。「標誌：停機坪紅／藍」「標誌：禁止降落」會平放在地面（直徑 0.5 m＝一個場地格子，X、Y 填格子中心就剛好放進格子裡，正面朝向＝N 字指向的方位，0＝朝北），只當地面標誌、不碰撞，可練習精準降落或設計禁止降落區');
         }
     };
     Blockly.Blocks['image_object'] = {
@@ -3587,7 +3587,7 @@ const TOOLBOX = {
             { kind: 'block', type: 'shape_ring', fields: { COLOR: 'blue', COLLIDE: 'yes' }, inputs: { NAME: TXT('圓環'), X: NUM(0), Y: NUM(0), Z: NUM(0.6), OD: NUM(0.6), ID: NUM(0.4), TH: NUM(0.2), HDG: NUM(180) } },
             { kind: 'block', type: 'shape_arch', fields: { COLOR: 'red', COLLIDE: 'yes' }, inputs: { NAME: TXT('半圓弧環'), X: NUM(0), Y: NUM(1.5), Z: NUM(0), BASE: NUM(1), HT: NUM(1.25), TH: NUM(0.2), LEG: NUM(0.5), HDG: NUM(180) } },
             { kind: 'block', type: 'image_builtin', fields: { PIC: 'frans', COLLIDE: 'no' }, inputs: { NAME: TXT('男士'), X: NUM(0), Y: NUM(2), Z: NUM(0), W: NUM(0), H: NUM(1.75), T: NUM(0.2), HDG: NUM(180) } },
-            { kind: 'block', type: 'image_builtin', fields: { PIC: 'helipad', COLLIDE: 'no' }, inputs: { NAME: TXT('停機坪'), X: NUM(1), Y: NUM(2), Z: NUM(0), W: NUM(0), H: NUM(0), T: NUM(0.01), HDG: NUM(0) } },
+            { kind: 'block', type: 'image_builtin', fields: { PIC: 'helipad', COLLIDE: 'no' }, inputs: { NAME: TXT('停機坪'), X: NUM(1.25), Y: NUM(2.25), Z: NUM(0), W: NUM(0), H: NUM(0), T: NUM(0.01), HDG: NUM(0) } },
             { kind: 'block', type: 'image_object', inputs: { NAME: TXT('圖片1'), X: NUM(0), Y: NUM(2), Z: NUM(0.5), W: NUM(1), H: NUM(0), T: NUM(0.2), HDG: NUM(180) } },
             { kind: 'block', type: 'image_move', fields: { WAIT: 'go' }, inputs: { NAME: TXT('圖片1'), X: NUM(1), Y: NUM(2), Z: NUM(0.5), HDG: NUM(180), DUR: NUM(0) } },
             { kind: 'block', type: 'image_move', fields: { WAIT: 'wait' }, inputs: { NAME: TXT('圖片1'), X: NUM(-1), Y: NUM(2), Z: NUM(1), HDG: NUM(180), DUR: NUM(3) } },
