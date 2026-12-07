@@ -33,7 +33,8 @@ DroneScenes.registerIndoor({
         const box = (o) => ctx.addBox(o);
 
         // ---- 數字牌：彩色圓牌＋白色大數字，兩面都看得到 ----
-        function numberPlate(n, x, y, z, size) {
+        // off：數字牌離中心的前後距離（貼在牆或擋板上時要大於板子厚度的一半，否則會被板子蓋住）
+        function numberPlate(n, x, y, z, size, off) {
             const tex = U.canvasTex(256, 256, (g, w, h) => {
                 g.clearRect(0, 0, w, h);
                 g.fillStyle = '#ffffff'; g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 2, 0, Math.PI * 2); g.fill();
@@ -45,8 +46,9 @@ DroneScenes.registerIndoor({
             const m = mesh(new T.PlaneGeometry(size || 0.32, size || 0.32), mat, x, y, z);
             m.castShadow = false;
             // 兩面都是正的字：背面再放一片轉 180°
-            const back = m.clone(); back.rotation.y = Math.PI; back.position.z -= 0.002; G.add(back);
-            m.material.side = T.FrontSide; m.position.z += 0.002;
+            const d = off || 0.002;
+            const back = m.clone(); back.rotation.y = Math.PI; back.position.z -= d; G.add(back);
+            m.material.side = T.FrontSide; m.position.z += d;
             return m;
         }
         // ---- 地面貼圖（起點、終點、箭頭），不碰撞 ----
@@ -102,7 +104,7 @@ DroneScenes.registerIndoor({
             box({ x: x + 0.55, y, w: 0.08, d: 0.08, h: 1.45, color: 0x9ca3af, name: '關卡2 柱子' });
             for (let k = 0; k < 5; k++) box({ x: x - 0.4 + k * 0.2, y, w: 0.2, d: 0.06, h: 0.07, z: 0.55, color: k % 2 ? 0xffffff : c, name: '關卡2 欄杆' });   // 紅白相間橫杆
             box({ x, y, w: 1.02, d: 0.04, h: 0.78, z: 0.67, color: c, opacity: 0.55, name: '關卡2 擋板' });
-            numberPlate(2, x, y, 1.15, 0.36);
+            numberPlate(2, x, y, 1.06, 0.36, 0.035);   // 貼在半透明擋板的前後兩面
             ctx.addGate({ name: '關卡2', x, y, z: 0, w: 1.0, h: 0.55, heading: 180 });
             arrow(0.1, 0.2, 45, '#22c55e');
         }
@@ -137,7 +139,7 @@ DroneScenes.registerIndoor({
             box({ x: (x0 + x1) / 2, y, w: x1 - x0 + 0.08, d: 0.1, h: 0.04, z: z1, color: 0xffffff, name: '關卡4 窗框' });
             box({ x: x0 - 0.02, y, w: 0.04, d: 0.1, h: z1 - z0, z: z0, color: 0xffffff, name: '關卡4 窗框' });
             box({ x: x1 + 0.02, y, w: 0.04, d: 0.1, h: z1 - z0, z: z0, color: 0xffffff, name: '關卡4 窗框' });
-            numberPlate(4, (x0 + x1) / 2, y, z1 + 0.28, 0.34);
+            numberPlate(4, (x0 + x1) / 2, y, z1 + 0.28, 0.34, 0.055);   // 貼在牆的前後兩面
             ctx.addGate({ name: '關卡4', x: (x0 + x1) / 2, y, z: z0, w: x1 - x0, h: z1 - z0, heading: 180 });
             arrow(0.05, 1.85, 60, '#a855f7');
         }
