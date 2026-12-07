@@ -3058,6 +3058,20 @@ const api = {
     // ---------- 到護網的距離 ----------
     // 沿機身某方向（水平，不受俯仰翻滾影響）還能移動多遠才會碰到：
     // 機頭正對網牆時＝球機中心到護網的最短距離減去球機半徑；值為 0 表示已經貼著
+    // 地面區域（地板 A1～F12，每格 0.5 m）：A～F 由西到東、1～12 由南到北
+    //   mode 'center'：只看球機中心點（剛好在線上時兩格都算）
+    //   mode 'body'：看球機外框（半徑 DRONE_CAGE_RADIUS）的投影，壓線時相鄰的兩格（壓到交點則四格）都算在上方
+    overCell(cell, mode) {
+        const m = /^([A-F])(\d{1,2})$/i.exec(String(cell || '').trim());
+        if (!m) return false;
+        const col = 'ABCDEF'.indexOf(m[1].toUpperCase()), row = parseInt(m[2], 10);
+        if (row < 1 || row > 12) return false;
+        const S = FIELD_W / 6, x0 = -FIELD_W / 2 + col * S, y0 = -FIELD_L / 2 + (row - 1) * S;
+        const f = toField(drone.position.x, drone.position.z);
+        const dx = f.x - clamp(f.x, x0, x0 + S), dy = f.y - clamp(f.y, y0, y0 + S);
+        const r = mode === 'center' ? 0 : DRONE_CAGE_RADIUS;
+        return dx * dx + dy * dy <= r * r + 1e-9;
+    },
     netDist(dir, target) {
         const withObs = target === 'all', r = DRONE_CAGE_RADIUS, p = drone.position;
         // 形狀物件（圖片／圓環／半圓弧環）：在外框內沿射線一小步一小步前進，碰到實體就停
@@ -3313,6 +3327,9 @@ function defineImageBlocks() {
         { type: 'image_wait_exist', message0: '等到物件 %1 已放進場景（最多等 %2 秒，0＝一直等）', args0: [{ type: 'input_value', name: 'NAME' }, { type: 'input_value', name: 'SEC', check: 'Number' }],
           inputsInline: true, previousStatement: null, nextStatement: null, colour: C_OBJ,
           tooltip: '暫停這個腳本，直到指定名稱的 3D 物件（圖片、圓環、半圓弧環、立方體、3D 數字）已經放進場景才繼續往下。適合多個腳本同時執行時，一個負責放物件、另一個等物件出現再開始飛' },
+        { type: 'sensor_over_cell', message0: '無人機 %1 在地面區域 %2 上方？', args0: [{ type: 'field_dropdown', name: 'MODE', options: [['球機中心位置', 'center'], ['球機整體位置', 'body']] }, { type: 'field_dropdown', name: 'CELL', options: [['A1', 'A1'], ['A2', 'A2'], ['A3', 'A3'], ['A4', 'A4'], ['A5', 'A5'], ['A6', 'A6'], ['A7', 'A7'], ['A8', 'A8'], ['A9', 'A9'], ['A10', 'A10'], ['A11', 'A11'], ['A12', 'A12'], ['B1', 'B1'], ['B2', 'B2'], ['B3', 'B3'], ['B4', 'B4'], ['B5', 'B5'], ['B6', 'B6'], ['B7', 'B7'], ['B8', 'B8'], ['B9', 'B9'], ['B10', 'B10'], ['B11', 'B11'], ['B12', 'B12'], ['C1', 'C1'], ['C2', 'C2'], ['C3', 'C3'], ['C4', 'C4'], ['C5', 'C5'], ['C6', 'C6'], ['C7', 'C7'], ['C8', 'C8'], ['C9', 'C9'], ['C10', 'C10'], ['C11', 'C11'], ['C12', 'C12'], ['D1', 'D1'], ['D2', 'D2'], ['D3', 'D3'], ['D4', 'D4'], ['D5', 'D5'], ['D6', 'D6'], ['D7', 'D7'], ['D8', 'D8'], ['D9', 'D9'], ['D10', 'D10'], ['D11', 'D11'], ['D12', 'D12'], ['E1', 'E1'], ['E2', 'E2'], ['E3', 'E3'], ['E4', 'E4'], ['E5', 'E5'], ['E6', 'E6'], ['E7', 'E7'], ['E8', 'E8'], ['E9', 'E9'], ['E10', 'E10'], ['E11', 'E11'], ['E12', 'E12'], ['F1', 'F1'], ['F2', 'F2'], ['F3', 'F3'], ['F4', 'F4'], ['F5', 'F5'], ['F6', 'F6'], ['F7', 'F7'], ['F8', 'F8'], ['F9', 'F9'], ['F10', 'F10'], ['F11', 'F11'], ['F12', 'F12']] }],
+          output: 'Boolean', colour: C_SENSE,
+          tooltip: '無人機是否在地板某一格（A～F 由西到東、1～12 由南到北，每格 0.5 公尺）的上方，任何高度都算。「球機中心位置」只看中心點落在哪一格；「球機整體位置」看球機外框（直徑 0.2 m）碰到哪幾格，壓在線上時相鄰的兩格都成立，壓在交點時四格都成立' },
         { type: 'image_passed', message0: '已穿過物件 %1 ？', args0: [{ type: 'input_value', name: 'NAME' }], inputsInline: true, output: 'Boolean', colour: C_OBJ,
           tooltip: '無人機是否已從這個物件（圓環、半圓弧環、球門、3D 數字、圖片）的範圍內穿過去（任一方向，至少一次）。用來判定是否通過關卡；可用「重設穿越紀錄」重新計算' },
         { type: 'image_pass_count', message0: '物件 %1 被穿過的次數', args0: [{ type: 'input_value', name: 'NAME' }], inputsInline: true, output: 'Number', colour: C_OBJ,
@@ -3416,6 +3433,7 @@ function defineGenerators() {
     F.shape_number = b => `await api.placeNumber(${tv(b, 'NAME', "'數字'")}, ${tv(b, 'NUM', "'1'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'H', 0.5)}, ${v(b, 'TH', 0.1)}, ${q(b.getFieldValue('COLOR'))}, ${v(b, 'HDG', 180)}, ${q(b.getFieldValue('COLLIDE'))});\n`;
     F.shape_box = b => `api.placeBox(${tv(b, 'NAME', "'立方體'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'W', 0.5)}, ${v(b, 'H', 0.5)}, ${v(b, 'D', 0.5)}, ${q(b.getFieldValue('COLOR'))}, ${v(b, 'HDG', 180)}, ${q(b.getFieldValue('COLLIDE'))});\n`;
     F.image_wait_exist = b => `await api.waitObject(${tv(b, 'NAME', "''")}, ${v(b, 'SEC', 0)});\n`;
+    F.sensor_over_cell = b => [`api.overCell(${q(b.getFieldValue('CELL'))}, ${q(b.getFieldValue('MODE') || 'body')})`, O.FUNCTION_CALL];
     F.image_passed = b => [`api.imagePassed(${tv(b, 'NAME', "''")})`, O.FUNCTION_CALL];
     F.image_pass_count = b => [`api.imagePassCount(${tv(b, 'NAME', "''")})`, O.FUNCTION_CALL];
     F.image_pass_reset = b => `api.imagePassReset(${tv(b, 'NAME', "''")});\n`;
@@ -3490,6 +3508,8 @@ const TOOLBOX = {
             { kind: 'block', type: 'sensor_inertia', fields: { S: 'COAST' } },
             { kind: 'block', type: 'sensor_inertia', fields: { S: 'BRAKE' } },
             { kind: 'block', type: 'sensor_netdist', fields: { DIR: 'F', T: 'net' } },
+            { kind: 'block', type: 'sensor_over_cell', fields: { MODE: 'center', CELL: 'C6' } },
+            { kind: 'block', type: 'sensor_over_cell', fields: { MODE: 'body', CELL: 'C6' } },
             { kind: 'block', type: 'wait_until', inputs: { COND: { block: { type: 'logic_compare', fields: { OP: 'LT' }, inputs: { A: { block: { type: 'sensor_netdist', fields: { DIR: 'F', T: 'net' } } }, B: NUM(0.3) } } } } }
         ] },
         { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_YOLO}', categorystyle: 'drone_yolo_category', contents: [
