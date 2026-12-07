@@ -3167,8 +3167,10 @@ const C_FLY = '#ec4899', C_MOVE = '#8b5cf6', C_STICK = '#0ea5e9', C_SENSE = '#14
 const DIRS_H = [['前', 'F'], ['後', 'B'], ['左', 'L'], ['右', 'R'], ['上', 'U'], ['下', 'D']];
 
 function defineBlocks() {
+    // 帽子外型（頂端圓弧）：給「▶ 按下執行程式時」這類起點積木用
+    if (!Blockly.Extensions.isRegistered('hat_cap')) Blockly.Extensions.register('hat_cap', function () { this.hat = 'cap'; });
     Blockly.defineBlocksWithJsonArray([
-        { type: 'program_start', message0: '▶ 按下「執行程式」時', nextStatement: null, colour: '#e11d74', tooltip: '程式從這裡開始往下執行。可以放好幾個，每個都是一個獨立的腳本，按下執行後同時開始（例如一個讓人物移動、一個讓無人機追蹤）。變數各腳本共用；兩個腳本都下飛行指令時，以後下的為準' },
+        { type: 'program_start', message0: '▶ 按下「執行程式」時', nextStatement: null, colour: '#e11d74', extensions: ['hat_cap'], tooltip: '程式從這裡開始往下執行。可以放好幾個，每個都是一個獨立的腳本，按下執行後同時開始（例如一個讓人物移動、一個讓無人機追蹤）。變數各腳本共用；兩個腳本都下飛行指令時，以後下的為準' },
         // 起降
         { type: 'set_start', message0: '設定起飛位置 X %1 Y %2 機頭航向 %3 度', args0: [{ type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'H', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_FLY, tooltip: '放在程式最前面：按下執行時無人機會放到這個位置的地面上。沒有這個積木時，預設從場地中央 (0, 0)、機頭朝北開始。這裡也是「回到起飛位置」的目的地。場地 X：-1.5（西）～1.5（東），Y：-3（南）～3（北）' },
         { type: 'go_home', message0: '回到起飛位置 速度 %1 m/s 然後 %2', args0: [{ type: 'input_value', name: 'SPEED', check: 'Number' }, { type: 'field_dropdown', name: 'MODE', options: [['降落', 'land'], ['懸停', 'hover']] }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_FLY, tooltip: '直線飛回起飛位置上空（預判慣性煞停），轉回起飛時的機頭方向，再降落或懸停' },
