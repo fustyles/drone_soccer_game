@@ -4047,25 +4047,36 @@ const EXAMPLES = {
         ] }),
         B('drone_land')
     ]) },
-    tmPose: { name: '20. AI 姿態：辨識人物姿勢並顯示關鍵點位置', prog: () => program([
-        // 人物照片放在無人機正前方，面向無人機
+    tmPose: { name: '20. AI 姿態：雙手舉高就上升，雙手比 X 就返航降落', prog: () => program([
+        // 人物照片放在無人機正前方，面向無人機；姿態模型要有「雙手舉高」「雙手比X」兩個類別（可再加「站立」）
         B('set_start', {}, { X: 0, Y: -1.5, H: 0 }),
         B('image_builtin', { PIC: 'frans', COLLIDE: 'no' }, { NAME: '男士', X: 0, Y: 0.5, Z: 0, W: 0, H: 1.75, T: 0.01, HDG: 180 }),
         B('tm_load', { KIND: 'pose' }, { URL: 'https://teachablemachine.withgoogle.com/models/你的模型代碼/' }),
         B('drone_takeoff', {}, { H: 1 }),
-        B('controls_repeat_ext', {}, { TIMES: 10, DO: [
+        B('controls_repeat_ext', {}, { TIMES: 60, DO: [
             B('tm_classify', { CAM: 'front' }),
             B('controls_if', {}, {
-                IF0: B('tm_pose_found'),
+                IF0: B('tm_is', {}, { NAME: '雙手舉高', MIN: 80 }),
                 DO0: [
-                    B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: '姿勢：', ADD1: B('tm_top', { K: 'LABEL' }), ADD2: ' ', ADD3: B('tm_top', { K: 'CONF' }), ADD4: '%' }) }),
-                    B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: '鼻子偏離中央 X：', ADD1: B('tm_pose_kp', { PART: '0', K: 'OFFX' }), ADD2: '　右手腕 Y：', ADD3: B('tm_pose_kp', { PART: '10', K: 'Y' }) }) })
+                    B('drone_say', {}, { TEXT: '看到雙手舉高，上升 0.3 公尺' }),
+                    // 目前高度 + 0.3，最高 2.5 公尺（天花板 2.75 公尺）
+                    B('drone_altitude', {}, { H: B('math_constrain', {}, { VALUE: B('math_arithmetic', { OP: 'ADD' }, { A: B('sensor_value', { S: 'ALT' }), B: 0.3 }), LOW: 0.3, HIGH: 2.5 }) }),
+                    B('drone_hover', {}, { SEC: 1 })
                 ],
+                // 高舉兩手交叉比 X：跳出重複，接著返航降落
+                IF1: B('tm_is', {}, { NAME: '雙手比X', MIN: 80 }),
+                DO1: [
+                    B('drone_say', {}, { TEXT: '看到雙手比 X，返航降落' }),
+                    B('controls_flow_statements', { FLOW: 'BREAK' })
+                ],
+                IF2: B('tm_pose_found'),
+                DO2: [B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: '姿勢：', ADD1: B('tm_top', { K: 'LABEL' }), ADD2: ' ', ADD3: B('tm_top', { K: 'CONF' }), ADD4: '%' }) })],
                 ELSE: [B('drone_say', {}, { TEXT: '沒看到人' })]
             }),
-            B('drone_hover', {}, { SEC: 0.5 })
+            B('drone_hover', {}, { SEC: 0.3 })
         ] }),
-        B('drone_land')
+        // 看到比 X 或重複結束，都回到起飛位置降落
+        B('go_home', { MODE: 'land' }, { SPEED: 0.6 })
     ]) }
 };
 // text_join 的輸入數量要寫在 extraState（依 ADD0、ADD1… 的個數）
