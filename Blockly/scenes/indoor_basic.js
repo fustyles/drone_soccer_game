@@ -8,6 +8,8 @@
 //         放一個方塊：中心在 (x, y)，寬 w（東西向）、深 d（南北向）、高 h，底部離地 z（預設 0）
 //         collide 預設 true：無人機撞到會反彈，並觸發「碰撞」積木（位置名稱＝name）
 //     ctx.addCollider({ x, y, w, d, h, z, name })   只加碰撞盒（自己做的造型可搭配使用）
+//     ctx.addGate({ name, x, y, z, w, h, heading })  關卡門的穿越偵測區（看不見、不碰撞）：中心 (x, y)、開口底部離地 z、開口寬 w 高 h，
+//         heading＝正面朝向（180＝面向南邊起點）。可用「已穿過物件 [name]？」「穿越次數」「重設穿越紀錄」積木判斷
 //     ctx.group      自己建立的 THREE 物件請加到這個群組
 //     ctx.toWorld(x, y) → { x, z }   場地座標轉成 three.js 世界座標
 //     ctx.field      { width: 3, length: 6, height: 3 }
