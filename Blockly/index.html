@@ -4428,6 +4428,64 @@ const EXAMPLES = {
             return o;
         };
         return conv(franTrackContinuous());
+    } },
+    yoloApproach: { name: '23. YOLO：對準人物並前進，直到人物框高度達畫面 2/3', outdoor: 'beach', indoor: 'basic', prog: () => {
+        // 範例 10 的延伸：無人機先拉遠（從南端起飛），對準人物後，依人物框的高度判斷距離，
+        // 框高度不到畫面高度的 2/3 就往前移動一小段，直到人物框高度達 2/3 以上
+        const V = { off: 'v_poff', h: 'v_ph', done: 'v_pdone' };
+        const get = k => B('variables_get', { VAR: { id: V[k] } });
+        const set = (k, val) => B('variables_set', { VAR: { id: V[k] } }, { VALUE: val });
+        const MUL = (a, b) => B('math_arithmetic', { OP: 'MULTIPLY' }, { A: a, B: b });
+        const DIV = (a, b) => B('math_arithmetic', { OP: 'DIVIDE' }, { A: a, B: b });
+        const ABS = x => B('math_single', { OP: 'ABS' }, { NUM: x });
+        const p = program([
+            // 無人機在南端 (0, -2.5)，人物在北端 (1, 2.5) 面向無人機，相距約 5 公尺
+            B('set_start', {}, { X: 0, Y: -2.5, H: 0 }),
+            B('image_builtin', { PIC: 'frans', COLLIDE: 'no' }, { NAME: '男士', X: 1, Y: 2.5, Z: 0, W: 0, H: 1.75, T: 0.01, HDG: 191 }),
+            B('yolo_builtin', {}, { THR: 50 }),
+            B('drone_takeoff', {}, { H: 1.2 }),
+            set('done', 0),
+            B('controls_whileUntil', { MODE: 'UNTIL' }, {
+                BOOL: CMP('EQ', get('done'), 1),
+                DO: [
+                    B('yolo_detect', { CAM: 'front' }),
+                    B('controls_if', {}, {
+                        IF0: B('yolo_has', {}, { CLASS: COCO('person') }),
+                        DO0: [
+                            set('off', B('yolo_get', { K: 'OFFX' }, { N: 1, CLASS: COCO('person') })),
+                            set('h', B('yolo_get', { K: 'H' }, { N: 1, CLASS: COCO('person') })),
+                            B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: '人物框高度 ', ADD1: get('h'), ADD2: ' / 480' }) }),
+                            B('drone_hover', {}, { SEC: 1 }),          // 停 1 秒，看清楚偵測框
+                            B('yolo_clear'),                            // 移動前清掉偵測框
+                            B('controls_if', {}, {
+                                // 1. 先對準：人物偏離中央超過 40 像素就轉向（每像素約 0.14 度）
+                                IF0: CMP('GT', ABS(get('off')), 40),
+                                DO0: [B('controls_if', {}, {
+                                    IF0: CMP('GT', get('off'), 0),
+                                    DO0: [B('drone_turn', { DIR: 'R' }, { DEG: MUL(get('off'), 0.14) })],
+                                    ELSE: [B('drone_turn', { DIR: 'L' }, { DEG: MUL(get('off'), -0.14) })]
+                                })],
+                                // 2. 已對準但人物框高度不到畫面高度的 2/3：往前移動
+                                //    差得越多走越遠：距離＝（目標高度－框高度）× 0.005，限制在 0.15～0.8 公尺
+                                IF1: CMP('LT', get('h'), MUL(B('yolo_size', { K: 'H' }), DIV(2, 3))),
+                                DO1: [B('move_dir_dist', { DIR: 'F', STOP: 'brake' }, {
+                                    DIST: B('math_constrain', {}, { VALUE: MUL(B('math_arithmetic', { OP: 'MINUS' }, { A: MUL(B('yolo_size', { K: 'H' }), DIV(2, 3)), B: get('h') }), 0.005), LOW: 0.15, HIGH: 0.8 }),
+                                    SPEED: 0.6 })],
+                                // 3. 對準且夠近：完成
+                                ELSE: [set('done', 1)]
+                            })
+                        ],
+                        // 沒看到人：清除後右轉 20 度再找
+                        ELSE: [B('yolo_clear'), B('drone_turn', { DIR: 'R' }, { DEG: 20 })]
+                    })
+                ]
+            }),
+            B('drone_say', {}, { TEXT: '人物框已達畫面 2/3，到達目標距離' }),
+            B('drone_hover', {}, { SEC: 2 }),
+            B('drone_land')
+        ]);
+        p.variables = [['off', '偏移'], ['h', '框高度'], ['done', '完成']].map(([k, name]) => ({ name, id: V[k] }));
+        return p;
     } }
 };
 // text_join 的輸入數量要寫在 extraState（依 ADD0、ADD1… 的個數）
