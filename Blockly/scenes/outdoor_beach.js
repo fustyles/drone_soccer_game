@@ -1,10 +1,12 @@
 // ============================================================
 // 場外場景：海灘度假（白天）
-//   無人機足球場架在沙灘的木棧平台上，四周是陽光、沙灘、躺椅、海灘酒吧與遊客。
+//   無人機足球場架在沙灘的木棧平台上，四周是陽光、沙灘、躺椅與海灘酒吧。
+//   場外不放任何人物（SHOW_PEOPLE = false），偵測人物的範例都用這個場景，
+//   鏡頭裡只會看到場內的人物圖片，不會被場外遊客干擾。
 //   方位以景物區分，方便影像辨識分辨方向：
 //   北（場地 +Y、世界 +z）：大海、浪花、帆船、遠方小島、木棧碼頭、救生員瞭望台
 //   南（場地 -Y、世界 -z）：海灘酒吧（茅草屋頂、霓虹招牌）、白色度假飯店、綠色山丘
-//   西（場地 -X、世界 +x）：一排排躺椅與條紋遮陽傘、做日光浴的遊客
+//   西（場地 -X、世界 +x）：一排排躺椅與條紋遮陽傘
 //   東（場地 +X、世界 -x）：沙灘排球場、衝浪板、椰子樹林、遠方燈塔
 //   照 outdoor_city.js 的格式撰寫；用 DroneScenes.registerOutdoor() 登錄。
 // ============================================================
@@ -18,6 +20,10 @@ const P = { paint: [], glow: [], white: [], wood: [] };
 function resetParts() { Object.keys(P).forEach(k => { P[k] = []; }); occ.length = 0; }
 function put(list, g, x, z, rot, y) { if (rot) g.rotateY(rot); g.translate(x, y || 0, z); list.push(g); return g; }
 function addParts(parts, x, z, rot, y) { parts.forEach(([list, g]) => put(list, g, x, z, rot, y)); }
+// 場外不放人物：避免 YOLO／SSD／姿態辨識把場外遊客當成目標，害無人機來回擺動。
+// beachgoer() 仍照常呼叫（保持亂數順序、其他景物位置不變），只是不加進場景；要恢復遊客改成 true。
+const SHOW_PEOPLE = false;
+function addPerson(parts, x, z, rot, y) { if (SHOW_PEOPLE) addParts(parts, x, z, rot, y); }
 function boxAt(w, h, d, px, py, pz) { const g = new THREE.BoxGeometry(w, h, d); g.translate(px, py, pz); return g; }
 function cylAt(r0, r1, h, px, py, pz, seg) { const g = new THREE.CylinderGeometry(r0, r1, h, seg || 10); g.translate(px, py, pz); return g; }
 function sphAt(r, px, py, pz, ws, hs) { const g = new THREE.SphereGeometry(r, ws || 10, hs || 8); g.translate(px, py, pz); return g; }
@@ -311,9 +317,9 @@ function beachBar(rnd) {
     // 酒吧旁的火把
     [[-4.6, 2.4], [4.6, 2.4], [-4.6, -2.4], [4.6, -2.4]].forEach(([x, z]) => addParts(tikiTorch(), X + x, Z + z, 0));
     // 吧檯前的客人與調酒師
-    for (let k = 0; k < 4; k++) addParts(beachgoer(rnd, k % 2 === 0, 'stand'), X - 1.5 + k, Z + 2.65, Math.PI);
-    addParts(beachgoer(rnd, false, 'stand'), X - 0.4, Z + 0.5, 0);
-    addParts(beachgoer(rnd, true, 'wave'), X + 1.2, Z + 0.5, 0);
+    for (let k = 0; k < 4; k++) addPerson(beachgoer(rnd, k % 2 === 0, 'stand'), X - 1.5 + k, Z + 2.65, Math.PI);
+    addPerson(beachgoer(rnd, false, 'stand'), X - 0.4, Z + 0.5, 0);
+    addPerson(beachgoer(rnd, true, 'wave'), X + 1.2, Z + 0.5, 0);
 }
 
 // ============================================================
@@ -439,7 +445,7 @@ function createBeachLife(rnd) {
         claim(x, z, 1.3);
         if (k % 2 === 0) { const u = pick(UMB); addParts(umbrella(rnd, u[0], u[1]), x + 0.5, z + 0.9, 0); }
         addParts(lounger(pick(CUSH)), x, z, Math.PI);
-        if (rnd() < 0.5) addParts(beachgoer(rnd, rnd() < 0.55, 'lie'), x, z, Math.PI);
+        if (rnd() < 0.5) addPerson(beachgoer(rnd, rnd() < 0.55, 'lie'), x, z, Math.PI);
         if (rnd() < 0.25) addParts(cooler(), x + 0.6, z - 0.9, 0);
         void rot;
     }
@@ -448,7 +454,7 @@ function createBeachLife(rnd) {
     { const p = place(() => [-3 + rnd() * 6, SEA_Z - 3 - rnd() * 2], 0.7, 1); if (p) addParts(sandcastle(), p[0], p[1], rnd()); }
     // 東側（世界 -x）：沙灘排球場與球員
     addParts(volleyballNet(), -13, 2, 0); claim(-13, 2, 6.5);
-    [[-15.5, 0.5, false], [-16, 3.8, true], [-10.5, 0.2, false], [-10, 3.5, true]].forEach(([x, z, f]) => addParts(beachgoer(rnd, f, 'wave'), x, z, x < -13 ? -Math.PI / 2 : Math.PI / 2));
+    [[-15.5, 0.5, false], [-16, 3.8, true], [-10.5, 0.2, false], [-10, 3.5, true]].forEach(([x, z, f]) => addPerson(beachgoer(rnd, f, 'wave'), x, z, x < -13 ? -Math.PI / 2 : Math.PI / 2));
     addParts(beachBall(rnd), -13, 2.6, 0, 2.9);
     // 東側：衝浪板（插在沙裡）
     for (let k = 0; k < 5; k++) addParts(surfboard(pick([0xf97316, 0x0ea5e9, 0xfacc15, 0xec4899, 0x10b981, 0xffffff])), -7.2 - k * 0.7, -6 - (k % 2) * 0.3, Math.PI / 2 + 0.1 * k);
@@ -456,10 +462,10 @@ function createBeachLife(rnd) {
     // 四處走動、聊天的遊客
     for (let i = 0; i < 16; i++) {
         const p = place(() => { const a = rnd() * Math.PI * 2, r = 6 + rnd() * 12; return [Math.sin(a) * r, Math.min(SEA_Z + 1.2, Math.cos(a) * r * 1.2)]; }, 0.45, 1.2);
-        if (p) addParts(beachgoer(rnd, i % 2 === 0, rnd() < 0.55 ? 'walk' : (rnd() < 0.3 ? 'wave' : 'stand')), p[0], p[1], rnd() * Math.PI * 2);
+        if (p) addPerson(beachgoer(rnd, i % 2 === 0, rnd() < 0.55 ? 'walk' : (rnd() < 0.3 ? 'wave' : 'stand')), p[0], p[1], rnd() * Math.PI * 2);
     }
     // 在淺水區玩水的人
-    for (let i = 0; i < 5; i++) addParts(beachgoer(rnd, i % 2 === 1, 'wave'), -10 + i * 4.5 + rnd(), SEA_Z + 2.2 + rnd() * 2, Math.PI + (rnd() - 0.5), -0.55);
+    for (let i = 0; i < 5; i++) addPerson(beachgoer(rnd, i % 2 === 1, 'wave'), -10 + i * 4.5 + rnd(), SEA_Z + 2.2 + rnd() * 2, Math.PI + (rnd() - 0.5), -0.55);
     // 椰子樹：酒吧旁、躺椅區後方、東側樹林
     const spots = [[-6, -9], [6, -9], [-8.5, -13], [8, -14], [18, -2], [19, 6], [17, -9], [-19, -3], [-21, 5], [-18, 10], [-23, -10], [-26, 1], [-28, 9], [-24, 14], [22, 12], [-4, -18], [5, -20], [12, -16], [-14, -15], [26, -6]];
     spots.forEach(([x, z]) => { if (isFree(x, z, 0.6, 0.2)) { claim(x, z, 0.6); addParts(palm(rnd, 5 + rnd() * 3), x, z, rnd() * Math.PI * 2); } });

@@ -365,9 +365,16 @@
             <div id="yoloStatus" class="ai-status">尚未載入 YOLO 模型</div>
             <div id="yoloResult" class="yolo-list tech-font"></div>
             <hr class="ai-hr">
-            <h4>SSD 物件偵測（COCO-SSD 80 類，速度快）</h4>
+            <h4>SSD 物件偵測（COCO-SSD 80 類或自訂 SSD 模型，速度快）</h4>
             <div class="tm-row">
+                <select id="ssdKind" class="tbtn"><option value="builtin">內建 COCO-SSD（80 類）</option><option value="custom">自訂 SSD 模型</option></select>
                 <span>門檻</span><input type="number" id="ssdThr" value="50" min="1" max="99" class="tbtn" style="width:62px">%
+            </div>
+            <div class="tm-row" id="ssdCustomRows" hidden>
+                <input type="text" id="ssdUrl" placeholder="自訂 SSD 模型 model.json 網址（https://…/model.json）">
+                <input type="text" id="ssdClasses" placeholder="物件名稱，逗號分隔（留空自動讀 labels.txt）">
+            </div>
+            <div class="tm-row">
                 <button id="ssdLoadBtn" class="tbtn">載入 SSD</button>
                 <button id="ssdTestFront" class="tbtn">SSD 試偵測前鏡頭</button>
                 <button id="ssdTestDown" class="tbtn">SSD 試偵測下鏡頭</button>
@@ -3073,6 +3080,7 @@ const api = {
     yoloSize(k) { return k === 'H' ? YOLO_IMG_H : YOLO_IMG_W; },
     // ---------- AI SSD（COCO-SSD）----------
     ssdLoad(thr) { if (Prog.abort) throw new StopSignal(); return ssdLoad(thr); },
+    ssdLoadCustom(url, classes, thr) { if (Prog.abort) throw new StopSignal(); return ssdLoadCustom(url, classes, thr); },
     async ssdDetect(cam) { if (Prog.abort) throw new StopSignal(); await ssdDetect(cam, true); },
     ssdCount(cls) { return ssdFilter(cls).length; },
     ssdHas(cls) { return ssdFilter(cls).length > 0; },
@@ -3379,6 +3387,7 @@ function defineBlocks() {
         // ---- AI SSD：COCO-SSD（MobileNet-SSD）物件偵測，比 YOLO 快，文字都加上「SSD」以便區別 ----
         { type: 'ssd_load', message0: '載入 SSD 物件偵測模型（COCO-SSD 80 類）信心門檻 %1 %%', args0: [{ type: 'input_value', name: 'THR', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_SSD, tooltip: 'COCO-SSD（MobileNet-SSD）物件偵測：推論速度比 YOLO 快很多，適合要一直偵測、即時追蹤的程式。模型先讀本機 lib/cocossd/，讀不到才從網路下載；同一個模型只載入一次，門檻可隨時改' },
         { type: 'ssd_detect', message0: '用 SSD 偵測 %1 畫面', args0: [{ type: 'field_dropdown', name: 'CAM', options: [['前鏡頭', 'front'], ['下鏡頭', 'down']] }], previousStatement: null, nextStatement: null, colour: C_SSD, tooltip: '擷取一張 640×480 的鏡頭畫面用 SSD 偵測（最多 20 個物件），結果依信心分數由高到低排列，保留到下一次 SSD 偵測。鏡頭畫面上的 SSD 方框是橘色（YOLO 是青色）' },
+        { type: 'ssd_custom', message0: '載入自訂 SSD 模型 %1 model.json 網址 %2 物件名稱（逗號分隔，可留空）%3 信心門檻（%%）%4', args0: [{ type: 'input_dummy' }, { type: 'input_value', name: 'URL' }, { type: 'input_value', name: 'CLASSES' }, { type: 'input_value', name: 'THR', check: 'Number' }], inputsInline: false, previousStatement: null, nextStatement: null, colour: C_SSD, tooltip: '載入自己訓練的 SSD 模型（TensorFlow Object Detection API 的 SSD MobileNet，用 tensorflowjs_converter 轉成 TF.js 圖模型）。把 model.json 與 .bin 權重檔放到網路上（GitHub Pages 等），填入 model.json 的網址。物件名稱依模型類別編號順序填寫；留空時自動讀取同資料夾的 labels.txt／labels.json／metadata.json' },
         { type: 'ssd_coco', message0: 'SSD 物件 %1', args0: [{ type: 'field_dropdown', name: 'NAME', options: COCO_OPTS }], output: 'String', colour: C_SSD, tooltip: 'COCO-SSD 可偵測的 80 類物件名稱' },
         { type: 'ssd_count', message0: 'SSD 偵測到 %1 的數目', args0: [{ type: 'input_value', name: 'CLASS' }], inputsInline: true, output: 'Number', colour: C_SSD, tooltip: '物件名稱留空＝全部物件' },
         { type: 'ssd_has', message0: 'SSD 有偵測到 %1 ？', args0: [{ type: 'input_value', name: 'CLASS' }], inputsInline: true, output: 'Boolean', colour: C_SSD, tooltip: '物件名稱留空＝任何物件' },
@@ -3631,6 +3640,7 @@ function defineGenerators() {
     F.shape_number = b => `await api.placeNumber(${tv(b, 'NAME', "'數字'")}, ${tv(b, 'NUM', "'1'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'H', 0.5)}, ${v(b, 'TH', 0.1)}, ${q(b.getFieldValue('COLOR'))}, ${v(b, 'HDG', 180)}, ${q(b.getFieldValue('COLLIDE'))});\n`;
     F.ssd_load = b => `await api.ssdLoad(${v(b, 'THR', 50)});\n`;
     F.ssd_detect = b => `await api.ssdDetect(${q(b.getFieldValue('CAM'))});\n`;
+    F.ssd_custom = b => `await api.ssdLoadCustom(${tv(b, 'URL', "''")}, ${tv(b, 'CLASSES', "''")}, ${v(b, 'THR', 50)});\n`;
     F.ssd_coco = b => [q(b.getFieldValue('NAME')), O.ATOMIC];
     F.ssd_count = b => [`api.ssdCount(${JS.valueToCode(b, 'CLASS', O.NONE) || "''"})`, O.FUNCTION_CALL];
     F.ssd_has = b => [`api.ssdHas(${JS.valueToCode(b, 'CLASS', O.NONE) || "''"})`, O.FUNCTION_CALL];
@@ -3744,6 +3754,7 @@ const TOOLBOX = {
         ] },
         { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_SSD}', categorystyle: 'drone_ssd_category', contents: [
             { kind: 'block', type: 'ssd_load', inputs: { THR: NUM(50) } },
+            { kind: 'block', type: 'ssd_custom', inputs: { URL: { shadow: { type: 'text', fields: { TEXT: 'https://' } } }, CLASSES: { shadow: { type: 'text', fields: { TEXT: '' } } }, THR: NUM(50) } },
             { kind: 'block', type: 'ssd_detect' },
             { kind: 'block', type: 'ssd_coco', fields: { NAME: 'person' } },
             { kind: 'block', type: 'ssd_count', inputs: { CLASS: { shadow: { type: 'text', fields: { TEXT: '' } }, block: { type: 'ssd_coco', fields: { NAME: 'car' } } } } },
@@ -3957,7 +3968,7 @@ const EXAMPLES = {
         B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: '停在 Y = ', ADD1: S('FY') }) }),
         B('drone_land')
     ]) },
-    yoloScan: { name: '9. YOLO：旋轉一圈找人物（person）', prog: () => program([
+    yoloScan: { name: '9. YOLO：旋轉一圈找人物（person）', outdoor: 'beach', indoor: 'basic', prog: () => program([
         B('yolo_builtin', {}, { THR: 50 }),
         B('drone_takeoff', {}, { H: 1.2 }),
         B('controls_repeat_ext', {}, { TIMES: 8, DO: [
@@ -4046,7 +4057,7 @@ const EXAMPLES = {
             B('go_home', { MODE: 'land' }, { SPEED: 0.6 })
         ]
     ]) },
-    multiYolo: { name: '16. 多腳本：人物移動＋YOLO 偵測追蹤（請換成真人照片）', prog: () => multiProgram([
+    multiYolo: { name: '16. 多腳本：人物移動＋YOLO 偵測追蹤（請換成真人照片）', outdoor: 'beach', indoor: 'basic', prog: () => multiProgram([
         [
             B('drone_say', {}, { TEXT: '提示：把「人」的圖片換成去背的真人照片，YOLO 才容易辨識為 person' }),
             B('image_object', { COLLIDE: 'no' }, { NAME: '人', X: -1, Y: 2.4, Z: 0, W: 0, H: 1.6, T: 0.02, HDG: 180 }),
@@ -4075,7 +4086,7 @@ const EXAMPLES = {
             B('go_home', { MODE: 'land' }, { SPEED: 0.6 })
         ]
     ]) },
-    yoloFrans: { name: '11. YOLO：平滑轉向對準人物，對準後人物換位置（男士全身照）', prog: () => {
+    yoloFrans: { name: '11. YOLO：平滑轉向對準人物，對準後人物換位置（男士全身照）', outdoor: 'beach', indoor: 'basic', prog: () => {
         // 變數
         const V = { off: 'v_off', ok: 'v_ok', n: 'v_n', nx: 'v_nx', ny: 'v_ny' };
         const get = k => B('variables_get', { VAR: { id: V[k] } });
@@ -4213,7 +4224,7 @@ const EXAMPLES = {
             B('drone_say', {}, { TEXT: '通過 3 號門' })
         ]
     ]) },
-    yoloAim: { name: '10. YOLO：轉向對準人物 person（看物件中心偏移）', prog: () => program([
+    yoloAim: { name: '10. YOLO：轉向對準人物 person（看物件中心偏移）', outdoor: 'beach', indoor: 'basic', prog: () => program([
         B('yolo_builtin', {}, { THR: 50 }),
         B('drone_takeoff', {}, { H: 1.2 }),
         B('controls_repeat_ext', {}, { TIMES: 30, DO: [
@@ -4263,7 +4274,7 @@ const EXAMPLES = {
         ] }),
         B('drone_land')
     ]) },
-    tmPose: { name: '20. AI 姿態：雙手舉高就上升，雙手比 X 就返航降落', prog: () => program([
+    tmPose: { name: '20. AI 姿態：雙手舉高就上升，雙手比 X 就返航降落', outdoor: 'beach', indoor: 'basic', prog: () => program([
         // 人物照片放在無人機正前方，面向無人機；姿態模型要有「雙手舉高」「雙手比X」兩個類別（可再加「站立」）
         B('set_start', {}, { X: 0, Y: -1.5, H: 0 }),
         B('image_builtin', { PIC: 'frans', COLLIDE: 'no' }, { NAME: '男士', X: 0, Y: 0.5, Z: 0, W: 0, H: 1.75, T: 0.01, HDG: 180 }),
@@ -4325,7 +4336,7 @@ const EXAMPLES = {
         ]);
     } },
     // 範例 22：把範例 11 的 YOLO 積木換成 AI SSD 積木（偵測速度快很多，追蹤更即時）
-    ssdTrack: { name: '22. AI SSD：快速追蹤人物，對準後人物換位置（範例 11 的 SSD 版）', prog: () => {
+    ssdTrack: { name: '22. AI SSD：快速追蹤人物，對準後人物換位置（範例 11 的 SSD 版）', outdoor: 'beach', indoor: 'basic', prog: () => {
         const MAP = { yolo_builtin: 'ssd_load', yolo_detect: 'ssd_detect', yolo_coco: 'ssd_coco', yolo_has: 'ssd_has', yolo_count: 'ssd_count', yolo_get: 'ssd_get', yolo_text: 'ssd_text', yolo_clear: 'ssd_clear' };
         const conv = o => {
             if (Array.isArray(o)) return o.map(conv);
@@ -4452,6 +4463,12 @@ function loadExample(key, silent) {
     if (want && SceneManager.indoorId !== want && SceneManager.list('indoor').some(d => d.id === want)) {
         SceneManager.setIndoor(want); SceneManager.fillMenu();
         log(`🏗 場內布置已切換為「${SceneManager.find('indoor', want).name}」`, 'info');
+    }
+    // 範例指定的場外場景（偵測人物的範例用沒有遊客的海灘，避免場外人物干擾辨識）
+    const wantOut = EXAMPLES[key].outdoor;
+    if (wantOut && SceneManager.outdoorId !== wantOut && SceneManager.list('outdoor').some(d => d.id === wantOut)) {
+        SceneManager.setOutdoor(wantOut); SceneManager.fillMenu();
+        log(`🌴 場外場景已切換為「${SceneManager.find('outdoor', wantOut).name}」（場外沒有人物，不會干擾人物偵測）`, 'info');
     }
     if (ws.getTopBlocks(false).length > 1) ws.cleanUp();   // 多腳本範例：由上往下排列
     scrollToTopLeft();
@@ -5019,10 +5036,32 @@ function yoloClear() { YOLO.last = null; YOLO.byCam = {}; drawYoloOverlay('front
 
 // ---------------- AI SSD：COCO-SSD 物件偵測（@tensorflow-models/coco-ssd 2.1.0，使用平台的 TensorFlow.js）----------------
 //   函式庫：先讀 lib/cocossd/coco-ssd-2.1.0.min.js，讀不到才從 jsDelivr 載入
-//   模型：先讀本機 lib/cocossd/model/model.json，讀不到（例如用 file:// 開啟）才從 Google 下載 lite_mobilenet_v2
-const SSD = { model: null, threshold: 0.5, last: null, byCam: {}, loading: null, source: '' };
+//   模型：lib/cocossd/model/cocossd_model.js（模型結構＋權重合成一個 JS 檔，用 <script> 載入，
+//         所以直接雙擊 index.html（file://）也能用）；讀不到才從 Google 下載 lite_mobilenet_v2
+const SSD = { model: null, key: '', name: '', threshold: 0.5, last: null, byCam: {}, loading: null, source: '' };
 const SSD_LIB_CDN = 'https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.1.0';
 let ssdLibLoading = null;
+const SSD_REMOTE_MODEL = 'https://storage.googleapis.com/tfjs-models/savedmodel/ssdlite_mobilenet_v2/model.json';
+// 本機模型：用 <script> 載入 cocossd_model.js，再轉成 TensorFlow.js 的記憶體模型（不需要 fetch，file:// 也可以）
+function ssdLocalModel() {
+    const build = () => {
+        const M = window.COCOSSD_MODEL;
+        if (!M || !M.weightsB64) throw new Error('cocossd_model.js 內容不正確');
+        const bin = atob(M.weightsB64), buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+        const handler = tf.io.fromMemory({ modelTopology: M.modelTopology, weightSpecs: M.weightSpecs, weightData: buf.buffer });
+        delete M.weightsB64;                                   // 釋放記憶體
+        return handler;
+    };
+    if (window.COCOSSD_MODEL) return Promise.resolve(build());
+    return new Promise((res, rej) => {
+        const sc = document.createElement('script');
+        sc.src = 'lib/cocossd/model/cocossd_model.js';
+        sc.onload = () => { try { res(build()); } catch (e) { rej(e); } };
+        sc.onerror = () => rej(new Error('找不到 lib/cocossd/model/cocossd_model.js'));
+        document.head.appendChild(sc);
+    });
+}
 function ensureSSDLib() {
     if (window.cocoSsd && cocoSsd.load) return Promise.resolve();
     if (!ssdLibLoading) ssdLibLoading = loadScriptWithFallback('lib/cocossd/coco-ssd-2.1.0.min.js', SSD_LIB_CDN)
@@ -5032,23 +5071,136 @@ function ensureSSDLib() {
 }
 async function ssdLoad(thr) {
     SSD.threshold = clamp(num(thr, 50), 1, 99) / 100;
-    if (SSD.model) { aiStatus('ssdStatus', `SSD 模型已載入（門檻 ${Math.round(SSD.threshold * 100)}%）`); return; }
-    if (SSD.loading) return SSD.loading;
+    if (SSD.loading) { try { await SSD.loading; } catch (e) { } }
+    if (SSD.model && SSD.key === 'coco') { aiStatus('ssdStatus', `SSD 模型已載入（門檻 ${Math.round(SSD.threshold * 100)}%）`); return; }
     SSD.loading = (async () => {
         aiStatus('ssdStatus', '載入 TensorFlow.js…');
         await ensureTF();
         await ensureSSDLib();
         aiStatus('ssdStatus', '下載 SSD 模型中…（第一次較久）');
-        let m = null;
-        try { m = await cocoSsd.load({ base: 'lite_mobilenet_v2', modelUrl: 'lib/cocossd/model/model.json' }); SSD.source = '本機 lib/cocossd'; }
-        catch (e) {
-            try { m = await cocoSsd.load({ base: 'lite_mobilenet_v2' }); SSD.source = '網路（lite_mobilenet_v2）'; }
-            catch (e2) { throw new UserError('SSD 模型載入失敗：' + (e2 && e2.message || e2)); }
+        let m = null, err1 = null;
+        try { m = await cocoSsd.load({ base: 'lite_mobilenet_v2', modelUrl: await ssdLocalModel() }); SSD.source = '本機 lib/cocossd'; }
+        catch (e) { err1 = e; }
+        if (!m) {
+            try { m = await cocoSsd.load({ base: 'lite_mobilenet_v2', modelUrl: SSD_REMOTE_MODEL }); SSD.source = '網路（lite_mobilenet_v2）'; }
+            catch (e2) { throw new UserError('SSD 模型載入失敗：本機模型（' + (err1 && err1.message || err1) + '）、網路模型（' + (e2 && e2.message || e2) + '）都讀不到'); }
         }
         // 先暖機一次，第一次偵測才不會特別慢
         try { const c = document.createElement('canvas'); c.width = 64; c.height = 48; await m.detect(c, 1, 0.9); } catch (e) { }
-        SSD.model = m;
+        ssdDisposeModel(); SSD.model = m; SSD.key = 'coco'; SSD.name = 'COCO-SSD';
         const msg = `SSD 模型已載入：COCO-SSD 80 類，門檻 ${Math.round(SSD.threshold * 100)}%（${SSD.source}）`;
+        aiStatus('ssdStatus', msg); log('🟧 ' + msg, 'ok');
+    })();
+    try { await SSD.loading; } catch (e) { aiStatus('ssdStatus', e.message, true); throw e; } finally { SSD.loading = null; }
+}
+// ================= 自訂 SSD 模型 =================
+// 支援 TensorFlow Object Detection API 訓練的 SSD（MobileNet 等），用 tensorflowjs_converter 轉成 TF.js 圖模型。
+// 兩種輸出格式都可以：
+//   A. 原始輸出（和 COCO-SSD 相同）：分數 [1, N, 類別數]、框 [1, N, 1, 4]（或 [1, N, 4]），由這裡做 NMS
+//   B. 已後處理：detection_boxes [1, N, 4]、detection_scores [1, N]、detection_classes [1, N]（類別從 1 起算）
+// 框的座標為 0～1 的 [ymin, xmin, ymax, xmax]。
+function ssdDisposeModel() { try { if (SSD.model && SSD.model.dispose) SSD.model.dispose(); } catch (e) { } SSD.model = null; SSD.key = ''; }
+async function ssdFetchLabels(url) {
+    const base = url.replace(/[^\/]*$/, '');
+    const tryGet = async f => { try { const r = await fetch(base + f); return r.ok ? await r.text() : null; } catch (e) { return null; } };
+    let t = await tryGet('labels.txt');
+    if (t) { const a = t.split(/\r?\n/).map(x => x.trim()); while (a.length && !a[a.length - 1]) a.pop(); return a; }   // 空行保留（類別編號有缺號時對齊用）
+    for (const f of ['labels.json', 'metadata.json']) {
+        t = await tryGet(f); if (!t) continue;
+        try {
+            let j = JSON.parse(t); if (j && !Array.isArray(j)) j = j.labels || j.classes || j.names || j;
+            if (Array.isArray(j)) return j.map(String);
+            if (j && typeof j === 'object') { const ks = Object.keys(j).map(Number).filter(n => !isNaN(n)).sort((a, b) => a - b); const off = ks[0] === 1 ? 1 : 0; const a = []; ks.forEach(k => { a[k - off] = String(j[k]); }); return a; }
+        } catch (e) { }
+    }
+    return [];
+}
+class CustomSSD {
+    constructor(model, labels) {
+        this.model = model; this.labels = labels;
+        const inp = model.inputs[0];
+        this.inDtype = inp.dtype || 'int32';
+        const sh = inp.shape || [];
+        this.inH = sh[1] > 0 ? sh[1] : 0; this.inW = sh[2] > 0 ? sh[2] : 0;
+        this.outNames = (model.outputs || []).map(o => o.name);
+    }
+    labelOf(idx, numClasses, oneBased) {
+        const L = this.labels;
+        let i = idx;
+        if (oneBased) i = idx - 1;                                         // 已後處理：類別編號從 1 起算
+        else if (L.length && numClasses === L.length + 1) i = idx - 1;     // 原始輸出含背景類別（第 0 類）
+        if (i < 0) return null;                                            // 背景
+        return L[i] != null && L[i] !== '' ? L[i] : 'class ' + (oneBased ? idx : i);
+    }
+    async detect(img, maxNum, minScore) {
+        const W = img.width, H = img.height;
+        const x = tf.tidy(() => {
+            let t = tf.browser.fromPixels(img);
+            if (this.inH && this.inW && (this.inH !== H || this.inW !== W)) t = tf.image.resizeBilinear(t, [this.inH, this.inW]);
+            if (this.inDtype === 'float32') t = t.toFloat().div(127.5).sub(1);   // 浮點輸入的 SSD MobileNet：-1～1
+            else t = t.toInt();
+            return t.expandDims(0);
+        });
+        let outs;
+        try { outs = await this.model.executeAsync(x); } finally { x.dispose(); }
+        if (!Array.isArray(outs)) outs = [outs];
+        try {
+            const named = n => { const i = this.outNames.findIndex(s => s && s.indexOf(n) >= 0); return i >= 0 ? outs[i] : null; };
+            const res = [];
+            const bD = named('detection_boxes'), sD = named('detection_scores'), cD = named('detection_classes');
+            if (bD && sD && cD) {                                            // B. 已後處理
+                const bx = bD.dataSync(), sc = sD.dataSync(), cl = cD.dataSync();
+                for (let i = 0; i < sc.length && res.length < maxNum; i++) {
+                    if (sc[i] < minScore) continue;
+                    const lab = this.labelOf(Math.round(cl[i]), 0, true); if (lab == null) continue;
+                    const [y0, x0, y1, x1] = [bx[4 * i], bx[4 * i + 1], bx[4 * i + 2], bx[4 * i + 3]];
+                    res.push({ class: lab, score: sc[i], bbox: [x0 * W, y0 * H, (x1 - x0) * W, (y1 - y0) * H] });
+                }
+                return res;
+            }
+            // A. 原始輸出：找 [1,N,C] 的分數與最後一維是 4 的框
+            const boxT = outs.find(t => t.shape[t.shape.length - 1] === 4 && t.shape.length >= 3);
+            const scT = outs.find(t => t !== boxT && t.shape.length === 3);
+            if (!boxT || !scT) throw new UserError('看不懂這個 SSD 模型的輸出格式（輸出形狀：' + outs.map(t => '[' + t.shape.join(',') + ']').join('、') + '）');
+            const N = scT.shape[1], C = scT.shape[2], sc = scT.dataSync(), bx = boxT.dataSync();
+            const bgSkip = this.labels.length && C === this.labels.length + 1 ? 1 : 0;
+            const maxS = new Float32Array(N), cls = new Int32Array(N);
+            for (let i = 0; i < N; i++) { let m = -1, k = -1; for (let j = bgSkip; j < C; j++) { const v = sc[i * C + j]; if (v > m) { m = v; k = j; } } maxS[i] = m; cls[i] = k; }
+            const keep = tf.tidy(() => tf.image.nonMaxSuppression(tf.tensor2d(bx, [N, 4]), tf.tensor1d(maxS), maxNum, 0.5, minScore));
+            const idx = await keep.data(); keep.dispose();
+            for (const i of idx) {
+                const lab = this.labelOf(cls[i], C, false); if (lab == null) continue;
+                const [y0, x0, y1, x1] = [bx[4 * i], bx[4 * i + 1], bx[4 * i + 2], bx[4 * i + 3]];
+                res.push({ class: lab, score: maxS[i], bbox: [x0 * W, y0 * H, (x1 - x0) * W, (y1 - y0) * H] });
+            }
+            return res;
+        } finally { tf.dispose(outs); }
+    }
+    dispose() { try { this.model.dispose(); } catch (e) { } }
+}
+async function ssdLoadCustom(url, classes, thr) {
+    url = String(url || '').trim();
+    if (!url || url === 'https://') throw new UserError('請填入自訂 SSD 模型的 model.json 網址');
+    if (!/\.json(\?.*)?$/i.test(url)) url = url.replace(/\/?$/, '/') + 'model.json';
+    if (/^file:/i.test(location.href) && !/^https?:/i.test(url)) throw new UserError('用 file:// 開啟網頁時，自訂 SSD 模型必須是 https:// 開頭的網址（瀏覽器不允許讀本機檔案）');
+    SSD.threshold = clamp(num(thr, 50), 1, 99) / 100;
+    let labels = String(classes == null ? '' : classes).split(/[,，]/).map(x => x.trim()).filter(Boolean);
+    const key = 'custom:' + url + '|' + labels.join(',');
+    if (SSD.loading) { try { await SSD.loading; } catch (e) { } }
+    if (SSD.model && SSD.key === key) { aiStatus('ssdStatus', `自訂 SSD 模型已載入（門檻 ${Math.round(SSD.threshold * 100)}%）`); return; }
+    SSD.loading = (async () => {
+        aiStatus('ssdStatus', '載入 TensorFlow.js…');
+        await ensureTF();
+        aiStatus('ssdStatus', '下載自訂 SSD 模型中…');
+        let gm;
+        try { gm = await tf.loadGraphModel(url); }
+        catch (e) { throw new UserError('自訂 SSD 模型載入失敗：' + (e && e.message || e) + '（請確認網址可公開下載，且同資料夾有 .bin 權重檔）'); }
+        if (!labels.length) labels = await ssdFetchLabels(url);
+        const m = new CustomSSD(gm, labels);
+        try { const c = document.createElement('canvas'); c.width = 64; c.height = 48; await m.detect(c, 1, 0.99); }
+        catch (e) { gm.dispose(); throw e instanceof UserError ? e : new UserError('自訂 SSD 模型無法推論：' + (e && e.message || e)); }
+        ssdDisposeModel(); SSD.model = m; SSD.key = key; SSD.name = '自訂 SSD'; SSD.source = url;
+        const msg = `自訂 SSD 模型已載入：${labels.length ? labels.length + ' 類（' + labels.slice(0, 6).join('、') + (labels.length > 6 ? '…' : '') + '）' : '沒有物件名稱，以 class 編號表示'}，門檻 ${Math.round(SSD.threshold * 100)}%`;
         aiStatus('ssdStatus', msg); log('🟧 ' + msg, 'ok');
     })();
     try { await SSD.loading; } catch (e) { aiStatus('ssdStatus', e.message, true); throw e; } finally { SSD.loading = null; }
@@ -5662,7 +5814,8 @@ function bindUIEvents() {
         Promise.resolve().then(() => p).catch(e => { aiStatus('yoloStatus', e.message, true); log('✖ ' + e.message, 'err'); });
     });
     $('yoloThr').addEventListener('change', () => { if (YOLO.model) { YOLO.threshold = clamp(num($('yoloThr').value, 50), 1, 99) / 100; aiStatus('yoloStatus', `信心門檻改為 ${Math.round(YOLO.threshold * 100)}%`); } });
-    $('ssdLoadBtn').addEventListener('click', () => ssdLoad($('ssdThr').value).catch(e => { aiStatus('ssdStatus', e.message, true); log('✖ ' + e.message, 'err'); }));
+    $('ssdKind').addEventListener('change', () => { $('ssdCustomRows').hidden = $('ssdKind').value !== 'custom'; });
+    $('ssdLoadBtn').addEventListener('click', () => ($('ssdKind').value === 'custom' ? ssdLoadCustom($('ssdUrl').value, $('ssdClasses').value, $('ssdThr').value) : ssdLoad($('ssdThr').value)).catch(e => { aiStatus('ssdStatus', e.message, true); log('✖ ' + e.message, 'err'); }));
     $('ssdThr').addEventListener('change', () => { if (SSD.model) { SSD.threshold = clamp(num($('ssdThr').value, 50), 1, 99) / 100; aiStatus('ssdStatus', `SSD 信心門檻改為 ${Math.round(SSD.threshold * 100)}%`); } });
     $('ssdTestFront').addEventListener('click', () => ssdDetect('front').catch(e => aiStatus('ssdStatus', e.message, true)));
     $('ssdTestDown').addEventListener('click', () => ssdDetect('down').catch(e => aiStatus('ssdStatus', e.message, true)));

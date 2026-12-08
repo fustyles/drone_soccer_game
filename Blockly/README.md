@@ -16,7 +16,7 @@ Blockly/
 ├── lib/                        離線函式庫（不連網也能執行）
 │   ├── three/                  three.min.js、OrbitControls.js、BufferGeometryUtils.js（r128）
 │   ├── tfjs/                   tf-4.20.0.min.js（AI 積木用）
-│   ├── cocossd/                coco-ssd-2.1.0.min.js＋model/（AI SSD 物件偵測）
+│   ├── cocossd/                coco-ssd-2.1.0.min.js＋model/cocossd_model.js（AI SSD 物件偵測）
 │   ├── tmpose/                 teachablemachine-pose-0.8.6.min.js（Teachable Machine 姿態分類）
 │   └── blockly/                Blockly 12.3.1（Apache-2.0 授權）
 ├── plugin/ContinuousToolbox/   連續工具箱外掛（法蘭斯 開發，需 Blockly 12.3.1）
@@ -80,7 +80,7 @@ Blockly/
 | Blockly 12.3.1 | `lib/blockly/`（`blockly_compressed.js`、`blocks_compressed.js`、`javascript_compressed.js`、`msg/zh-hant.js`、`media/`） | jsDelivr |
 | 連續工具箱外掛、目錄圖示、場景 | `plugin/ContinuousToolbox/`、`png/`、`scenes/` | 線上遊戲網址（https://fustyles.github.io/drone_soccer_game/Blockly/） |
 | TensorFlow.js 4.20.0（AI 積木第一次使用時才載入） | `lib/tfjs/tf-4.20.0.min.js` | jsDelivr |
-| COCO-SSD 2.1.0 函式庫與模型（AI SSD 積木第一次使用時才載入，Apache-2.0） | `lib/cocossd/coco-ssd-2.1.0.min.js`、`lib/cocossd/model/`（約 18 MB） | https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.1.0 |
+| COCO-SSD 2.1.0 函式庫與模型（AI SSD 積木第一次使用時才載入，Apache-2.0） | `lib/cocossd/coco-ssd-2.1.0.min.js`、`lib/cocossd/model/cocossd_model.js`（約 24 MB，模型權重內嵌在 js 檔，file:// 也能讀） | https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.1.0 |
 | Teachable Machine 姿態函式庫 tmPose 0.8.6（載入姿態模型時才載入，內含自己的 TensorFlow.js 1.3.1，Apache-2.0） | `lib/tmpose/teachablemachine-pose-0.8.6.min.js` | https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js |
 
 YOLO 與 Teachable Machine 模型一律從遠端網址載入（姿態模型載入時，tmPose 還會從 Google 下載它需要的 PoseNet 權重），所以 AI 積木載入模型時仍需要網路；其他功能（飛行、感測、碰撞、圖片物件、存檔／開啟）都可完全離線使用。
@@ -158,7 +158,8 @@ YOLO 在瀏覽器裡推論較慢，所以另外提供一套速度較快的 **AI 
 
 | 積木 | 說明 |
 |---|---|
-| 載入 SSD 物件偵測模型（COCO-SSD 80 類）信心門檻 ＿ % | 先讀本機 `lib/cocossd/model/model.json`，讀不到（例如 file:// 開啟）才從 Google 下載 lite_mobilenet_v2；只載入一次，之後只更新門檻。建議門檻 50% |
+| 載入 SSD 物件偵測模型（COCO-SSD 80 類）信心門檻 ＿ % | 先讀本機 `lib/cocossd/model/cocossd_model.js`（用 script 標籤載入，直接雙擊 index.html 的 file:// 也能用），讀不到才從 Google 下載 lite_mobilenet_v2；只載入一次，之後只更新門檻。建議門檻 50% |
+| 載入自訂 SSD 模型　model.json 網址 ＿　物件名稱 ＿　信心門檻 ＿ % | 載入自己訓練的 SSD（TensorFlow Object Detection API 的 SSD MobileNet，用 tensorflowjs_converter 轉成 TF.js 圖模型）。網址可只填資料夾；物件名稱依類別編號順序逗號分隔，留空自動讀同資料夾的 labels.txt／labels.json／metadata.json。支援原始輸出（分數＋框，平台做 NMS）與已後處理輸出（detection_boxes／scores／classes）。再執行「載入 SSD 物件偵測模型」可換回內建 COCO-SSD。file:// 開啟時模型必須是 https 網址 |
 | 用 SSD 偵測 [前鏡頭／下鏡頭] 畫面 | 擷取 640×480 畫面偵測（最多 20 個物件），依信心分數排序 |
 | SSD 物件 [person（人）…] | 80 類下拉選單 |
 | SSD 偵測到 ＿ 的數目／SSD 有偵測到 ＿ ？ | 物件名稱留空＝全部 |
@@ -197,9 +198,10 @@ YOLO 在瀏覽器裡推論較慢，所以另外提供一套速度較快的 **AI 
 - **海灘度假（白天）**：球場架在沙灘的木棧平台上，陽光、海浪會輕輕拍岸。各方位景物不同，方便影像辨識分辨方向：
   - 北（場地 +Y）：大海、浪花、帆船、遠方小島、木棧碼頭、救生員瞭望台、浮球繩
   - 南（場地 −Y）：海灘酒吧（茅草屋頂、BEACH BAR 霓虹招牌、高腳椅、雞尾酒）、白色度假飯店、綠色山丘
-  - 西（場地 −X）：三排躺椅與條紋遮陽傘、做日光浴的遊客、毛巾、冰桶
-  - 東（場地 +X）：沙灘排球場與球員、衝浪板、椰子樹林、遠方岬角上的紅白燈塔
-  - 四處有穿泳裝、海灘褲的遊客在散步、聊天、玩水；場外的人物也可能被 YOLO 辨識為 person。
+  - 西（場地 −X）：三排躺椅與條紋遮陽傘、毛巾、冰桶
+  - 東（場地 +X）：沙灘排球場、衝浪板、椰子樹林、遠方岬角上的紅白燈塔
+  - **場外沒有任何人物**：避免 YOLO／SSD／TM 姿態把場外的人當成目標、讓無人機來回擺動。偵測人物的範例（9、10、11、16、20、22）載入時會自動切換到海灘場景與基本場地。要恢復遊客，把 `scenes/outdoor_beach.js` 的 `SHOW_PEOPLE` 改成 `true`。
+  - 範例可以用 `outdoor: '場景id'`、`indoor: '布置id'` 指定載入時要切換的場景。
 - **穿越賽道（關卡 1～5）**（場內布置）：從南邊 START (0, −2.5) 起飛，依序穿過 5 道關卡，降落在北邊 FINISH (0.5, 2.6)。地上有彩色箭頭指引方向，每道關卡上方有數字牌。
 
   | 關卡 | 造型 | 位置與開口 | 建議飛行高度 |
