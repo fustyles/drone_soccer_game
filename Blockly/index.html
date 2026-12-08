@@ -344,7 +344,7 @@
             <button id="btnExport" class="tbtn" title="把積木程式存成檔案"><i class="ic ic-floppy-disk"></i>存檔</button>
             <button id="btnImport" class="tbtn" title="開啟積木程式檔"><i class="ic ic-folder-open"></i>開啟</button>
             <input id="fileImport" type="file" accept=".json,application/json" hidden>
-            <button id="btnTM" class="tbtn" title="Teachable Machine 圖像分類模型" style="color:#4f46e5"><i class="ic ic-microchip"></i>AI 模型</button>
+            <button id="btnTM" class="tbtn" title="AI 模型：YOLO、SSD 物件偵測與 Teachable Machine" style="color:#4f46e5"><i class="ic ic-microchip"></i>AI 模型</button>
         </div>
         <div id="tmPanel" class="tm-panel" hidden>
             <h4>YOLO 物件偵測（YOLOv8n／YOLOv9n／YOLOv11n）</h4>
@@ -364,6 +364,16 @@
             </div>
             <div id="yoloStatus" class="ai-status">尚未載入 YOLO 模型</div>
             <div id="yoloResult" class="yolo-list tech-font"></div>
+            <hr class="ai-hr">
+            <h4>SSD 物件偵測（COCO-SSD 80 類，速度快）</h4>
+            <div class="tm-row">
+                <span>門檻</span><input type="number" id="ssdThr" value="50" min="1" max="99" class="tbtn" style="width:62px">%
+                <button id="ssdLoadBtn" class="tbtn">載入 SSD</button>
+                <button id="ssdTestFront" class="tbtn">SSD 試偵測前鏡頭</button>
+                <button id="ssdTestDown" class="tbtn">SSD 試偵測下鏡頭</button>
+            </div>
+            <div id="ssdStatus" class="ai-status">尚未載入 SSD 模型</div>
+            <div id="ssdResult" class="yolo-list tech-font"></div>
             <hr class="ai-hr">
             <h4>Teachable Machine 模型（圖像／姿態，自動判斷）</h4>
             <div class="tm-row">
@@ -3061,6 +3071,20 @@ const api = {
     },
     yoloClear() { if (Prog.abort) throw new StopSignal(); yoloClear(); },
     yoloSize(k) { return k === 'H' ? YOLO_IMG_H : YOLO_IMG_W; },
+    // ---------- AI SSD（COCO-SSD）----------
+    ssdLoad(thr) { if (Prog.abort) throw new StopSignal(); return ssdLoad(thr); },
+    async ssdDetect(cam) { if (Prog.abort) throw new StopSignal(); await ssdDetect(cam, true); },
+    ssdCount(cls) { return ssdFilter(cls).length; },
+    ssdHas(cls) { return ssdFilter(cls).length > 0; },
+    ssdGet(n, cls, key) { return yoloValue(ssdFilter(cls)[Math.round(num(n, 1)) - 1], key); },
+    ssdText() {
+        const L = SSD.last;
+        if (!L) return '（SSD 尚未偵測）';
+        if (!L.dets.length) return 'SSD 沒有偵測到物件';
+        return L.dets.map(d => `${d.label} ${d.score.toFixed(0)}%（${d.x},${d.y},${d.w}×${d.h}）`).join('、');
+    },
+    ssdMs() { return SSD.last ? SSD.last.ms : -1; },
+    ssdClear() { if (Prog.abort) throw new StopSignal(); ssdClear(); },
     inTri: xyInTriangle, inQuad: xyInQuadrilateral,
 
     // ---------- 圖片物件 ----------
@@ -3294,6 +3318,9 @@ const api = {
 // 8. Blockly 積木定義、程式產生器、工具箱
 // ============================================================
 let ws = null;
+// COCO 80 類物件下拉選單（YOLO 內建模型與 SSD 共用）
+const COCO_OPTS = [['person（人）', 'person'], ['bicycle（腳踏車）', 'bicycle'], ['car（汽車）', 'car'], ['motorcycle（機車）', 'motorcycle'], ['airplane（飛機）', 'airplane'], ['bus（公車）', 'bus'], ['train（火車）', 'train'], ['truck（卡車）', 'truck'], ['boat（船）', 'boat'], ['traffic light（紅綠燈）', 'traffic light'], ['fire hydrant（消防栓）', 'fire hydrant'], ['stop sign（停車標誌）', 'stop sign'], ['parking meter（停車計費器）', 'parking meter'], ['bench（長椅）', 'bench'], ['bird（鳥）', 'bird'], ['cat（貓）', 'cat'], ['dog（狗）', 'dog'], ['horse（馬）', 'horse'], ['sheep（羊）', 'sheep'], ['cow（牛）', 'cow'], ['elephant（大象）', 'elephant'], ['bear（熊）', 'bear'], ['zebra（斑馬）', 'zebra'], ['giraffe（長頸鹿）', 'giraffe'], ['backpack（背包）', 'backpack'], ['umbrella（雨傘）', 'umbrella'], ['handbag（手提包）', 'handbag'], ['tie（領帶）', 'tie'], ['suitcase（行李箱）', 'suitcase'], ['frisbee（飛盤）', 'frisbee'], ['skis（滑雪板）', 'skis'], ['snowboard（單板滑雪板）', 'snowboard'], ['sports ball（球）', 'sports ball'], ['kite（風箏）', 'kite'], ['baseball bat（棒球棒）', 'baseball bat'], ['baseball glove（棒球手套）', 'baseball glove'], ['skateboard（滑板）', 'skateboard'], ['surfboard（衝浪板）', 'surfboard'], ['tennis racket（網球拍）', 'tennis racket'], ['bottle（瓶子）', 'bottle'], ['wine glass（酒杯）', 'wine glass'], ['cup（杯子）', 'cup'], ['fork（叉子）', 'fork'], ['knife（刀子）', 'knife'], ['spoon（湯匙）', 'spoon'], ['bowl（碗）', 'bowl'], ['banana（香蕉）', 'banana'], ['apple（蘋果）', 'apple'], ['sandwich（三明治）', 'sandwich'], ['orange（柳橙）', 'orange'], ['broccoli（花椰菜）', 'broccoli'], ['carrot（紅蘿蔔）', 'carrot'], ['hot dog（熱狗）', 'hot dog'], ['pizza（披薩）', 'pizza'], ['donut（甜甜圈）', 'donut'], ['cake（蛋糕）', 'cake'], ['chair（椅子）', 'chair'], ['couch（沙發）', 'couch'], ['potted plant（盆栽）', 'potted plant'], ['bed（床）', 'bed'], ['dining table（餐桌）', 'dining table'], ['toilet（馬桶）', 'toilet'], ['tv（電視）', 'tv'], ['laptop（筆電）', 'laptop'], ['mouse（滑鼠）', 'mouse'], ['remote（遙控器）', 'remote'], ['keyboard（鍵盤）', 'keyboard'], ['cell phone（手機）', 'cell phone'], ['microwave（微波爐）', 'microwave'], ['oven（烤箱）', 'oven'], ['toaster（烤麵包機）', 'toaster'], ['sink（水槽）', 'sink'], ['refrigerator（冰箱）', 'refrigerator'], ['book（書）', 'book'], ['clock（時鐘）', 'clock'], ['vase（花瓶）', 'vase'], ['scissors（剪刀）', 'scissors'], ['teddy bear（泰迪熊）', 'teddy bear'], ['hair drier（吹風機）', 'hair drier'], ['toothbrush（牙刷）', 'toothbrush']];
+const C_SSD = '#ea580c';
 const C_FLY = '#ec4899', C_MOVE = '#8b5cf6', C_STICK = '#0ea5e9', C_SENSE = '#14b8a6', C_SET = '#f59e0b', C_COLL = '#e11d48', C_AI = '#6366f1', C_YOLO = '#0891b2', C_OBJ = '#a16207';
 const DIRS_H = [['前', 'F'], ['後', 'B'], ['左', 'L'], ['右', 'R'], ['上', 'U'], ['下', 'D']];
 
@@ -3342,13 +3369,23 @@ function defineBlocks() {
         { type: 'yolo_builtin', message0: '載入內建 YOLOv8n 模型（COCO 80 類）信心門檻 %1 %%', args0: [{ type: 'input_value', name: 'THR', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_YOLO, tooltip: '可偵測人、車、球、椅子等 80 種常見物件（約 13 MB，第一次下載較久）。同一個模型只會下載一次' },
         { type: 'yolo_custom', message0: '載入自訂 YOLO 模型 %1 %2 model.json 網址 %3 物件名稱（逗號分隔，可留空）%4 信心門檻（%%）%5', args0: [{ type: 'field_dropdown', name: 'VER', options: [['YOLOv8n', 'YOLOv8n'], ['YOLOv9n', 'YOLOv9n'], ['YOLOv11n', 'YOLOv11n']] }, { type: 'input_dummy' }, { type: 'input_value', name: 'URL' }, { type: 'input_value', name: 'CLASSES' }, { type: 'input_value', name: 'THR', check: 'Number' }], inputsInline: false, previousStatement: null, nextStatement: null, colour: C_YOLO, tooltip: '用 Ultralytics 訓練後以 format=tfjs 匯出，把整個 *_web_model 資料夾放到網路上，填入 model.json 的網址。物件名稱留空時，會自動讀取同資料夾的 metadata.yaml' },
         { type: 'yolo_detect', message0: '用 YOLO 偵測 %1 畫面', args0: [{ type: 'field_dropdown', name: 'CAM', options: [['前鏡頭', 'front'], ['下鏡頭', 'down']] }], previousStatement: null, nextStatement: null, colour: C_YOLO, tooltip: '擷取一張 640×480 的鏡頭畫面做物件偵測，結果依信心分數由高到低排列，保留到下一次偵測' },
-        { type: 'yolo_coco', message0: '內建模型物件 %1', args0: [{ type: 'field_dropdown', name: 'NAME', options: [['person（人）', 'person'], ['bicycle（腳踏車）', 'bicycle'], ['car（汽車）', 'car'], ['motorcycle（機車）', 'motorcycle'], ['airplane（飛機）', 'airplane'], ['bus（公車）', 'bus'], ['train（火車）', 'train'], ['truck（卡車）', 'truck'], ['boat（船）', 'boat'], ['traffic light（紅綠燈）', 'traffic light'], ['fire hydrant（消防栓）', 'fire hydrant'], ['stop sign（停車標誌）', 'stop sign'], ['parking meter（停車計費器）', 'parking meter'], ['bench（長椅）', 'bench'], ['bird（鳥）', 'bird'], ['cat（貓）', 'cat'], ['dog（狗）', 'dog'], ['horse（馬）', 'horse'], ['sheep（羊）', 'sheep'], ['cow（牛）', 'cow'], ['elephant（大象）', 'elephant'], ['bear（熊）', 'bear'], ['zebra（斑馬）', 'zebra'], ['giraffe（長頸鹿）', 'giraffe'], ['backpack（背包）', 'backpack'], ['umbrella（雨傘）', 'umbrella'], ['handbag（手提包）', 'handbag'], ['tie（領帶）', 'tie'], ['suitcase（行李箱）', 'suitcase'], ['frisbee（飛盤）', 'frisbee'], ['skis（滑雪板）', 'skis'], ['snowboard（單板滑雪板）', 'snowboard'], ['sports ball（球）', 'sports ball'], ['kite（風箏）', 'kite'], ['baseball bat（棒球棒）', 'baseball bat'], ['baseball glove（棒球手套）', 'baseball glove'], ['skateboard（滑板）', 'skateboard'], ['surfboard（衝浪板）', 'surfboard'], ['tennis racket（網球拍）', 'tennis racket'], ['bottle（瓶子）', 'bottle'], ['wine glass（酒杯）', 'wine glass'], ['cup（杯子）', 'cup'], ['fork（叉子）', 'fork'], ['knife（刀子）', 'knife'], ['spoon（湯匙）', 'spoon'], ['bowl（碗）', 'bowl'], ['banana（香蕉）', 'banana'], ['apple（蘋果）', 'apple'], ['sandwich（三明治）', 'sandwich'], ['orange（柳橙）', 'orange'], ['broccoli（花椰菜）', 'broccoli'], ['carrot（紅蘿蔔）', 'carrot'], ['hot dog（熱狗）', 'hot dog'], ['pizza（披薩）', 'pizza'], ['donut（甜甜圈）', 'donut'], ['cake（蛋糕）', 'cake'], ['chair（椅子）', 'chair'], ['couch（沙發）', 'couch'], ['potted plant（盆栽）', 'potted plant'], ['bed（床）', 'bed'], ['dining table（餐桌）', 'dining table'], ['toilet（馬桶）', 'toilet'], ['tv（電視）', 'tv'], ['laptop（筆電）', 'laptop'], ['mouse（滑鼠）', 'mouse'], ['remote（遙控器）', 'remote'], ['keyboard（鍵盤）', 'keyboard'], ['cell phone（手機）', 'cell phone'], ['microwave（微波爐）', 'microwave'], ['oven（烤箱）', 'oven'], ['toaster（烤麵包機）', 'toaster'], ['sink（水槽）', 'sink'], ['refrigerator（冰箱）', 'refrigerator'], ['book（書）', 'book'], ['clock（時鐘）', 'clock'], ['vase（花瓶）', 'vase'], ['scissors（剪刀）', 'scissors'], ['teddy bear（泰迪熊）', 'teddy bear'], ['hair drier（吹風機）', 'hair drier'], ['toothbrush（牙刷）', 'toothbrush']] }], output: 'String', colour: C_YOLO, tooltip: '內建 YOLOv8n（COCO 80 類）的物件名稱，可直接放進「物件名稱」的空格。實際代入的是英文名稱（模型輸出的名稱）' },
+        { type: 'yolo_coco', message0: '內建模型物件 %1', args0: [{ type: 'field_dropdown', name: 'NAME', options: COCO_OPTS }], output: 'String', colour: C_YOLO, tooltip: '內建 YOLOv8n（COCO 80 類）的物件名稱，可直接放進「物件名稱」的空格。實際代入的是英文名稱（模型輸出的名稱）' },
         { type: 'yolo_count', message0: '偵測到 %1 的數目', args0: [{ type: 'input_value', name: 'CLASS' }], inputsInline: true, output: 'Number', colour: C_YOLO, tooltip: '物件名稱留空＝全部物件' },
         { type: 'yolo_has', message0: '有偵測到 %1 ？', args0: [{ type: 'input_value', name: 'CLASS' }], inputsInline: true, output: 'Boolean', colour: C_YOLO, tooltip: '物件名稱留空＝任何物件' },
         { type: 'yolo_get', message0: '第 %1 個 %2 物件的 %3', args0: [{ type: 'input_value', name: 'N', check: 'Number' }, { type: 'input_value', name: 'CLASS' }, { type: 'field_dropdown', name: 'K', options: [['分類名稱', 'CLASS'], ['信心分數 %', 'SCORE'], ['左上角 X', 'X'], ['左上角 Y', 'Y'], ['寬度', 'W'], ['高度', 'H'], ['中心 X', 'CX'], ['中心 Y', 'CY'], ['中間上方 X', 'TOPX'], ['中間上方 Y', 'TOPY'], ['中間下方 X', 'BOTX'], ['中間下方 Y', 'BOTY'], ['中心偏離畫面中央 X（右為正）', 'OFFX'], ['中心偏離畫面中央 Y（下為正）', 'OFFY'], ['面積佔畫面 %', 'AREA']] }], inputsInline: true, output: null, colour: C_YOLO, tooltip: '從 1 開始（第 1 個＝信心分數最高）。座標以 640×480 的畫面為準，左上角為 (0,0)；找不到時數值為 -1、名稱為空白' },
         { type: 'yolo_text', message0: '全部偵測結果（文字）', output: 'String', colour: C_YOLO, tooltip: '例：person 91%（120,40,80×200）' },
         { type: 'yolo_size', message0: 'YOLO 畫面 %1', args0: [{ type: 'field_dropdown', name: 'K', options: [['寬度（640）', 'W'], ['高度（480）', 'H']] }], output: 'Number', colour: C_YOLO, tooltip: '偵測座標所用的畫面尺寸' },
         { type: 'yolo_clear', message0: '清除偵測結果', previousStatement: null, nextStatement: null, colour: C_YOLO, tooltip: '清掉結果與鏡頭框上的偵測框' },
+        // ---- AI SSD：COCO-SSD（MobileNet-SSD）物件偵測，比 YOLO 快，文字都加上「SSD」以便區別 ----
+        { type: 'ssd_load', message0: '載入 SSD 物件偵測模型（COCO-SSD 80 類）信心門檻 %1 %%', args0: [{ type: 'input_value', name: 'THR', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_SSD, tooltip: 'COCO-SSD（MobileNet-SSD）物件偵測：推論速度比 YOLO 快很多，適合要一直偵測、即時追蹤的程式。模型先讀本機 lib/cocossd/，讀不到才從網路下載；同一個模型只載入一次，門檻可隨時改' },
+        { type: 'ssd_detect', message0: '用 SSD 偵測 %1 畫面', args0: [{ type: 'field_dropdown', name: 'CAM', options: [['前鏡頭', 'front'], ['下鏡頭', 'down']] }], previousStatement: null, nextStatement: null, colour: C_SSD, tooltip: '擷取一張 640×480 的鏡頭畫面用 SSD 偵測（最多 20 個物件），結果依信心分數由高到低排列，保留到下一次 SSD 偵測。鏡頭畫面上的 SSD 方框是橘色（YOLO 是青色）' },
+        { type: 'ssd_coco', message0: 'SSD 物件 %1', args0: [{ type: 'field_dropdown', name: 'NAME', options: COCO_OPTS }], output: 'String', colour: C_SSD, tooltip: 'COCO-SSD 可偵測的 80 類物件名稱' },
+        { type: 'ssd_count', message0: 'SSD 偵測到 %1 的數目', args0: [{ type: 'input_value', name: 'CLASS' }], inputsInline: true, output: 'Number', colour: C_SSD, tooltip: '物件名稱留空＝全部物件' },
+        { type: 'ssd_has', message0: 'SSD 有偵測到 %1 ？', args0: [{ type: 'input_value', name: 'CLASS' }], inputsInline: true, output: 'Boolean', colour: C_SSD, tooltip: '物件名稱留空＝任何物件' },
+        { type: 'ssd_get', message0: 'SSD 第 %1 個 %2 物件的 %3', args0: [{ type: 'input_value', name: 'N', check: 'Number' }, { type: 'input_value', name: 'CLASS' }, { type: 'field_dropdown', name: 'K', options: [['分類名稱', 'CLASS'], ['信心分數 %', 'SCORE'], ['左上角 X', 'X'], ['左上角 Y', 'Y'], ['寬度', 'W'], ['高度', 'H'], ['中心 X', 'CX'], ['中心 Y', 'CY'], ['中間上方 X', 'TOPX'], ['中間上方 Y', 'TOPY'], ['中間下方 X', 'BOTX'], ['中間下方 Y', 'BOTY'], ['中心偏離畫面中央 X（右為正）', 'OFFX'], ['中心偏離畫面中央 Y（下為正）', 'OFFY'], ['面積佔畫面 %', 'AREA']] }], inputsInline: true, output: null, colour: C_SSD, tooltip: '從 1 開始（第 1 個＝信心分數最高）。座標以 640×480 的畫面為準，左上角為 (0,0)；找不到時數值為 -1、名稱為空白' },
+        { type: 'ssd_text', message0: 'SSD 全部偵測結果（文字）', output: 'String', colour: C_SSD, tooltip: '例：person 91%（120,40,80×200）' },
+        { type: 'ssd_ms', message0: 'SSD 上次偵測花費時間（毫秒）', output: 'Number', colour: C_SSD, tooltip: '最近一次 SSD 推論花了多少毫秒（實際電腦時間），可以和 YOLO 比較速度' },
+        { type: 'ssd_clear', message0: '清除 SSD 偵測結果', previousStatement: null, nextStatement: null, colour: C_SSD, tooltip: '清掉 SSD 結果與鏡頭框上的橘色偵測框' },
         { type: 'yolo_in_tri', message0: '點 X %1 Y %2 在三角形內？ 頂點1 X %3 Y %4 頂點2 X %5 Y %6 頂點3 X %7 Y %8', args0: ['X', 'Y', 'X1', 'Y1', 'X2', 'Y2', 'X3', 'Y3'].map(n => ({ type: 'input_value', name: n, check: 'Number' })), inputsInline: false, output: 'Boolean', colour: C_YOLO, tooltip: '電子圍籬：三個頂點依序排列' },
         { type: 'yolo_in_quad', message0: '點 X %1 Y %2 在凸四邊形內？ 頂點1 X %3 Y %4 頂點2 X %5 Y %6 頂點3 X %7 Y %8 頂點4 X %9 Y %10', args0: ['X', 'Y', 'X1', 'Y1', 'X2', 'Y2', 'X3', 'Y3', 'X4', 'Y4'].map(n => ({ type: 'input_value', name: n, check: 'Number' })), inputsInline: false, output: 'Boolean', colour: C_YOLO, tooltip: '電子圍籬：四個頂點依序（順時針或逆時針）排列' },
         // 碰撞
@@ -3592,6 +3629,15 @@ function defineGenerators() {
     F.image_builtin = b => { const it = BUILTIN_IMAGES()[b.getFieldValue('PIC')] || BUILTIN_IMAGES().frans;
         return `await api.placeImage(${JSON.stringify(it.data)}, ${tv(b, 'NAME', "'圖片物件'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'W', 0)}, ${v(b, 'H', 0)}, ${v(b, 'HDG', 180)}, ${q(b.getFieldValue('COLLIDE'))}, ${v(b, 'T', 0.2)}, ${it.size || 0}, ${it.flat ? 'true' : 'false'}, ${it.height || 0});\n`; };
     F.shape_number = b => `await api.placeNumber(${tv(b, 'NAME', "'數字'")}, ${tv(b, 'NUM', "'1'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'H', 0.5)}, ${v(b, 'TH', 0.1)}, ${q(b.getFieldValue('COLOR'))}, ${v(b, 'HDG', 180)}, ${q(b.getFieldValue('COLLIDE'))});\n`;
+    F.ssd_load = b => `await api.ssdLoad(${v(b, 'THR', 50)});\n`;
+    F.ssd_detect = b => `await api.ssdDetect(${q(b.getFieldValue('CAM'))});\n`;
+    F.ssd_coco = b => [q(b.getFieldValue('NAME')), O.ATOMIC];
+    F.ssd_count = b => [`api.ssdCount(${JS.valueToCode(b, 'CLASS', O.NONE) || "''"})`, O.FUNCTION_CALL];
+    F.ssd_has = b => [`api.ssdHas(${JS.valueToCode(b, 'CLASS', O.NONE) || "''"})`, O.FUNCTION_CALL];
+    F.ssd_get = b => [`api.ssdGet(${v(b, 'N', 1)}, ${JS.valueToCode(b, 'CLASS', O.NONE) || "''"}, ${q(b.getFieldValue('K'))})`, O.FUNCTION_CALL];
+    F.ssd_text = () => ['api.ssdText()', O.FUNCTION_CALL];
+    F.ssd_ms = () => ['api.ssdMs()', O.FUNCTION_CALL];
+    F.ssd_clear = () => 'api.ssdClear();\n';
     F.timer_ctrl = b => `api.timer(${q(b.getFieldValue('CMD'))});\n`;
     F.timer_value = () => ['api.timerValue()', O.FUNCTION_CALL];
     F.timer_is = b => [`api.timerIs(${q(b.getFieldValue('ST'))})`, O.FUNCTION_CALL];
@@ -3695,6 +3741,20 @@ const TOOLBOX = {
             { kind: 'block', type: 'yolo_clear' },
             // 暫時隱藏（積木定義仍保留，舊程式可正常載入）：{ kind: 'block', type: 'yolo_in_tri', inputs: { X: NUM(320), Y: NUM(240), X1: NUM(320), Y1: NUM(0), X2: NUM(640), Y2: NUM(480), X3: NUM(0), Y3: NUM(480) } },
             // 暫時隱藏（積木定義仍保留，舊程式可正常載入）：{ kind: 'block', type: 'yolo_in_quad', inputs: { X: NUM(320), Y: NUM(240), X1: NUM(160), Y1: NUM(120), X2: NUM(480), Y2: NUM(120), X3: NUM(480), Y3: NUM(360), X4: NUM(160), Y4: NUM(360) } }
+        ] },
+        { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_SSD}', categorystyle: 'drone_ssd_category', contents: [
+            { kind: 'block', type: 'ssd_load', inputs: { THR: NUM(50) } },
+            { kind: 'block', type: 'ssd_detect' },
+            { kind: 'block', type: 'ssd_coco', fields: { NAME: 'person' } },
+            { kind: 'block', type: 'ssd_count', inputs: { CLASS: { shadow: { type: 'text', fields: { TEXT: '' } }, block: { type: 'ssd_coco', fields: { NAME: 'car' } } } } },
+            { kind: 'block', type: 'ssd_has', inputs: { CLASS: { shadow: { type: 'text', fields: { TEXT: '' } }, block: { type: 'ssd_coco', fields: { NAME: 'person' } } } } },
+            { kind: 'block', type: 'ssd_count', inputs: { CLASS: TXT('') } },
+            { kind: 'block', type: 'ssd_get', inputs: { N: NUM(1), CLASS: { shadow: { type: 'text', fields: { TEXT: '' } }, block: { type: 'ssd_coco', fields: { NAME: 'person' } } } }, fields: { K: 'CX' } },
+            { kind: 'block', type: 'ssd_get', inputs: { N: NUM(1), CLASS: TXT('') }, fields: { K: 'OFFX' } },
+            { kind: 'block', type: 'ssd_get', inputs: { N: NUM(1), CLASS: TXT('') }, fields: { K: 'W' } },
+            { kind: 'block', type: 'ssd_text' },
+            { kind: 'block', type: 'ssd_ms' },
+            { kind: 'block', type: 'ssd_clear' }
         ] },
         { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_TM}', categorystyle: 'drone_tm_category', contents: [
             { kind: 'block', type: 'tm_load', fields: { KIND: 'image' }, inputs: { URL: TXT('https://teachablemachine.withgoogle.com/models/你的模型代碼/') } },
@@ -4263,6 +4323,23 @@ const EXAMPLES = {
                 ELSE: [B('drone_say', {}, { TEXT: '還有關卡沒穿過，請檢查路線' })]
             })
         ]);
+    } },
+    // 範例 22：把範例 11 的 YOLO 積木換成 AI SSD 積木（偵測速度快很多，追蹤更即時）
+    ssdTrack: { name: '22. AI SSD：快速追蹤人物，對準後人物換位置（範例 11 的 SSD 版）', prog: () => {
+        const MAP = { yolo_builtin: 'ssd_load', yolo_detect: 'ssd_detect', yolo_coco: 'ssd_coco', yolo_has: 'ssd_has', yolo_count: 'ssd_count', yolo_get: 'ssd_get', yolo_text: 'ssd_text', yolo_clear: 'ssd_clear' };
+        const conv = o => {
+            if (Array.isArray(o)) return o.map(conv);
+            if (o && typeof o === 'object') {
+                const r = {};
+                for (const k in o) r[k] = conv(o[k]);
+                if (typeof r.type === 'string' && MAP[r.type]) r.type = MAP[r.type];
+                // SSD 對遠處人物的信心分數較低，門檻改成 50%
+                if (r.type === 'ssd_load' && r.inputs && r.inputs.THR && r.inputs.THR.shadow) r.inputs.THR.shadow.fields = { NUM: 50 };
+                return r;
+            }
+            return o;
+        };
+        return conv(EXAMPLES.yoloFrans.prog());
     } }
 };
 // text_join 的輸入數量要寫在 extraState（依 ADD0、ADD1… 的個數）
@@ -4289,12 +4366,12 @@ const STORE_KEY = 'droneSoccerBlockly.v1';
 // 工具箱分類名稱：連續工具箱用訊息代號對應分類與捲動位置
 const CATEGORY_MSG = {
     CAT_DRONE_FLY: '起降與姿態', CAT_DRONE_MOVE: '移動', CAT_DRONE_STICK: '搖桿', CAT_DRONE_SENSE: '感測',
-    CAT_DRONE_YOLO: 'AI YOLO', CAT_DRONE_TM: 'AI TM', CAT_DRONE_OBJECT: '圖片物件', CAT_DRONE_COLL: '碰撞', CAT_DRONE_SET: '設定',
+    CAT_DRONE_YOLO: 'AI YOLO', CAT_DRONE_SSD: 'AI SSD', CAT_DRONE_TM: 'AI TM', CAT_DRONE_OBJECT: '圖片物件', CAT_DRONE_COLL: '碰撞', CAT_DRONE_SET: '設定',
     CATLOGIC: '邏輯', CATLOOPS: '迴圈', CATMATH: '數學', CATTEXT: '文字', CATLISTS: '清單', CATVARIABLES: '變數', CATFUNCTIONS: '函式', CATAUTOCLOSE: '自動關閉'
 };
 const CATEGORY_STYLES = {
     drone_fly_category: { colour: C_FLY }, drone_move_category: { colour: C_MOVE }, drone_stick_category: { colour: C_STICK },
-    drone_sense_category: { colour: C_SENSE }, drone_yolo_category: { colour: C_YOLO }, drone_tm_category: { colour: C_AI },
+    drone_sense_category: { colour: C_SENSE }, drone_yolo_category: { colour: C_YOLO }, drone_ssd_category: { colour: C_SSD }, drone_tm_category: { colour: C_AI },
     drone_object_category: { colour: C_OBJ }, drone_coll_category: { colour: C_COLL }, drone_set_category: { colour: C_SET },
     element_category: { colour: '#94a3b8' }
 };
@@ -4470,6 +4547,7 @@ async function runProgram() {
         TM.poseByCam = {};
         if (TIMER.state === 'run') { TIMER.acc += Prog.simTime - TIMER.startAt; TIMER.state = 'stop'; log(`⏱ 程式結束，計時器停止：${TIMER.value().toFixed(2)} 秒`, 'info'); }
         timerRender(true);
+        SSD.last = null; SSD.byCam = {}; renderSsdList();
         yoloClear();   // 程式結束（完成、停止或失敗）就清掉鏡頭畫面上的 YOLO 方框與姿態骨架
         if (!isGrounded()) { fcHold(); FC.altRamp = null; if (drone.autoFlightState === 'takingoff') drone.autoFlightState = 'none'; }
         else fcRelease();
@@ -4938,6 +5016,70 @@ async function yoloDetect(cam, fromProgram) {
     return YOLO.last;
 }
 function yoloClear() { YOLO.last = null; YOLO.byCam = {}; drawYoloOverlay('front'); drawYoloOverlay('down'); renderYoloList(); }
+
+// ---------------- AI SSD：COCO-SSD 物件偵測（@tensorflow-models/coco-ssd 2.1.0，使用平台的 TensorFlow.js）----------------
+//   函式庫：先讀 lib/cocossd/coco-ssd-2.1.0.min.js，讀不到才從 jsDelivr 載入
+//   模型：先讀本機 lib/cocossd/model/model.json，讀不到（例如用 file:// 開啟）才從 Google 下載 lite_mobilenet_v2
+const SSD = { model: null, threshold: 0.5, last: null, byCam: {}, loading: null, source: '' };
+const SSD_LIB_CDN = 'https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.1.0';
+let ssdLibLoading = null;
+function ensureSSDLib() {
+    if (window.cocoSsd && cocoSsd.load) return Promise.resolve();
+    if (!ssdLibLoading) ssdLibLoading = loadScriptWithFallback('lib/cocossd/coco-ssd-2.1.0.min.js', SSD_LIB_CDN)
+        .then(() => { if (!window.cocoSsd) throw new Error('COCO-SSD 函式庫載入失敗'); })
+        .catch(e => { ssdLibLoading = null; throw e; });
+    return ssdLibLoading;
+}
+async function ssdLoad(thr) {
+    SSD.threshold = clamp(num(thr, 50), 1, 99) / 100;
+    if (SSD.model) { aiStatus('ssdStatus', `SSD 模型已載入（門檻 ${Math.round(SSD.threshold * 100)}%）`); return; }
+    if (SSD.loading) return SSD.loading;
+    SSD.loading = (async () => {
+        aiStatus('ssdStatus', '載入 TensorFlow.js…');
+        await ensureTF();
+        await ensureSSDLib();
+        aiStatus('ssdStatus', '下載 SSD 模型中…（第一次較久）');
+        let m = null;
+        try { m = await cocoSsd.load({ base: 'lite_mobilenet_v2', modelUrl: 'lib/cocossd/model/model.json' }); SSD.source = '本機 lib/cocossd'; }
+        catch (e) {
+            try { m = await cocoSsd.load({ base: 'lite_mobilenet_v2' }); SSD.source = '網路（lite_mobilenet_v2）'; }
+            catch (e2) { throw new UserError('SSD 模型載入失敗：' + (e2 && e2.message || e2)); }
+        }
+        // 先暖機一次，第一次偵測才不會特別慢
+        try { const c = document.createElement('canvas'); c.width = 64; c.height = 48; await m.detect(c, 1, 0.9); } catch (e) { }
+        SSD.model = m;
+        const msg = `SSD 模型已載入：COCO-SSD 80 類，門檻 ${Math.round(SSD.threshold * 100)}%（${SSD.source}）`;
+        aiStatus('ssdStatus', msg); log('🟧 ' + msg, 'ok');
+    })();
+    try { await SSD.loading; } catch (e) { aiStatus('ssdStatus', e.message, true); throw e; } finally { SSD.loading = null; }
+}
+async function ssdDetect(cam, fromProgram) {
+    cam = cam === 'down' ? 'down' : 'front';
+    if (!SSD.model) throw new UserError('還沒有載入 SSD 模型：請先用「載入 SSD 物件偵測模型」積木，或在「AI 模型」面板按「載入 SSD」');
+    const src = captureCanvas(cam, YOLO_IMG_W, YOLO_IMG_H, 'ssd');
+    const t0 = performance.now();
+    const preds = await SSD.model.detect(src, 20, SSD.threshold);
+    const ms = Math.round(performance.now() - t0);
+    if (fromProgram && (Prog.abort || !Prog.running)) throw new StopSignal();
+    const dets = preds.map(p => ({ label: p.class, score: Math.round(p.score * 1000) / 10, x: Math.round(p.bbox[0]), y: Math.round(p.bbox[1]), w: Math.round(p.bbox[2]), h: Math.round(p.bbox[3]) }))
+        .sort((a, b) => b.score - a.score);
+    SSD.last = { cam, dets, imgW: YOLO_IMG_W, imgH: YOLO_IMG_H, ms, time: Prog.simTime };
+    SSD.byCam[cam] = SSD.last;
+    drawYoloOverlay(cam);
+    renderSsdList();
+    return SSD.last;
+}
+function ssdFilter(cls) { const L = SSD.last; if (!L) return []; cls = String(cls == null ? '' : cls).trim(); return cls ? L.dets.filter(d => d.label === cls) : L.dets; }
+function ssdClear() { SSD.last = null; SSD.byCam = {}; drawYoloOverlay('front'); drawYoloOverlay('down'); renderSsdList(); }
+function renderSsdList() {
+    const box = $('ssdResult'), L = SSD.last;
+    if (!box) return;
+    if (!L) { box.textContent = ''; return; }
+    const where = L.cam === 'down' ? '下鏡頭' : '前鏡頭';
+    box.textContent = L.dets.length
+        ? `${where}（${L.ms} 毫秒）：` + L.dets.map((d, i) => `#${i + 1} ${d.label} ${d.score.toFixed(1)}%（x ${d.x}, y ${d.y}, 寬 ${d.w}, 高 ${d.h}）`).join('\n')
+        : `${where}（${L.ms} 毫秒）：沒有偵測到物件（門檻 ${Math.round(SSD.threshold * 100)}%）`;
+}
 // 在鏡頭框上畫出偵測框
 function drawYoloOverlay(cam) {
     const fe = cam === 'down' ? $('feedDown') : $('feedFront');
@@ -4966,17 +5108,19 @@ function drawDetections(g, dpr, ox, oy, w, h, cam) {
         g.fillStyle = '#f43f5e';
         P.keypoints.forEach((kp, k) => { if (ok(k)) { g.beginPath(); g.arc(kp.x * px, kp.y * py, 2.5, 0, Math.PI * 2); g.fill(); } });
     }
-    const L = YOLO.byCam[cam];
-    if (!L) return;
-    const sx = w / L.imgW, sy = h / L.imgH;
-    g.font = '700 10px ui-monospace, Consolas, monospace';
-    L.dets.forEach(d => {
-        g.strokeStyle = '#22d3ee'; g.lineWidth = 2;
-        g.strokeRect(d.x * sx, d.y * sy, d.w * sx, d.h * sy);
-        const t = `${d.label} ${Math.round(d.score)}%`, tw = g.measureText(t).width + 6;
-        const ty = Math.max(0, d.y * sy - 13);
-        g.fillStyle = 'rgba(8,145,178,.9)'; g.fillRect(d.x * sx, ty, tw, 13);
-        g.fillStyle = '#fff'; g.fillText(t, d.x * sx + 3, ty + 10);
+    // YOLO：青色方框；SSD：橘色方框（標籤前加「SSD」）
+    [[YOLO.byCam[cam], '#22d3ee', 'rgba(8,145,178,.9)', ''], [SSD.byCam[cam], '#fb923c', 'rgba(234,88,12,.92)', 'SSD ']].forEach(([L, stroke, fill, pre]) => {
+        if (!L) return;
+        const sx = w / L.imgW, sy = h / L.imgH;
+        g.font = '700 10px ui-monospace, Consolas, monospace';
+        L.dets.forEach(d => {
+            g.strokeStyle = stroke; g.lineWidth = 2;
+            g.strokeRect(d.x * sx, d.y * sy, d.w * sx, d.h * sy);
+            const t = `${pre}${d.label} ${Math.round(d.score)}%`, tw = g.measureText(t).width + 6;
+            const ty = Math.max(0, d.y * sy - 13);
+            g.fillStyle = fill; g.fillRect(d.x * sx, ty, tw, 13);
+            g.fillStyle = '#fff'; g.fillText(t, d.x * sx + 3, ty + 10);
+        });
     });
 }
 function renderYoloList() {
@@ -5518,6 +5662,10 @@ function bindUIEvents() {
         Promise.resolve().then(() => p).catch(e => { aiStatus('yoloStatus', e.message, true); log('✖ ' + e.message, 'err'); });
     });
     $('yoloThr').addEventListener('change', () => { if (YOLO.model) { YOLO.threshold = clamp(num($('yoloThr').value, 50), 1, 99) / 100; aiStatus('yoloStatus', `信心門檻改為 ${Math.round(YOLO.threshold * 100)}%`); } });
+    $('ssdLoadBtn').addEventListener('click', () => ssdLoad($('ssdThr').value).catch(e => { aiStatus('ssdStatus', e.message, true); log('✖ ' + e.message, 'err'); }));
+    $('ssdThr').addEventListener('change', () => { if (SSD.model) { SSD.threshold = clamp(num($('ssdThr').value, 50), 1, 99) / 100; aiStatus('ssdStatus', `SSD 信心門檻改為 ${Math.round(SSD.threshold * 100)}%`); } });
+    $('ssdTestFront').addEventListener('click', () => ssdDetect('front').catch(e => aiStatus('ssdStatus', e.message, true)));
+    $('ssdTestDown').addEventListener('click', () => ssdDetect('down').catch(e => aiStatus('ssdStatus', e.message, true)));
     $('yoloTestFront').addEventListener('click', () => yoloDetect('front').catch(e => aiStatus('yoloStatus', e.message, true)));
     $('yoloTestDown').addEventListener('click', () => yoloDetect('down').catch(e => aiStatus('yoloStatus', e.message, true)));
     document.querySelectorAll('.feed-snap').forEach(b => b.addEventListener('click', () => { saveSnapshot(b.dataset.cam); b.blur(); }));

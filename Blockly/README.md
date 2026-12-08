@@ -16,6 +16,7 @@ Blockly/
 ├── lib/                        離線函式庫（不連網也能執行）
 │   ├── three/                  three.min.js、OrbitControls.js、BufferGeometryUtils.js（r128）
 │   ├── tfjs/                   tf-4.20.0.min.js（AI 積木用）
+│   ├── cocossd/                coco-ssd-2.1.0.min.js＋model/（AI SSD 物件偵測）
 │   ├── tmpose/                 teachablemachine-pose-0.8.6.min.js（Teachable Machine 姿態分類）
 │   └── blockly/                Blockly 12.3.1（Apache-2.0 授權）
 ├── plugin/ContinuousToolbox/   連續工具箱外掛（法蘭斯 開發，需 Blockly 12.3.1）
@@ -79,6 +80,7 @@ Blockly/
 | Blockly 12.3.1 | `lib/blockly/`（`blockly_compressed.js`、`blocks_compressed.js`、`javascript_compressed.js`、`msg/zh-hant.js`、`media/`） | jsDelivr |
 | 連續工具箱外掛、目錄圖示、場景 | `plugin/ContinuousToolbox/`、`png/`、`scenes/` | 線上遊戲網址（https://fustyles.github.io/drone_soccer_game/Blockly/） |
 | TensorFlow.js 4.20.0（AI 積木第一次使用時才載入） | `lib/tfjs/tf-4.20.0.min.js` | jsDelivr |
+| COCO-SSD 2.1.0 函式庫與模型（AI SSD 積木第一次使用時才載入，Apache-2.0） | `lib/cocossd/coco-ssd-2.1.0.min.js`、`lib/cocossd/model/`（約 18 MB） | https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.1.0 |
 | Teachable Machine 姿態函式庫 tmPose 0.8.6（載入姿態模型時才載入，內含自己的 TensorFlow.js 1.3.1，Apache-2.0） | `lib/tmpose/teachablemachine-pose-0.8.6.min.js` | https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js |
 
 YOLO 與 Teachable Machine 模型一律從遠端網址載入（姿態模型載入時，tmPose 還會從 Google 下載它需要的 PoseNet 權重），所以 AI 積木載入模型時仍需要網路；其他功能（飛行、感測、碰撞、圖片物件、存檔／開啟）都可完全離線使用。
@@ -149,6 +151,23 @@ YOLO 與 Teachable Machine 模型一律從遠端網址載入（姿態模型載�
 ## YOLO 物件名稱
 
 「內建模型物件 [person（人）▾]」積木列出內建 YOLOv8n 的 80 種物件（英文名稱＋中文），可直接放進「偵測到…的數目」「有偵測到…？」「第 N 個…物件的…」的物件名稱空格；實際代入的是模型輸出的英文名稱。把它拖走後，空格會恢復成文字欄位（留空＝全部物件），自訂模型仍可自己填名稱。
+
+## AI SSD 物件偵測（COCO-SSD）
+
+YOLO 在瀏覽器裡推論較慢，所以另外提供一套速度較快的 **AI SSD** 積木（目錄「AI SSD」，橘色），使用 Google 的 COCO-SSD（MobileNet-SSD，@tensorflow-models/coco-ssd 2.1.0），偵測 COCO 80 類物件。積木文字都有「SSD」，鏡頭畫面上的框是橘色、標籤前加「SSD」，和 YOLO（青色）可同時使用、互不影響。
+
+| 積木 | 說明 |
+|---|---|
+| 載入 SSD 物件偵測模型（COCO-SSD 80 類）信心門檻 ＿ % | 先讀本機 `lib/cocossd/model/model.json`，讀不到（例如 file:// 開啟）才從 Google 下載 lite_mobilenet_v2；只載入一次，之後只更新門檻。建議門檻 50% |
+| 用 SSD 偵測 [前鏡頭／下鏡頭] 畫面 | 擷取 640×480 畫面偵測（最多 20 個物件），依信心分數排序 |
+| SSD 物件 [person（人）…] | 80 類下拉選單 |
+| SSD 偵測到 ＿ 的數目／SSD 有偵測到 ＿ ？ | 物件名稱留空＝全部 |
+| SSD 第 N 個 ＿ 物件的 [分類名稱／信心分數／座標／中心偏離畫面中央…] | 與 YOLO 相同的選項，座標以 640×480 為準 |
+| SSD 全部偵測結果（文字）／SSD 上次偵測花費時間（毫秒）／清除 SSD 偵測結果 | |
+
+- 「AI 模型」面板新增「SSD 物件偵測」區：門檻、載入 SSD、SSD 試偵測前鏡頭／下鏡頭。
+- 範例 22「AI SSD：快速追蹤人物」就是範例 11 的 SSD 版（YOLO 積木換成 SSD 積木、門檻 50%）。
+- 程式結束時，SSD 的結果與框會和 YOLO 一起清除。
 
 ## Teachable Machine 圖像／姿態模型
 
