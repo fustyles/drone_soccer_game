@@ -2564,6 +2564,7 @@ function collisionStep(touch) {
         const speed = Math.max(0, touch[k]);
         if (speed < (k === 'floor' ? COLL_FLOOR_SPEED : COLL_MIN_SPEED)) continue;
         if (k === 'floor' && drone.autoFlightState === 'landing') continue;
+        if (k === 'floor' && EVT.phase === 'air') EVT.hard = true;
         registerCollision(k, speed);
     }
 }
@@ -2592,7 +2593,7 @@ function registerCollision(key, speed) {
     log(msg, 'err');
     showSystemNotification(msg);
     // 程式執行中撞到護網＝程式設計失敗：立即煞停、終止程式、跳出提示
-    if (Prog.running && !Prog.failure && failOnCollision(key)) {
+    if (Prog.running && !EVT.manual && !Prog.failure && failOnCollision(key)) {
         Prog.failure = { surface: S.name, dir: dir8, angle, speed, x: fp.x, y: fp.y, alt: drone.position.y, time: Prog.simTime, blockId: (droneTask() && droneTask().owner && droneTask().owner.cur) || Prog.lastBlock };
         stopProgram();
     }
@@ -2650,6 +2651,7 @@ function simStep(delta) {
         Prog.simTime += h;
         ImageObjects.update(h);
         ImageObjects.checkPass(drone.position);
+        EVT.step(h);
         taskStep(h);
     }
     if (drone.mesh) {
@@ -2698,7 +2700,7 @@ function takeOverDrone(owner, why) {
     for (const t of Array.from(Prog.tasks)) {
         if (t.kind !== 'drone') continue;
         Prog.tasks.delete(t);
-        if (t.owner && owner && t.owner !== owner) log(`⚠ 腳本 ${t.owner.idx + 1} 的「${t.name}」被腳本 ${owner.idx + 1} 的${why || '飛行指令'}取代`, 'dim');
+        if (t.owner && owner && t.owner !== owner) log(`⚠ ${t.owner.label}的「${t.name}」被${owner.label}的${why || '飛行指令'}取代（兩段程式同時下飛行指令，以後下的為準）`, t.owner.label.startsWith('腳本') && owner.label.startsWith('腳本') ? 'dim' : 'err');
         t.resolve(t.result);
     }
 }
@@ -3160,6 +3162,15 @@ const api = {
     // 穿越紀錄（用來判定是否通過關卡）
     imagePassed(name) { const it = ImageObjects.get(name); return !!(it && it.passCount > 0); },
     imagePassCount(name) { const it = ImageObjects.get(name); return it ? it.passCount : 0; },
+    flightStateIs(st) { return EVT.state() === st; },
+    flightInfo(k) {
+        const L = EVT.last;
+        if (k === 'TIME') return +(EVT.phase === 'air' ? Prog.simTime - EVT.takeoffAt : (L ? L.time : 0)).toFixed(2);
+        if (k === 'TAKEOFFS') return EVT.takeoffs;
+        if (k === 'LANDINGS') return EVT.landings;
+        if (!L) return -1;
+        return { X: L.x, Y: L.y, SPEED: L.speed }[k];
+    },
     imagePassReset(name) { if (Prog.abort) throw new StopSignal(); ImageObjects.resetPass(name); },
     placeRing(name, x, y, z, od, id, th, color, heading, collide) {
         if (Prog.abort) throw new StopSignal();
@@ -3336,6 +3347,10 @@ function defineBlocks() {
     // 帽子外型（頂端圓弧）：給「▶ 按下執行程式時」這類起點積木用
     if (!Blockly.Extensions.isRegistered('hat_cap')) Blockly.Extensions.register('hat_cap', function () { this.hat = 'cap'; });
     Blockly.defineBlocksWithJsonArray([
+        { type: 'event_takeoff', message0: '🛫 當無人機起飛時', nextStatement: null, colour: '#e11d74', extensions: ['hat_cap'], tooltip: '無人機離開地面時，自動執行下面的積木。用起飛積木、鍵盤或控制板起飛都算；每次起飛都會執行一次。常用來開始計時、重設關卡紀錄、顯示提示' },
+        { type: 'event_landed', message0: '🛬 當無人機降落停機後', nextStatement: null, colour: '#e11d74', extensions: ['hat_cap'], tooltip: '無人機著地並停穩後，自動執行下面的積木（正常降落或重落地墜落都會執行，可用「無人機狀態是…？」分辨）。常用來停止計時、計算降落精準度、顯示成績' },
+        { type: 'flight_state_is', message0: '無人機狀態是 %1 ？', args0: [{ type: 'field_dropdown', name: 'S', options: [['飛行中', 'air'], ['已正常降落停機', 'landed'], ['已墜落停機（重落地）', 'crashed'], ['在地面還沒起飛', 'ground']] }], output: 'Boolean', colour: '#e11d74', tooltip: '墜落＝著地時往下的速度大於 0.35 m/s（重落地）。程式剛開始、還沒起飛時是「在地面還沒起飛」' },
+        { type: 'flight_info', message0: '起降紀錄：%1', args0: [{ type: 'field_dropdown', name: 'K', options: [['本次飛行時間（秒）', 'TIME'], ['停機位置 X', 'X'], ['停機位置 Y', 'Y'], ['著地速度（m/s）', 'SPEED'], ['起飛次數', 'TAKEOFFS'], ['停機次數', 'LANDINGS']] }], output: 'Number', colour: '#e11d74', tooltip: '本次飛行時間：飛行中是從起飛到現在，停機後是上一次從起飛到停機的時間。停機位置與著地速度是上一次停機的紀錄，還沒停機過時為 -1。次數從按下執行程式開始算' },
         { type: 'program_start', message0: '▶ 按下「執行程式」時', nextStatement: null, colour: '#e11d74', extensions: ['hat_cap'], tooltip: '程式從這裡開始往下執行。可以放好幾個，每個都是一個獨立的腳本，按下執行後同時開始（例如一個讓人物移動、一個讓無人機追蹤）。變數各腳本共用；兩個腳本都下飛行指令時，以後下的為準' },
         // 起降
         { type: 'set_start', message0: '設定起飛位置 X %1 Y %2 機頭航向 %3 度', args0: [{ type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'H', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_FLY, tooltip: '放在程式最前面：按下執行時無人機會放到這個位置的地面上。沒有這個積木時，預設從場地中央 (0, 0)、機頭朝北開始。這裡也是「回到起飛位置」的目的地。場地 X：-1.5（西）～1.5（東），Y：-3（南）～3（北）' },
@@ -3591,6 +3606,10 @@ function defineGenerators() {
     const q = s => JSON.stringify(s);
     const F = JS.forBlock;
     F.program_start = () => '';
+    F.event_takeoff = () => '';
+    F.event_landed = () => '';
+    F.flight_state_is = b => [`api.flightStateIs('${b.getFieldValue('S')}')`, O.FUNCTION_CALL];
+    F.flight_info = b => [`api.flightInfo('${b.getFieldValue('K')}')`, O.FUNCTION_CALL];
     F.set_start = b => `api.setStart(${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'H', 0)});\n`;
     F.go_home = b => `await api.goHome(${v(b, 'SPEED', 0.6)}, ${q(b.getFieldValue('MODE'))});\n`;
     F.drone_takeoff = b => `await api.takeoff(${v(b, 'H', 1.5)});\n`;
@@ -3701,6 +3720,8 @@ const TOOLBOX = {
     contents: [
         { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_FLY}', categorystyle: 'drone_fly_category', contents: [
             { kind: 'block', type: 'program_start' },
+            { kind: 'block', type: 'event_takeoff' },
+            { kind: 'block', type: 'event_landed' },
             { kind: 'block', type: 'set_start', inputs: { X: NUM(0), Y: NUM(-2), H: NUM(0) } },
             { kind: 'block', type: 'go_home', inputs: { SPEED: NUM(0.6) } },
             { kind: 'block', type: 'drone_takeoff', inputs: { H: NUM(1.5) } },
@@ -3709,7 +3730,9 @@ const TOOLBOX = {
             { kind: 'block', type: 'drone_turn', inputs: { DEG: NUM(90) } },
             { kind: 'block', type: 'drone_face', inputs: { DEG: NUM(0) } },
             { kind: 'block', type: 'drone_hover', inputs: { SEC: NUM(1) } },
-            { kind: 'block', type: 'drone_brake' }
+            { kind: 'block', type: 'drone_brake' },
+            { kind: 'block', type: 'flight_state_is', fields: { S: 'crashed' } },
+            { kind: 'block', type: 'flight_info', fields: { K: 'TIME' } }
         ] },
         { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_MOVE}', categorystyle: 'drone_move_category', contents: [
             { kind: 'block', type: 'move_dir_dist', inputs: { DIST: NUM(1), SPEED: NUM(0.6) } },
@@ -4486,6 +4509,45 @@ const EXAMPLES = {
         ]);
         p.variables = [['off', '偏移'], ['h', '框高度'], ['done', '完成']].map(([k, name]) => ({ name, id: V[k] }));
         return p;
+    } },
+    handRace: { name: '24. 手飛穿越賽道：起飛自動計時，降落停機後顯示成績（起降事件）', indoor: 'course', prog: () => {
+        // 主程式只設定起飛位置、顯示說明，沒有起飛 → 執行後進入「手動飛行模式」：用鍵盤或控制板飛
+        // 起飛、停機時，平台自動執行兩個事件帽子下的積木（計時、判定成績）
+        const V = { d: 'v_rd' };
+        const get = () => B('variables_get', { VAR: { id: V.d } });
+        const PASS = n => B('image_passed', {}, { NAME: '關卡' + n });
+        const AND = (a, b) => B('logic_operation', { OP: 'AND' }, { A: a, B: b });
+        const SQ = x => B('math_arithmetic', { OP: 'POWER' }, { A: x, B: 2 });
+        const SUB = (a, b) => B('math_arithmetic', { OP: 'MINUS' }, { A: a, B: b });
+        const ADD = (a, b) => B('math_arithmetic', { OP: 'ADD' }, { A: a, B: b });
+        const INFO = k => B('flight_info', { K: k });
+        const top = (hat, list, x, y) => { const f = chain([B(hat)].concat(list)); f.x = x; f.y = y; return f; };
+        const main = top('program_start', [
+            B('set_start', {}, { X: 0, Y: -2.5, H: 0 }),                       // START 起飛墊
+            B('drone_say', {}, { TEXT: '手動飛行：按 T 或推油門起飛，依序穿過關卡 1～5，降落在 FINISH' })
+        ], 24, 24);
+        const onTakeoff = top('event_takeoff', [
+            B('timer_ctrl', { CMD: 'start' }),
+            // 每次起飛都是新的一輪：清掉 5 個關卡的穿越紀錄
+            B('image_pass_reset', {}, { NAME: '關卡1' }), B('image_pass_reset', {}, { NAME: '關卡2' }), B('image_pass_reset', {}, { NAME: '關卡3' }),
+            B('image_pass_reset', {}, { NAME: '關卡4' }), B('image_pass_reset', {}, { NAME: '關卡5' }),
+            B('drone_say', {}, { TEXT: '🛫 計時開始！' })
+        ], 24, 200);
+        const onLanded = top('event_landed', [
+            B('timer_ctrl', { CMD: 'stop' }),
+            // 離 FINISH 中心 (0.5, 2.6) 的距離，取到小數第 2 位
+            B('variables_set', { VAR: { id: V.d } }, { VALUE: B('math_arithmetic', { OP: 'DIVIDE' }, {
+                A: B('math_round', { OP: 'ROUND' }, { NUM: B('math_arithmetic', { OP: 'MULTIPLY' }, {
+                    A: B('math_single', { OP: 'ROOT' }, { NUM: ADD(SQ(SUB(INFO('X'), 0.5)), SQ(SUB(INFO('Y'), 2.6))) }), B: 100 }) }), B: 100 }) }),
+            B('controls_if', {}, {
+                IF0: B('flight_state_is', { S: 'crashed' }),
+                DO0: [B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: '💥 墜落了！用時 ', ADD1: B('timer_value'), ADD2: ' 秒，成績不計' }) })],
+                IF1: AND(AND(AND(AND(AND(PASS(1), PASS(2)), PASS(3)), PASS(4)), PASS(5)), CMP('LT', get(), 0.25)),
+                DO1: [B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: '🏁 完賽！用時 ', ADD1: B('timer_value'), ADD2: ' 秒，離 FINISH 中心 ', ADD3: get(), ADD4: ' m' }) })],
+                ELSE: [B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: '還差一點：要依序穿過 5 關並停在 FINISH 上（離中心 ', ADD1: get(), ADD2: ' m），再起飛一次！' }) })]
+            })
+        ], 24, 420);
+        return { blocks: { languageVersion: 0, blocks: [main, onTakeoff, onLanded] }, variables: [{ name: '離終點距離', id: V.d }] };
     } }
 };
 // text_join 的輸入數量要寫在 extraState（依 ADD0、ADD1… 的個數）
@@ -4610,11 +4672,66 @@ function loadExample(key, silent) {
     if (!silent) log(`已載入範例：${EXAMPLES[key].name}`, 'info');
 }
 
+// ================= 起降事件（🛫 當無人機起飛時／🛬 當無人機降落停機後）=================
+//   起飛：離地高度超過 0.15 m（起飛積木、鍵盤、控制板都算）
+//   停機：高度 ≤ 0.13 m、垂直速度很小、目標高度在最低，並持續 0.3 秒
+//   墜落：這次飛行著地時往下的速度 ≥ 0.35 m/s（和碰撞偵測的「重落地」相同）
+//   每次事件都會執行對應帽子下的積木；上一次還沒執行完時，這次略過（訊息區會提示）
+const EVT = {
+    phase: 'ground', result: 'ground', settle: 0, takeoffAt: 0, touchSpeed: 0, hard: false,
+    takeoffs: 0, landings: 0, last: null, handlers: { takeoff: [], landed: [] }, running: 0, active: false, manual: false,
+    state() { return this.phase === 'air' ? 'air' : this.result; },
+    reset(handlers) {
+        this.handlers = handlers || { takeoff: [], landed: [] };
+        this.phase = isGrounded() ? 'ground' : 'air'; this.result = 'ground'; this.settle = 0; this.touchSpeed = 0; this.hard = false;
+        this.takeoffAt = Prog.simTime; this.takeoffs = 0; this.landings = 0; this.last = null; this.running = 0; this.manual = false;
+        this.active = true;
+    },
+    has() { return this.handlers.takeoff.length + this.handlers.landed.length > 0; },
+    fire(kind) {
+        this.handlers[kind].forEach(h => {
+            if (h.busy) { log(`⚠ 「${h.label}」上一次還沒執行完，這次的事件略過`, 'dim'); return; }
+            h.busy = true; this.running++;
+            Promise.resolve().then(() => h.fn(makeScriptApi(h.idx, h.label))).catch(e => {
+                if (!Prog.evtErr) Prog.evtErr = e;
+                if (!Prog.abort) { Prog.abort = true; cancelAllTasks(); }
+            }).finally(() => { h.busy = false; this.running--; });
+        });
+    },
+    // 每個物理子步進呼叫一次
+    step(dt) {
+        if (!this.active || !Prog.running || Prog.abort) return;
+        const y = drone.position.y, vy = drone.velocity.y;
+        if (this.phase !== 'air') {
+            if (y > 0.15) {
+                this.phase = 'air'; this.takeoffAt = Prog.simTime; this.takeoffs++; this.touchSpeed = 0; this.hard = false; this.settle = 0;
+                if (this.handlers.takeoff.length) log(`🛫 起飛事件（第 ${this.takeoffs} 次起飛）`, 'info');
+                this.fire('takeoff');
+            }
+            return;
+        }
+        if (y <= 0.13) {
+            if (!this.touchSpeed) this.touchSpeed = Math.max(0.001, -vy);
+            if (Math.abs(vy) < 0.05 && drone.targetAltitude <= 0.15) this.settle += dt; else this.settle = 0;
+        } else { this.settle = 0; if (y > 0.2) this.touchSpeed = 0; }
+        if (this.settle >= 0.3) {
+            const crashed = this.hard || this.touchSpeed >= COLL_FLOOR_SPEED;
+            const f = toField(drone.position.x, drone.position.z);
+            this.phase = 'ground'; this.result = crashed ? 'crashed' : 'landed'; this.landings++;
+            this.last = { time: +(Prog.simTime - this.takeoffAt).toFixed(2), x: +f.x.toFixed(2), y: +f.y.toFixed(2), speed: +this.touchSpeed.toFixed(2), crashed };
+            if (this.handlers.landed.length) log(`🛬 停機事件：${crashed ? '墜落（重落地）' : '正常降落'}，飛行 ${this.last.time.toFixed(2)} 秒，停在 (${this.last.x.toFixed(2)}, ${this.last.y.toFixed(2)})，著地速度 ${this.last.speed.toFixed(2)} m/s`, crashed ? 'err' : 'info');
+            this.fire('landed');
+        }
+    }
+};
+
 // 每個「▶ 按下執行程式時」是一個腳本；所有腳本同時開始、各自執行（變數彼此共用）
 function generateCode() {
     const JS = javascript.javascriptGenerator;
-    const starts = ws.getTopBlocks(true).filter(b => b.type === 'program_start' && b.isEnabled());
-    if (!starts.length) throw new UserError('找不到「▶ 按下執行程式時」積木，請從「起降與姿態」拖一個出來，把程式接在它下面。');
+    const tops = ws.getTopBlocks(true).filter(b => b.isEnabled());
+    const starts = tops.filter(b => b.type === 'program_start');
+    const evts = tops.filter(b => b.type === 'event_takeoff' || b.type === 'event_landed');
+    if (!starts.length && !evts.length) throw new UserError('找不到「▶ 按下執行程式時」積木，請從「起降與姿態」拖一個出來，把程式接在它下面。');
     JS.init(ws);
     // 函式定義積木：產生到最前面（各腳本共用）
     ws.getTopBlocks(true).filter(b => /^procedures_def/.test(b.type) && b.isEnabled()).forEach(b => JS.blockToCode(b));
@@ -4624,19 +4741,26 @@ function generateCode() {
         if (Array.isArray(c)) c = c[0];
         body += '__scripts.push(async (api) => {\n' + c + '});\n';
     });
-    body += 'return __scripts;\n';
+    body += 'const __events = [];\n';
+    evts.forEach(st => {
+        let c = JS.blockToCode(st);
+        if (Array.isArray(c)) c = c[0];
+        body += '__events.push({ kind: ' + JSON.stringify(st.type === 'event_takeoff' ? 'takeoff' : 'landed') + ', fn: async (api) => {\n' + c + '} });\n';
+    });
+    body += 'return { scripts: __scripts, events: __events };\n';
     return JS.finish(body);
 }
 // 每個腳本有自己的 api 代理：記錄自己正在執行的積木（各自高亮），呼叫任何指令時標記是哪個腳本下的
-function makeScriptApi(idx) {
-    const ctx = { idx, cur: null };
+function makeScriptApi(idx, label) {
+    const ctx = { idx, cur: null, label: label || ('腳本 ' + (idx + 1)), gen: Prog.gen };
     return new Proxy(api, {
         get(t, k) {
             if (k === 'hl') return async (id) => {
-                if (Prog.abort) throw new StopSignal();
+                if (Prog.abort || ctx.gen !== Prog.gen || !Prog.running) throw new StopSignal();   // 程式已結束：殘留的事件積木不再執行
                 if (ws) { if (ctx.cur && ctx.cur !== id) ws.highlightBlock(ctx.cur, false); ws.highlightBlock(id, true); }
                 ctx.cur = id; Prog.lastBlock = id; Prog.cur = ctx;
                 await api.tick();
+                if (ctx.gen !== Prog.gen || !Prog.running) throw new StopSignal();
                 Prog.cur = ctx;
             };
             const v = t[k];
@@ -4651,6 +4775,7 @@ async function runProgram() {
     let code;
     try { code = generateCode(); } catch (e) { log('✖ ' + e.message, 'err'); return; }
     if (!audioCtx) initAudio();
+    Prog.gen = (Prog.gen || 0) + 1;
     Prog.running = true; Prog.abort = false; Prog.failure = null; Prog.lastBlock = null; Prog.cur = null;
     hideFailDialog();
     Prog.autoStart = $('chkStartPos').checked;
@@ -4674,20 +4799,45 @@ async function runProgram() {
     const t0 = Prog.simTime;
     try {
         const AsyncFunction = Object.getPrototypeOf(async function () { }).constructor;
-        const scripts = await new AsyncFunction('api', code)(api);
+        const built = await new AsyncFunction('api', code)(api);
+        const scripts = built.scripts;
+        const H = { takeoff: [], landed: [] };
+        built.events.forEach((e, i) => H[e.kind].push({ fn: e.fn, idx: scripts.length + i, label: (e.kind === 'takeoff' ? '「當無人機起飛時」' : '「當無人機降落停機後」') + (built.events.filter(x => x.kind === e.kind).length > 1 ? '（' + (H[e.kind].length + 1) + '）' : '') }));
+        Prog.evtErr = null;
+        EVT.reset(H);
         if (scripts.length > 1) log(`▶ ${scripts.length} 個腳本同時執行`, 'info');
+        if (EVT.has()) log(`▶ 起降事件已啟用：${H.takeoff.length ? '🛫 起飛時' : ''}${H.takeoff.length && H.landed.length ? '、' : ''}${H.landed.length ? '🛬 降落停機後' : ''}`, 'info');
         // 所有腳本同時開始；任一腳本出錯或被停止，其他腳本也一起停止
         let firstErr = null;
         await Promise.all(scripts.map((fn, i) => fn(makeScriptApi(i)).catch(e => {
             if (!firstErr) { firstErr = e; if (!Prog.abort) { Prog.abort = true; cancelAllTasks(); } }
         })));
         if (firstErr) throw firstErr;
+        if (EVT.has() && !Prog.abort) {
+            const sleep = ms => new Promise(r => setTimeout(r, ms));
+            if (EVT.takeoffs === 0 && isGrounded()) {
+                // 主程式沒有起飛：進入「手動飛行＋事件」模式，鍵盤與控制板可以飛，直到按「停止」
+                EVT.manual = true; setRunUI(true);
+                log('🎮 進入手動飛行模式：可用鍵盤或控制板起飛，起降時會自動執行事件積木；按「停止」結束', 'ok');
+                showSystemNotification('🎮 手動飛行模式：鍵盤／控制板可用，起降事件監聽中');
+                while (!Prog.abort) await sleep(50);
+                if (!Prog.evtErr) throw new StopSignal();
+            } else {
+                // 主程式飛過：等剛降落的停機事件與執行中的事件積木跑完再結束
+                const tEnd = Prog.simTime;
+                while (!Prog.abort && (EVT.running > 0 || (EVT.phase === 'air' && drone.position.y <= 0.14 && Prog.simTime - tEnd < 2))) await sleep(30);
+                if (Prog.abort && !Prog.evtErr) throw new StopSignal();
+            }
+            if (Prog.evtErr) throw Prog.evtErr;
+        }
+        if (Prog.evtErr) throw Prog.evtErr;
         log(`✔ 程式執行完畢（模擬時間 ${(Prog.simTime - t0).toFixed(1)} 秒）`, 'ok');
     } catch (e) {
         if (Prog.failure) log(`✖ 任務失敗：機身${Prog.failure.dir}方撞到${Prog.failure.surface}，程式已終止`, 'err');
         else if (e && e.isStop) log('■ 已停止', 'err');
         else { log('✖ ' + (e && e.message ? e.message : e), 'err'); if (!(e instanceof UserError)) console.error(e); }
     } finally {
+        EVT.active = false; EVT.manual = false;
         Prog.running = false; Prog.tasks.clear(); Prog.abort = false; Prog.cur = null;
         const fail = Prog.failure;
         Prog.failure = null;
@@ -4716,14 +4866,15 @@ function stopProgram(reason) {
 function setRunUI(on) {
     document.getElementById('btnRun').disabled = on;
     document.getElementById('btnStop').disabled = !on;
-    document.getElementById('btnTakeoff').disabled = on;
+    const man = on && EVT.manual;
+    document.getElementById('btnTakeoff').disabled = on && !man;
     const st = document.getElementById('runState');
-    st.textContent = on ? '● 執行中' : '待命';
+    st.textContent = man ? '● 手動飛行＋事件監聽' : on ? '● 執行中' : '待命';
     st.className = on ? 'on' : '';
     ['selOutdoor', 'selIndoor'].forEach(id => { const el = document.getElementById(id); if (el && el.options.length && !/沒有載入/.test(el.options[0].textContent)) el.disabled = on; });
     const kb = document.getElementById('kbState');
-    kb.textContent = on ? '🔒 鍵盤已鎖定（程式執行中）' : '⌨ 鍵盤控制可用';
-    kb.className = on ? 'locked' : '';
+    kb.textContent = man ? '⌨ 鍵盤控制可用（手動飛行模式）' : on ? '🔒 鍵盤已鎖定（程式執行中）' : '⌨ 鍵盤控制可用';
+    kb.className = on && !man ? 'locked' : '';
 }
 
 const logBox = document.getElementById('logBox');
@@ -5593,7 +5744,8 @@ function setupKeyboard() {
         if (!e.repeat && k === 'v') { cycleFeeds(); return; }
         if (!e.repeat && (k === '1' || k === '2')) { saveSnapshot(k === '1' ? 'front' : 'down'); return; }
         if (!KB_LOCKED.includes(k)) return;
-        if (Prog.running) { if (!e.repeat) showSystemNotification('🔒 程式執行中，鍵盤飛行控制已鎖定（按「停止」後可再使用）'); return; }
+        if (Prog.running && !(EVT.manual && (KB_MOVE.includes(k) || k === 't' || k === 'l'))) { if (!e.repeat) showSystemNotification(EVT.manual ? '手動飛行模式中，這個按鍵暫時不能用（按「停止」後可再使用）' : '🔒 程式執行中，鍵盤飛行控制已鎖定（按「停止」後可再使用）'); return; }
+        if (EVT.manual) Prog.cur = null;   // 手動操作不屬於任何腳本
         if (KB_MOVE.includes(k)) { KEYS[k] = true; return; }
         if (e.repeat) return;
         if (k === 't') api.takeoff(1.5).catch(err => log('✖ ' + err.message, 'err'));
@@ -5763,8 +5915,8 @@ function updateSerialUI() {
         ? `左 ${serialPad.raw[0]},${serialPad.raw[1]}　右 ${serialPad.raw[2]},${serialPad.raw[3]}　約 ${Math.round(serialPad.rate)} 筆/秒` + (serialPad.badLines ? `　略過 ${serialPad.badLines} 行` : '') : '');
     $('btnSerial').classList.toggle('on', serialFresh());
     const ss = $('serialState');
-    setText(ss, '🎮 控制板：' + (serialFresh() ? (Prog.running ? '已鎖定（程式執行中）' : '可用') : open ? '等待資料' : '未連接'));
-    setClass(ss, serialFresh() && !Prog.running ? 'ok' : '');
+    setText(ss, '🎮 控制板：' + (serialFresh() ? (Prog.running && !EVT.manual ? '已鎖定（程式執行中）' : '可用') : open ? '等待資料' : '未連接'));
+    setClass(ss, serialFresh() && (!Prog.running || EVT.manual) ? 'ok' : '');
 }
 function setupSerial() {
     $('btnSerial').addEventListener('click', () => { $('serialPanel').hidden = !$('serialPanel').hidden; if (!$('serialPanel').hidden) $('scenePanel').hidden = true; updateSerialUI(); });
@@ -5786,7 +5938,7 @@ function serialSticks() {
 // 每格把按鍵轉成搖桿量（放開按鍵＝放開搖桿，機體靠慣性滑行，與原版相同）
 function keyboardStep() {
     const sp = serialSticks(), spAny = !!sp && (sp.lx || sp.ly || sp.rx || sp.ry);
-    if (Prog.running) {
+    if (Prog.running && !EVT.manual) {
         if (kbActive) { kbActive = false; releaseKeys(); }
         if (spAny && performance.now() - serialPad.lockHintAt > 3000) { serialPad.lockHintAt = performance.now(); showSystemNotification('🔒 程式執行中，控制板飛行控制已鎖定（按「停止」後可再使用）'); }
         return;
@@ -5911,9 +6063,10 @@ function setupSplitter() {
 function bindUIEvents() {
     $('btnRun').addEventListener('click', runProgram);
     $('btnStop').addEventListener('click', () => stopProgram());
-    $('btnTakeoff').addEventListener('click', () => { if (!Prog.running) api.takeoff(1.5).catch(e => log('✖ ' + e.message, 'err')); });
+    $('btnTakeoff').addEventListener('click', () => { if (EVT.manual) Prog.cur = null; if (!Prog.running || EVT.manual) api.takeoff(1.5).catch(e => log('✖ ' + e.message, 'err')); });
     $('btnLand').addEventListener('click', () => {
-        if (Prog.running) stopProgram('■ 緊急降落：停止程式');
+        if (EVT.manual) Prog.cur = null;
+        else if (Prog.running) stopProgram('■ 緊急降落：停止程式');
         setTimeout(() => api.land().catch(e => log('✖ ' + e.message, 'err')), 0);
     });
     $('btnSound').addEventListener('click', toggleSound);
