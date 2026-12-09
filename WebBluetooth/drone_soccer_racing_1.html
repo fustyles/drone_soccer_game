@@ -1506,7 +1506,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
                     { pos: [0.2, 1.0, -0.05], normal: [1, 0, 0], r: 0.20, shape: 'ring', color: 0xf87171 },      // 位於序號2前方，需先通過2再折返穿越（左向右），高度降低製造立體高低差
                     { pos: [0.5, 1.9, 1.0], normal: [0.7071, 0, 0.7071], r: 0.17, shape: 'ring', color: 0xf87171 }, // 鑰匙孔，傾斜 45°
                     { pos: [-0.3, 0.9, 1.7], normal: [0, 0, -1], r: 0.14, shape: 'ring', color: 0xf87171 }, // 後向前穿越，需迴繞折返，放低一點
-                    { pos: [0, 1.6, 2.25], normal: [0, 0, 1], r: 0.12, shape: 'ring', color: 0xfbbf24 }          // 折返門
+                    { pos: [0, 1.6, 2.25], normal: [0, -1, 0], r: 0.14, shape: 'ring', color: 0xfbbf24 }         // 終點門：水平放置，須從上往下穿越；孔徑與第 5 環相同（r 0.12 時內徑小於球機，無法通過）
                 ]
             }
         };
