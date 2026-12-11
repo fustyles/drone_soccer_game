@@ -171,6 +171,15 @@
         .se-help { font-size: 12px; color: #4b5563; background: #fff; border: 1px dashed var(--line); border-radius: 10px; padding: 6px 8px; line-height: 1.6; }
         .sp-btns { gap: 6px; }
         #simPane.scene-editing #feeds, #simPane.scene-editing .hud-top, #simPane.scene-editing #kbHelp, #simPane.scene-editing #telemetry, #simPane.scene-editing #timerPanel, #simPane.scene-editing #scenePanel { display: none !important; }
+        /* 瀏覽器不允許真正全螢幕時（例如程式執行很久之後才呼叫），改成鋪滿整個瀏覽器視窗 */
+        .fs-only, #fsLog { display: none !important; }
+        #simPane:fullscreen .fs-only, #simPane.pseudo-full .fs-only { display: inline-flex !important; }
+        #simPane:fullscreen #fsLog, #simPane.pseudo-full #fsLog { display: flex !important; }
+        #fsLog { position: absolute; left: 50%; transform: translateX(-50%); bottom: 14px; z-index: 30; flex-direction: column; align-items: center; gap: 3px; max-width: 40%; pointer-events: none; }
+        #fsLog div { background: rgba(15, 23, 42, .62); color: #fff; font-size: 13px; padding: 3px 9px; border-radius: 8px; width: fit-content; max-width: 100%; }
+        #fsLog div.err { background: rgba(185, 28, 28, .8); }
+        #fsLog div.ok { background: rgba(21, 128, 61, .8); }
+        #simPane.pseudo-full { position: fixed !important; inset: 0 !important; width: auto !important; height: auto !important; z-index: 5000 !important; }
         #codePane {
             position: relative;
             width: 46%; min-width: 300px; flex: none;
@@ -492,6 +501,9 @@
             <div class="hud-btns">
                 <button id="btnTakeoff" class="hbtn glass" title="手動起飛（程式未執行時）"><i class="ic ic-plane-departure"></i><span>起飛</span></button>
                 <button id="btnLand" class="hbtn glass land" title="緊急降落：會停止執行中的程式"><i class="ic ic-plane-arrival"></i><span>降落</span></button>
+                <button id="btnFsRun" class="hbtn glass fs-only" title="執行程式">▶ 執行</button>
+                <button id="btnFsStop" class="hbtn glass fs-only" title="停止">■ 停止</button>
+                <button id="btnFull" class="hbtn glass" title="球場畫面全螢幕（按 Esc 還原）"><span id="fullIc">⛶</span><span id="fullText">全螢幕</span></button>
                 <button id="btnCam" class="hbtn glass" title="切換主畫面視角：跟隨／全場／自由（網籠內繞著無人機，滑鼠拖曳旋轉、滾輪縮放）／FPV（前鏡頭第一人稱）（鍵盤 C）"><i class="ic ic-camera"></i><span id="camText">跟隨</span></button>
                 <button id="btnSound" class="hbtn glass" title="馬達聲音"><i class="ic ic-volume-xmark"></i></button>
                 <button id="btnReset" class="hbtn glass" title="重置無人機（停止程式）"><i class="ic ic-arrows-rotate"></i></button>
@@ -527,6 +539,7 @@
                 左搖桿：上下＝升降、左右＝左轉／右轉；右搖桿：上下＝前進／後退、左右＝左右平移。<br>
                 可與鍵盤同時使用；執行積木程式時鎖定。只能連接一個 COM 埠，需用桌面版 Chrome 或 Edge。</div>
         </div>
+        <div id="fsLog"></div>
         <div id="feeds">
             <div class="feed" id="feedFront">
                 <span class="feed-label">前鏡頭 FRONT</span><span class="feed-rec">LIVE</span>
@@ -3936,6 +3949,11 @@ const api = {
         setRunUI(true);
     },
     manualActive() { return MANUAL.active; },
+    async screenFull(mode) {
+        if (Prog.abort) throw new StopSignal();
+        await setFullscreen(mode === 'on');
+        log(mode === 'on' ? '🖥 球場畫面：全螢幕（按 Esc 還原）' : '🖥 球場畫面：還原', 'dim');
+    },
     flightInfo(k) {
         const L = EVT.last;
         if (k === 'TIME') return +(EVT.phase === 'air' ? Prog.simTime - EVT.takeoffAt : (L ? L.time : 0)).toFixed(2);
@@ -4124,6 +4142,7 @@ function defineBlocks() {
         { type: 'event_landed', message0: '🛬 當無人機降落停機後', nextStatement: null, colour: '#e11d74', extensions: ['hat_cap'], tooltip: '無人機著地並停穩後，自動執行下面的積木（正常降落或重落地墜落都會執行，可用「無人機狀態是…？」分辨）。常用來停止計時、計算降落精準度、顯示成績' },
         { type: 'flight_state_is', message0: '無人機狀態是 %1 ？', args0: [{ type: 'field_dropdown', name: 'S', options: [['飛行中', 'air'], ['已正常降落停機', 'landed'], ['已墜落停機（重落地）', 'crashed'], ['在地面還沒起飛', 'ground']] }], output: 'Boolean', colour: '#e11d74', tooltip: '墜落＝著地時往下的速度大於 0.35 m/s（重落地）。程式剛開始、還沒起飛時是「在地面還沒起飛」' },
         { type: 'flight_info', message0: '起降紀錄：%1', args0: [{ type: 'field_dropdown', name: 'K', options: [['本次飛行時間（秒）', 'TIME'], ['停機位置 X', 'X'], ['停機位置 Y', 'Y'], ['著地速度（m/s）', 'SPEED'], ['起飛次數', 'TAKEOFFS'], ['停機次數', 'LANDINGS']] }], output: 'Number', colour: '#e11d74', tooltip: '本次飛行時間：飛行中是從起飛到現在，停機後是上一次從起飛到停機的時間。停機位置與著地速度是上一次停機的紀錄，還沒停機過時為 -1。次數從按下執行程式開始算' },
+        { type: 'screen_full', message0: '🖥 球場畫面 %1', args0: [{ type: 'field_dropdown', name: 'MODE', options: [['全螢幕', 'on'], ['還原', 'off']] }], previousStatement: null, nextStatement: null, colour: '#64748b', tooltip: '把 3D 球場畫面切換成全螢幕或還原（隨時可按 Esc 還原）。瀏覽器只允許「剛按下執行」的幾秒內進入真正全螢幕，所以建議放在程式最前面；太晚呼叫時會改成鋪滿瀏覽器視窗' },
         { type: 'manual_ctrl', message0: '🎮 手動操控 %1', args0: [{ type: 'field_dropdown', name: 'MODE', options: [['開放（可隨時用鍵盤／控制板介入）', 'open'], ['鎖定（只由程式控制）', 'lock']] }], previousStatement: null, nextStatement: null, colour: '#e11d74', tooltip: '開放後，程式執行中也能用鍵盤或控制板飛：一按就「手動介入」，正在執行的飛行積木結束、之後的飛行積木先等待（非飛行積木照常執行）；放開按鍵 1.5 秒後自動交還程式，從下一個飛行積木繼續。適合自主飛行時人工救援，或寫鍵盤闖關遊戲（遊戲規則用迴圈一直檢查）' },
         { type: 'manual_is', message0: '正在手動介入？', output: 'Boolean', colour: '#e11d74', tooltip: '手動操控開放時，有人正在用鍵盤或控制板飛（還沒交還程式）就是「真」' },
         { type: 'program_start', message0: '▶ 按下「執行程式」時', nextStatement: null, colour: '#e11d74', extensions: ['hat_cap'], tooltip: '程式從這裡開始往下執行。可以放好幾個，每個都是一個獨立的腳本，按下執行後同時開始（例如一個讓人物移動、一個讓無人機追蹤）。變數各腳本共用；兩個腳本都下飛行指令時，以後下的為準' },
@@ -4397,6 +4416,7 @@ function defineGenerators() {
     F.program_start = () => '';
     F.event_takeoff = () => '';
     F.event_landed = () => '';
+    F.screen_full = b => `await api.screenFull('${b.getFieldValue('MODE')}');\n`;
     F.manual_ctrl = b => `api.manualCtrl('${b.getFieldValue('MODE')}');\n`;
     F.manual_is = () => ['api.manualActive()', O.FUNCTION_CALL];
     F.flight_state_is = b => [`api.flightStateIs('${b.getFieldValue('S')}')`, O.FUNCTION_CALL];
@@ -4648,7 +4668,9 @@ const TOOLBOX = {
             { kind: 'block', type: 'timer_ctrl', fields: { CMD: 'resume' } },
             { kind: 'block', type: 'timer_value' },
             { kind: 'block', type: 'drone_say', inputs: { TEXT: { block: { type: 'text_join', extraState: { itemCount: 3 }, inputs: { ADD0: TXT('用時 '), ADD1: { block: { type: 'timer_value' } }, ADD2: TXT(' 秒') } } } } },
-            { kind: 'block', type: 'timer_is', fields: { ST: 'run' } }
+            { kind: 'block', type: 'timer_is', fields: { ST: 'run' } },
+            { kind: 'block', type: 'screen_full', fields: { MODE: 'on' } },
+            { kind: 'block', type: 'screen_full', fields: { MODE: 'off' } }
         ] },
         { kind: 'CATEGORY', name: '%{BKY_CATLOGIC}', categorystyle: 'logic_category', contents: [
             { kind: 'block', type: 'controls_if' }, { kind: 'block', type: 'logic_compare' }, { kind: 'block', type: 'logic_operation' },
@@ -5746,6 +5768,12 @@ function log(msg, kind) {
     logBox.appendChild(d);
     while (logBox.childNodes.length > 300) logBox.removeChild(logBox.firstChild);
     logBox.scrollTop = logBox.scrollHeight;
+    // 全螢幕時積木區與訊息區看不到：在球場左下角顯示最近幾則訊息
+    const fl = document.getElementById('fsLog');
+    if (fl && kind !== 'dim') {
+        const e = document.createElement('div'); e.textContent = msg; if (kind) e.className = kind;
+        fl.appendChild(e); while (fl.childNodes.length > 4) fl.removeChild(fl.firstChild);
+    }
 }
 
 // ============================================================
@@ -6596,6 +6624,7 @@ let kbActive = false;
 const isTyping = t => t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 function setupKeyboard() {
     window.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && isFullscreen()) { setFullscreen(false); return; }   // 真正全螢幕時瀏覽器自己會處理 Esc；鋪滿視窗時由這裡還原
         if (SceneEditor.active) { SceneEditor.onKey(e); return; }   // 場景編輯器：方向鍵移動、Q/E 旋轉、Delete 刪除、Ctrl+Z 復原
         if (isTyping(e.target) || e.metaKey || e.altKey) return;
         const k = e.key.toLowerCase();
@@ -6876,6 +6905,32 @@ function resetGame() {
     log('↺ 重置無人機', 'dim');
 }
 
+// ---- 球場畫面全螢幕：按鈕、積木都可以切換；按 Esc 還原 ----
+//   瀏覽器規定「真正的全螢幕」必須由使用者剛按下的動作觸發；
+//   程式執行一段時間後才用積木呼叫時可能被拒絕，這時改成「鋪滿瀏覽器視窗」（同樣按 Esc 還原）
+function isFullscreen() { return !!(document.fullscreenElement || document.webkitFullscreenElement) || simPane.classList.contains('pseudo-full'); }
+async function setFullscreen(on) {
+    if (on === isFullscreen()) return true;
+    if (on) {
+        const fl = document.getElementById('fsLog'); if (fl) fl.innerHTML = '';
+        const req = simPane.requestFullscreen || simPane.webkitRequestFullscreen;
+        try { if (!req) throw new Error('不支援'); await req.call(simPane); }
+        catch (e) { simPane.classList.add('pseudo-full'); showSystemNotification('瀏覽器不允許程式直接進入全螢幕，已改成鋪滿視窗（按 Esc 還原）'); }
+    } else {
+        simPane.classList.remove('pseudo-full');
+        if (document.fullscreenElement || document.webkitFullscreenElement) { try { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) { } }
+    }
+    fullscreenUI();
+    return true;
+}
+function fullscreenUI() {
+    const on = isFullscreen();
+    const t = $('fullText'), ic = $('fullIc');
+    if (t) t.textContent = on ? '還原' : '全螢幕';
+    if (ic) ic.textContent = on ? '🗗' : '⛶';
+    const b = $('btnFull'); if (b) b.title = on ? '還原畫面（Esc）' : '球場畫面全螢幕（按 Esc 還原）';
+    requestAnimationFrame(onWindowResize);
+}
 function onWindowResize() {
     if (!renderer) return;
     const w = Math.max(1, simPane.clientWidth), h = Math.max(1, simPane.clientHeight);
@@ -6941,6 +6996,11 @@ function bindUIEvents() {
     });
     $('btnSound').addEventListener('click', toggleSound);
     $('btnCam').addEventListener('click', cycleCameraMode);
+    $('btnFull').addEventListener('click', () => setFullscreen(!isFullscreen()));
+    $('btnFsRun').addEventListener('click', () => $('btnRun').click());
+    $('btnFsStop').addEventListener('click', () => $('btnStop').click());
+    document.addEventListener('fullscreenchange', fullscreenUI);
+    document.addEventListener('webkitfullscreenchange', fullscreenUI);
     $('btnReset').addEventListener('click', resetGame);
     $('chkBaro').addEventListener('change', e => { BARO.noise = e.target.checked; log(BARO.noise ? '氣壓計誤差：開啟（定高會有數公分的飄動）' : '氣壓計誤差：關閉', 'info'); });
     $('btnExport').addEventListener('click', () => {
