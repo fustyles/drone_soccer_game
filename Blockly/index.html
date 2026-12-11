@@ -5362,6 +5362,15 @@ function initBlockly() {
         plugins: { flyoutsVerticalToolbox: ContinuousFlyout, toolbox: ContinuousToolbox, metricsManager: ContinuousMetrics }
     });
     ws.addChangeListener(Blockly.Events.disableOrphans);
+    // 影子積木（例如「字串組合」裡預設的文字）被齒輪減少項目擠出來時，Blockly 會留下一個
+    // 不能拖、不能刪的孤立影子積木。這裡把它轉成一般積木，就能拖回去重用或刪除。
+    const freeOrphanShadows = () => ws.getTopBlocks(false).forEach(b => { if (b.isShadow() && !b.getParent()) b.setShadow(false); });
+    ws.addChangeListener(e => {
+        if (e.type === Blockly.Events.BLOCK_MOVE && !e.newParentId) {
+            const b = ws.getBlockById(e.blockId);
+            if (b && b.isShadow() && !b.getParent()) b.setShadow(false);
+        } else if (e.type === Blockly.Events.FINISHED_LOADING) freeOrphanShadows();   // 舊的存檔裡卡住的也一起修正
+    });
     // 目錄圖示：同資料夾的 png/ 讀不到時改從網路載入
     document.querySelectorAll('#blocklyDiv .blocklyToolbox img').forEach(img => {
         const fix = () => { const f = (img.getAttribute('src') || '').match(/(^|\/)(png\/[^/?#]+)$/); if (f && !img.dataset.remote) { img.dataset.remote = '1'; img.src = window.ASSET_REMOTE_BASE + f[2]; } };
