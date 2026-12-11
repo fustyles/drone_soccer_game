@@ -2391,7 +2391,8 @@ const SceneEditor = (function () {
         S.sel = -1; S.undo = []; S.redo = []; S.dirty = false;
         S.active = true;
         SceneManager.clearIndoor();
-        $e('sceneEditor').hidden = false; $e('scenePanel').hidden = true;
+        if (ImageObjects.count) ImageObjects.clearAll();   // 程式放的物件不屬於布置：編輯時先清掉，畫面上只看到布置
+        $e('sceneEditor').hidden = false; $e('scenePanel').hidden = true; $e('seBuiltins').hidden = true;
         simPane.classList.add('scene-editing');
         if (drone.mesh) drone.mesh.visible = false;   // 編輯時把無人機藏起來，避免擋住物件
         releaseKeys(); kbActive = false;
@@ -2423,7 +2424,7 @@ const SceneEditor = (function () {
     }
     function fillOpenMenu() {
         const sel = $e('seOpen'); sel.innerHTML = '<option value="">開啟已有的布置…</option>';
-        SceneManager.list('indoor').filter(d => Array.isArray(d.items)).forEach(d => { const o = document.createElement('option'); o.value = d.id; o.textContent = d.name; sel.appendChild(o); });
+        SceneManager.list('indoor').filter(d => Array.isArray(d.items)).forEach(d => { const o = document.createElement('option'); o.value = d.id; o.textContent = d.name + (d.id === S.prevIndoor ? '（目前使用中）' : ''); sel.appendChild(o); });
     }
     // ---------- 視角 ----------
     function setView(v) {
@@ -2736,10 +2737,8 @@ const SceneEditor = (function () {
         $e('seSave').addEventListener('click', () => { S.def.name = $e('seName').value.trim().slice(0, 40) || '我的布置'; close(true); });
         $e('seExit').addEventListener('click', () => close(false));
         $e('seDelLayout').addEventListener('click', deleteLayout);
-        $e('btnSceneEdit').addEventListener('click', () => {
-            const d = SceneManager.find('indoor', SceneManager.indoorId);
-            open(d && Array.isArray(d.items) && d.id === SceneManager.indoorId ? d : null);
-        });
+        // 一進入一律是空白布置；要修改已有的布置，用「開啟已有的布置」選單
+        $e('btnSceneEdit').addEventListener('click', () => open(null));
         $e('btnSceneImport').addEventListener('click', () => importFile(false));
     }
     return { get active() { return S.active; }, open, close, bind, updateCamera, onKey, exportFile, importFile, _s: S, add, select };
