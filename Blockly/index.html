@@ -3421,10 +3421,44 @@ function takeOverDrone(owner, why) {
     }
 }
 function cancelAllTasks() {
+    MANUAL.rejectAll();
     for (const t of Array.from(Prog.tasks)) { Prog.tasks.delete(t); t.reject(new StopSignal()); }
 }
+// ================= 手動操控（程式執行中開放鍵盤／控制板介入）=================
+//   開放後，程式照常執行；學生一按方向鍵或推搖桿就「手動介入」：
+//     · 正在執行的飛行積木立刻結束（交給人飛）
+//     · 之後的飛行積木（含搖桿輸出）先等待；非飛行積木（判斷、計分、訊息…）照常執行
+//     · 放開按鍵與搖桿 1.5 秒後，自動交還程式，從下一個飛行積木繼續
+//   碰撞失敗規則照常（介入的目的就是避免撞上）
+const MANUAL = {
+    open: false, active: false, lastInput: 0, idle: 1.5, waiters: [], pendingStick: null,
+    reset() { this.open = false; this.active = false; this.pendingStick = null; this.rejectAll(); },
+    rejectAll() { const w = this.waiters; this.waiters = []; w.forEach(x => x.rej(new StopSignal())); },
+    wait() { return new Promise((res, rej) => this.waiters.push({ res, rej })); },
+    begin() {
+        if (this.active) return;
+        this.active = true;
+        takeOverDrone(null);                   // 正在執行的飛行積木結束，交給人飛
+        drone.autoFlightState = 'none'; FC.altRamp = null; FC.yawTarget = null; FC.goto = null;
+        log(`🎮 手動介入：程式的飛行積木暫停（非飛行積木照常執行），放開按鍵 ${this.idle} 秒後交還程式`, 'info');
+        setRunUI(true);
+    },
+    end(why) {
+        if (!this.active) return;
+        this.active = false;
+        kbActive = false; FC.stickX = FC.stickY = FC.stickYaw = FC.stickZ = 0;
+        if (!isGrounded()) fcHold();
+        log(`🤖 交還程式控制${why ? '（' + why + '）' : ''}`, 'info');
+        const ps = this.pendingStick; this.pendingStick = null;
+        if (ps && Prog.running) { FC.hMode = 'stick'; FC.goto = null; FC.altRamp = null; FC.yawTarget = null; Object.assign(FC, ps); }
+        const w = this.waiters; this.waiters = []; w.forEach(x => x.res());
+        setRunUI(Prog.running);
+    }
+};
 function runTask(task) {
     if (Prog.abort) return Promise.reject(new StopSignal());
+    // 手動介入中：飛行積木等交還後才開始
+    if ((task.kind || 'drone') === 'drone' && MANUAL.active) { const cur = Prog.cur; return MANUAL.wait().then(() => { Prog.cur = cur; return runTask(task); }); }
     task.kind = task.kind || 'drone';
     task.owner = Prog.cur || null;
     if (task.kind === 'drone') takeOverDrone(task.owner);
@@ -3682,6 +3716,7 @@ const api = {
     // 持續輸出搖桿量（不等待，馬上往下執行；搭配「等待」或「等待直到」使用）
     stickSet(x, y, yaw, z) {
         if (Prog.abort) throw new StopSignal();
+        if (MANUAL.active) { MANUAL.pendingStick = { stickX: clamp(num(x, 0) / 100, -1, 1), stickY: clamp(num(y, 0) / 100, -1, 1), stickYaw: clamp(num(yaw, 0) / 100, -1, 1), stickZ: clamp(num(z, 0) / 100, -1, 1) }; return; }   // 手動介入中：交還後才生效
         takeOverDrone(Prog.cur, '搖桿指令');
         if (isGrounded() && (x || y || yaw || z)) throw new UserError('無人機在地面上，請先使用「起飛」積木。');
         FC.goto = null; FC.hMode = 'stick'; FC.altRamp = null; FC.yawTarget = null;
@@ -3690,6 +3725,7 @@ const api = {
     },
     stickRelease() {
         if (Prog.abort) throw new StopSignal();
+        if (MANUAL.active) { MANUAL.pendingStick = { stickX: 0, stickY: 0, stickYaw: 0, stickZ: 0 }; return; }
         takeOverDrone(Prog.cur, '放開搖桿');
         FC.goto = null; FC.hMode = 'stick'; FC.stickX = FC.stickY = FC.stickYaw = FC.stickZ = 0; FC.yawTarget = null;
     },
@@ -3889,6 +3925,17 @@ const api = {
     imagePassed(name) { const it = ImageObjects.get(name); return !!(it && it.passCount > 0); },
     imagePassCount(name) { const it = ImageObjects.get(name); return it ? it.passCount : 0; },
     flightStateIs(st) { return EVT.state() === st; },
+    manualCtrl(mode) {
+        if (Prog.abort) throw new StopSignal();
+        if (mode === 'open') {
+            if (!MANUAL.open) { MANUAL.open = true; log('🎮 手動操控：開放。程式執行中可隨時用鍵盤或控制板介入飛行', 'info'); }
+        } else if (MANUAL.open) {
+            MANUAL.end('手動操控已鎖定'); MANUAL.open = false; kbActive = false; releaseKeys();
+            log('🔒 手動操控：鎖定，只由程式控制', 'info');
+        }
+        setRunUI(true);
+    },
+    manualActive() { return MANUAL.active; },
     flightInfo(k) {
         const L = EVT.last;
         if (k === 'TIME') return +(EVT.phase === 'air' ? Prog.simTime - EVT.takeoffAt : (L ? L.time : 0)).toFixed(2);
@@ -4077,6 +4124,8 @@ function defineBlocks() {
         { type: 'event_landed', message0: '🛬 當無人機降落停機後', nextStatement: null, colour: '#e11d74', extensions: ['hat_cap'], tooltip: '無人機著地並停穩後，自動執行下面的積木（正常降落或重落地墜落都會執行，可用「無人機狀態是…？」分辨）。常用來停止計時、計算降落精準度、顯示成績' },
         { type: 'flight_state_is', message0: '無人機狀態是 %1 ？', args0: [{ type: 'field_dropdown', name: 'S', options: [['飛行中', 'air'], ['已正常降落停機', 'landed'], ['已墜落停機（重落地）', 'crashed'], ['在地面還沒起飛', 'ground']] }], output: 'Boolean', colour: '#e11d74', tooltip: '墜落＝著地時往下的速度大於 0.35 m/s（重落地）。程式剛開始、還沒起飛時是「在地面還沒起飛」' },
         { type: 'flight_info', message0: '起降紀錄：%1', args0: [{ type: 'field_dropdown', name: 'K', options: [['本次飛行時間（秒）', 'TIME'], ['停機位置 X', 'X'], ['停機位置 Y', 'Y'], ['著地速度（m/s）', 'SPEED'], ['起飛次數', 'TAKEOFFS'], ['停機次數', 'LANDINGS']] }], output: 'Number', colour: '#e11d74', tooltip: '本次飛行時間：飛行中是從起飛到現在，停機後是上一次從起飛到停機的時間。停機位置與著地速度是上一次停機的紀錄，還沒停機過時為 -1。次數從按下執行程式開始算' },
+        { type: 'manual_ctrl', message0: '🎮 手動操控 %1', args0: [{ type: 'field_dropdown', name: 'MODE', options: [['開放（可隨時用鍵盤／控制板介入）', 'open'], ['鎖定（只由程式控制）', 'lock']] }], previousStatement: null, nextStatement: null, colour: '#e11d74', tooltip: '開放後，程式執行中也能用鍵盤或控制板飛：一按就「手動介入」，正在執行的飛行積木結束、之後的飛行積木先等待（非飛行積木照常執行）；放開按鍵 1.5 秒後自動交還程式，從下一個飛行積木繼續。適合自主飛行時人工救援，或寫鍵盤闖關遊戲（遊戲規則用迴圈一直檢查）' },
+        { type: 'manual_is', message0: '正在手動介入？', output: 'Boolean', colour: '#e11d74', tooltip: '手動操控開放時，有人正在用鍵盤或控制板飛（還沒交還程式）就是「真」' },
         { type: 'program_start', message0: '▶ 按下「執行程式」時', nextStatement: null, colour: '#e11d74', extensions: ['hat_cap'], tooltip: '程式從這裡開始往下執行。可以放好幾個，每個都是一個獨立的腳本，按下執行後同時開始（例如一個讓人物移動、一個讓無人機追蹤）。變數各腳本共用；兩個腳本都下飛行指令時，以後下的為準' },
         // 起降
         { type: 'set_start', message0: '設定起飛位置 X %1 Y %2 機頭航向 %3 度', args0: [{ type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'H', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_FLY, tooltip: '放在程式最前面：按下執行時無人機會放到這個位置的地面上。沒有這個積木時，預設從場地中央 (0, 0)、機頭朝北開始。這裡也是「回到起飛位置」的目的地。場地 X：-1.5（西）～1.5（東），Y：-3（南）～3（北）' },
@@ -4348,6 +4397,8 @@ function defineGenerators() {
     F.program_start = () => '';
     F.event_takeoff = () => '';
     F.event_landed = () => '';
+    F.manual_ctrl = b => `api.manualCtrl('${b.getFieldValue('MODE')}');\n`;
+    F.manual_is = () => ['api.manualActive()', O.FUNCTION_CALL];
     F.flight_state_is = b => [`api.flightStateIs('${b.getFieldValue('S')}')`, O.FUNCTION_CALL];
     F.flight_info = b => [`api.flightInfo('${b.getFieldValue('K')}')`, O.FUNCTION_CALL];
     F.set_start = b => `api.setStart(${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'H', 0)});\n`;
@@ -4474,7 +4525,9 @@ const TOOLBOX = {
             { kind: 'block', type: 'drone_hover', inputs: { SEC: NUM(1) } },
             { kind: 'block', type: 'drone_brake' },
             { kind: 'block', type: 'flight_state_is', fields: { S: 'crashed' } },
-            { kind: 'block', type: 'flight_info', fields: { K: 'TIME' } }
+            { kind: 'block', type: 'flight_info', fields: { K: 'TIME' } },
+            { kind: 'block', type: 'manual_ctrl', fields: { MODE: 'open' } },
+            { kind: 'block', type: 'manual_is' }
         ] },
         { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_MOVE}', categorystyle: 'drone_move_category', contents: [
             { kind: 'block', type: 'move_dir_dist', inputs: { DIST: NUM(1), SPEED: NUM(0.6) } },
@@ -5294,6 +5347,54 @@ const EXAMPLES = {
             })
         ], 24, 420);
         return { blocks: { languageVersion: 0, blocks: [main, onTakeoff, onLanded] }, variables: [{ name: '離終點距離', id: V.d }] };
+    } },
+    rescue: { name: '25. 自主飛行＋手動介入：路上有柱子，用鍵盤介入繞過去（手動操控開放）', indoor: 'basic', prog: () => {
+        // 主程式：自主飛往北邊停機坪，但直線路上有一根高柱子（撞到就任務失敗）
+        // 開放手動操控：學生按方向鍵介入，繞過柱子後放開，1.5 秒後程式接手，繼續飛到目標
+        const SV = k => B('sensor_value', { S: k });
+        const SUB = (a, b) => B('math_arithmetic', { OP: 'MINUS' }, { A: a, B: b });
+        const ABS = x => B('math_single', { OP: 'ABS' }, { NUM: x });
+        // 已經降落停機（正常或墜落）
+        const LANDED = () => B('logic_operation', { OP: 'OR' }, { A: B('flight_state_is', { S: 'landed' }), B: B('flight_state_is', { S: 'crashed' }) });
+        const top = (list, x, y) => { const f = chain([B('program_start')].concat(list)); f.x = x; f.y = y; return f; };
+        const main = top([
+            B('set_start', {}, { X: 0, Y: -2.5, H: 0 }),
+            B('shape_cylinder', { COLOR: 'red', COLLIDE: 'yes' }, { NAME: '柱子', X: 0, Y: 0, Z: 0, DIA: 0.4, H: 2.5 }),
+            B('image_builtin', { PIC: 'helipad', COLLIDE: 'no' }, { NAME: '目標', X: 0, Y: 2.5, Z: 0, W: 0, H: 0, T: 0.01, HDG: 0 }),
+            B('manual_ctrl', { MODE: 'open' }),
+            B('drone_say', {}, { TEXT: '自主飛往北邊停機坪；柱子擋在路上，快用方向鍵介入繞過去！' }),
+            B('drone_takeoff', {}, { H: 1 }),
+            // 被介入打斷後，從新的位置再飛一次，直到真的到達目標上方
+            B('coll_clear'),
+            B('controls_whileUntil', { MODE: 'UNTIL' }, {
+                BOOL: B('logic_operation', { OP: 'OR' }, {
+                    A: B('logic_operation', { OP: 'AND' }, { A: CMP('LT', ABS(SUB(SV('FX'), 0)), 0.15), B: CMP('LT', ABS(SUB(SV('FY'), 2.5)), 0.15) }),
+                    B: B('coll_happened') }),
+                DO: [B('move_to_xy', {}, { X: 0, Y: 2.5, SPEED: 0.3 })]
+            }),
+            B('controls_if', {}, {
+                IF0: B('coll_happened'),
+                DO0: [B('drone_say', {}, { TEXT: '💥 撞到柱子了，任務失敗！下次早一點按方向鍵介入' }), B('drone_land')],
+                ELSE: [B('drone_land'), B('drone_say', {}, { TEXT: '🏁 安全抵達停機坪！' })]
+            })
+        ], 24, 24);
+        // 第三個腳本：一撞到就讓無人機停住（取代正在執行的「飛到」，主程式的迴圈就會結束）
+        const crash = top([
+            B('wait_until', {}, { COND: B('logic_operation', { OP: 'OR' }, { A: B('coll_happened'), B: LANDED() }) }),
+            B('controls_if', {}, { IF0: B('coll_happened'), DO0: [B('drone_hover', {}, { SEC: 0.5 })] })
+        ], 24, 820);
+        // 第二個腳本：顯示誰在控制（降落停機後結束，程式才會結束）
+        const watch = top([
+            B('controls_whileUntil', { MODE: 'UNTIL' }, { BOOL: LANDED(), DO: [
+                B('wait_until', {}, { COND: B('logic_operation', { OP: 'OR' }, { A: B('manual_is'), B: LANDED() }) }),
+                B('controls_if', {}, { IF0: B('manual_is'), DO0: [
+                    B('drone_say', {}, { TEXT: '🎮 手動介入中…' }),
+                    B('wait_until', {}, { COND: B('logic_negate', {}, { BOOL: B('manual_is') }) }),
+                    B('drone_say', {}, { TEXT: '🤖 交還程式，繼續飛往目標' })
+                ] })
+            ] })
+        ], 24, 560);
+        return { blocks: { languageVersion: 0, blocks: [main, watch, crash] } };
     } }
 };
 // text_join 的輸入數量要寫在 extraState（依 ADD0、ADD1… 的個數）
@@ -5532,6 +5633,7 @@ async function runProgram() {
     try { code = generateCode(); } catch (e) { log('✖ ' + e.message, 'err'); return; }
     if (!audioCtx) initAudio();
     Prog.gen = (Prog.gen || 0) + 1;
+    MANUAL.reset();
     Prog.running = true; Prog.abort = false; Prog.failure = null; Prog.lastBlock = null; Prog.cur = null;
     hideFailDialog();
     Prog.autoStart = $('chkStartPos').checked;
@@ -5594,7 +5696,7 @@ async function runProgram() {
         else if (e && e.isStop) log('■ 已停止', 'err');
         else { log('✖ ' + (e && e.message ? e.message : e), 'err'); if (!(e instanceof UserError)) console.error(e); }
     } finally {
-        EVT.active = false; EVT.manual = false;
+        EVT.active = false; EVT.manual = false; MANUAL.reset();
         Prog.running = false; Prog.tasks.clear(); Prog.abort = false; Prog.cur = null;
         const fail = Prog.failure;
         Prog.failure = null;
@@ -5626,12 +5728,13 @@ function setRunUI(on) {
     const man = on && EVT.manual;
     document.getElementById('btnTakeoff').disabled = on && !man;
     const st = document.getElementById('runState');
-    st.textContent = man ? '● 手動飛行＋事件監聽' : on ? '● 執行中' : '待命';
+    const mo = on && !man && MANUAL.open;
+    st.textContent = man ? '● 手動飛行＋事件監聽' : mo ? (MANUAL.active ? '● 手動介入中' : '● 執行中（可手動介入）') : on ? '● 執行中' : '待命';
     st.className = on ? 'on' : '';
     ['selOutdoor', 'selIndoor'].forEach(id => { const el = document.getElementById(id); if (el && el.options.length && !/沒有載入/.test(el.options[0].textContent)) el.disabled = on; });
     const kb = document.getElementById('kbState');
-    kb.textContent = man ? '⌨ 鍵盤控制可用（手動飛行模式）' : on ? '🔒 鍵盤已鎖定（程式執行中）' : '⌨ 鍵盤控制可用';
-    kb.className = on && !man ? 'locked' : '';
+    kb.textContent = man ? '⌨ 鍵盤控制可用（手動飛行模式）' : mo ? '⌨ 鍵盤可隨時介入（手動操控開放）' : on ? '🔒 鍵盤已鎖定（程式執行中）' : '⌨ 鍵盤控制可用';
+    kb.className = on && !man && !mo ? 'locked' : '';
 }
 
 const logBox = document.getElementById('logBox');
@@ -6504,8 +6607,9 @@ function setupKeyboard() {
         if (!e.repeat && k === 'v') { cycleFeeds(); return; }
         if (!e.repeat && (k === '1' || k === '2')) { saveSnapshot(k === '1' ? 'front' : 'down'); return; }
         if (!KB_LOCKED.includes(k)) return;
-        if (Prog.running && !(EVT.manual && (KB_MOVE.includes(k) || k === 't' || k === 'l'))) { if (!e.repeat) showSystemNotification(EVT.manual ? '手動飛行模式中，這個按鍵暫時不能用（按「停止」後可再使用）' : '🔒 程式執行中，鍵盤飛行控制已鎖定（按「停止」後可再使用）'); return; }
-        if (EVT.manual) Prog.cur = null;   // 手動操作不屬於任何腳本
+        if (Prog.running && !((EVT.manual || MANUAL.open) && (KB_MOVE.includes(k) || k === 't' || k === 'l'))) { if (!e.repeat) showSystemNotification(EVT.manual ? '手動飛行模式中，這個按鍵暫時不能用（按「停止」後可再使用）' : '🔒 程式執行中，鍵盤飛行控制已鎖定（按「停止」後可再使用）'); return; }
+        if (EVT.manual || MANUAL.open) Prog.cur = null;   // 手動操作不屬於任何腳本
+        if (MANUAL.open && !EVT.manual && Prog.running && (k === 't' || k === 'l')) { MANUAL.lastInput = Prog.simTime; MANUAL.begin(); }
         if (KB_MOVE.includes(k)) { KEYS[k] = true; return; }
         if (e.repeat) return;
         if (k === 't') api.takeoff(1.5).catch(err => log('✖ ' + err.message, 'err'));
@@ -6675,8 +6779,8 @@ function updateSerialUI() {
         ? `左 ${serialPad.raw[0]},${serialPad.raw[1]}　右 ${serialPad.raw[2]},${serialPad.raw[3]}　約 ${Math.round(serialPad.rate)} 筆/秒` + (serialPad.badLines ? `　略過 ${serialPad.badLines} 行` : '') : '');
     $('btnSerial').classList.toggle('on', serialFresh());
     const ss = $('serialState');
-    setText(ss, '🎮 控制板：' + (serialFresh() ? (Prog.running && !EVT.manual ? '已鎖定（程式執行中）' : '可用') : open ? '等待資料' : '未連接'));
-    setClass(ss, serialFresh() && (!Prog.running || EVT.manual) ? 'ok' : '');
+    setText(ss, '🎮 控制板：' + (serialFresh() ? (Prog.running && !EVT.manual && !MANUAL.open ? '已鎖定（程式執行中）' : '可用') : open ? '等待資料' : '未連接'));
+    setClass(ss, serialFresh() && (!Prog.running || EVT.manual || MANUAL.open) ? 'ok' : '');
 }
 function setupSerial() {
     $('btnSerial').addEventListener('click', () => { { const hb = document.querySelector('.hud-top').getBoundingClientRect(), sp = simPane.getBoundingClientRect(); $('serialPanel').style.top = Math.round(hb.bottom - sp.top + 6) + 'px'; } $('serialPanel').hidden = !$('serialPanel').hidden; if (!$('serialPanel').hidden) $('scenePanel').hidden = true; updateSerialUI(); });
@@ -6698,12 +6802,18 @@ function serialSticks() {
 // 每格把按鍵轉成搖桿量（放開按鍵＝放開搖桿，機體靠慣性滑行，與原版相同）
 function keyboardStep() {
     const sp = serialSticks(), spAny = !!sp && (sp.lx || sp.ly || sp.rx || sp.ry);
-    if (Prog.running && !EVT.manual) {
+    const manualOpen = Prog.running && MANUAL.open && !EVT.manual;
+    if (Prog.running && !EVT.manual && !MANUAL.open) {
         if (kbActive) { kbActive = false; releaseKeys(); }
         if (spAny && performance.now() - serialPad.lockHintAt > 3000) { serialPad.lockHintAt = performance.now(); showSystemNotification('🔒 程式執行中，控制板飛行控制已鎖定（按「停止」後可再使用）'); }
         return;
     }
     const any = KB_MOVE.some(k => KEYS[k]) || spAny;
+    if (manualOpen) {
+        if (any) { MANUAL.lastInput = Prog.simTime; if (!MANUAL.active) MANUAL.begin(); }
+        else if (MANUAL.active && Prog.simTime - MANUAL.lastInput >= MANUAL.idle && !droneTask()) { MANUAL.end(); return; }
+        if (!MANUAL.active) return;            // 沒有介入：由程式控制
+    }
     if (any) {
         if (!kbActive) {
             kbActive = true;
