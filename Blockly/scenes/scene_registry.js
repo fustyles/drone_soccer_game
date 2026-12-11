@@ -52,15 +52,16 @@ window.DroneScenes = (function () {
     }
 
     function check(def, kind) {
-        if (!def || !def.id || typeof def.build !== 'function') { console.warn(`[DroneScenes] ${kind} 場景需要 id 與 build()`, def); return false; }
+        // 場內布置可以是程式（build）或場景編輯器匯出的資料（items 物件清單）
+        if (!def || !def.id || (typeof def.build !== 'function' && !(kind === 'indoor' && Array.isArray(def.items)))) { console.warn(`[DroneScenes] ${kind} 場景需要 id 與 build()（場內布置也可以是 items 物件清單）`, def); return false; }
         return true;
     }
     return {
         outdoor, indoor,
         // def: { id, name, environment?, build(ctx) }
         registerOutdoor(def) { if (check(def, 'outdoor')) outdoor.push(def); },
-        // def: { id, name, build(ctx) }
-        registerIndoor(def) { if (check(def, 'indoor')) indoor.push(def); },
+        // def: { id, name, build(ctx) } 或場景編輯器匯出的 { id, name, editor: 1, items: [...] }；同 id 再登錄一次＝取代
+        registerIndoor(def) { if (check(def, 'indoor')) { const k = indoor.findIndex(d => d.id === def.id); if (k >= 0) indoor[k] = def; else indoor.push(def); } },
         util: { mulberry32, tint, canvasTex, merge }
     };
 })();

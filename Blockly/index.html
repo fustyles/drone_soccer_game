@@ -138,6 +138,39 @@
         .kb-grid b { color: var(--pink); }
         html.touch-device #kbHelp { display: none; }
         #snapPrefix { width: 110px; flex: none !important; min-width: 0 !important; }
+        #sceneEditor { position: absolute; inset: 0; z-index: 1000; background: #fff7fb; display: flex; flex-direction: column; gap: 6px; padding: 10px; overflow: auto; font-size: 13px; }
+        #sceneEditor[hidden] { display: none; }
+        .se-head { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+        .se-head .se-sub { font-size: 12px; color: #9d174d; background: #fce7f3; border-radius: 10px; padding: 1px 8px; }
+        .se-head input { margin-left: auto; flex: 1; max-width: 260px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+        .se-bar, .se-pal { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+        .se-bar .tbtn.on { background: var(--pink); color: #fff; }
+        .se-lb { font-size: 12px; color: #6b7280; margin-left: 4px; }
+        .se-primary { background: #16a34a !important; color: #fff !important; }
+        .se-danger { color: #b91c1c !important; margin-left: 8px; }
+        .se-sec { font-weight: 700; color: #9d174d; margin-top: 2px; }
+        .se-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 5px; }
+        .se-grid[hidden] { display: none; }
+        .se-thumb { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; font-size: 11px; }
+        .se-thumb img { width: 40px; height: 40px; object-fit: contain; }
+        .se-thumb:hover { border-color: var(--pink); }
+        .se-body { display: flex; gap: 8px; flex: 1; min-height: 220px; }
+        .se-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+        .se-list, .se-props { flex: 1; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 4px; }
+        .se-row { display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-radius: 6px; cursor: pointer; }
+        .se-row:hover { background: #fdf2f8; }
+        .se-row.on { background: #fbcfe8; }
+        .se-nm { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .se-ty { font-size: 11px; color: #6b7280; }
+        .se-empty { color: #9ca3af; padding: 10px; text-align: center; }
+        .se-ptitle { font-weight: 700; padding: 4px 2px 6px; }
+        .se-f { display: flex; align-items: center; gap: 6px; padding: 2px 2px; }
+        .se-f span { flex: 0 0 112px; font-size: 12px; color: #374151; }
+        .se-f input, .se-f select { flex: 1; min-width: 0; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
+        .se-note { font-size: 12px; color: #6b7280; padding: 4px 2px; }
+        .se-help { font-size: 12px; color: #4b5563; background: #fff; border: 1px dashed var(--line); border-radius: 10px; padding: 6px 8px; line-height: 1.6; }
+        .sp-btns { gap: 6px; }
+        #simPane.scene-editing #feeds, #simPane.scene-editing .hud-top, #simPane.scene-editing #kbHelp, #simPane.scene-editing #telemetry, #simPane.scene-editing #timerPanel, #simPane.scene-editing #scenePanel { display: none !important; }
         #codePane {
             position: relative;
             width: 46%; min-width: 300px; flex: none;
@@ -407,6 +440,33 @@
             <div id="tmResult" class="tm-bars"></div>
         </div>
         <div id="blocklyDiv"></div>
+        <div id="sceneEditor" hidden>
+            <div class="se-head"><b>🛠 場景編輯器</b><span class="se-sub">場內布置</span>
+                <input type="text" id="seName" maxlength="40" title="布置名稱（會出現在場內布置選單）"></div>
+            <div class="se-bar">
+                <button id="seNew" class="tbtn">新增空白</button>
+                <select id="seOpen" class="tbtn"></select>
+                <button id="seImport" class="tbtn">📂 開啟檔案…</button>
+                <button id="seExport" class="tbtn">💾 匯出 js 檔</button>
+                <button id="seSave" class="tbtn se-primary">✔ 儲存並套用</button>
+                <button id="seExit" class="tbtn">離開</button>
+            </div>
+            <div class="se-bar">
+                <span class="se-lb">視角</span><button id="seViewTop" class="tbtn">俯視</button><button id="seView3d" class="tbtn">3D</button>
+                <span class="se-lb">貼齊</span><select id="seSnap" class="tbtn"><option value="0.05" selected>5 公分</option><option value="0.25">25 公分（格子中心／邊線）</option><option value="0.5">50 公分（一格）</option><option value="0">不貼齊</option></select>
+                <button id="seUndo" class="tbtn" title="Ctrl+Z">↶ 復原</button><button id="seRedo" class="tbtn" title="Ctrl+Y">↷ 重做</button>
+                <button id="seDup" class="tbtn" title="Ctrl+D">⧉ 複製</button><button id="seDel" class="tbtn" title="Delete">🗑 刪除</button>
+            </div>
+            <div class="se-sec">加入物件</div>
+            <div id="sePalette" class="se-pal"><button id="seBuiltinToggle" class="tbtn">🖼 內建圖片 ▾</button></div>
+            <div id="seBuiltins" class="se-grid" hidden></div>
+            <div class="se-body">
+                <div class="se-col"><div class="se-sec">場景物件</div><div id="seList" class="se-list"></div></div>
+                <div class="se-col"><div class="se-sec">屬性</div><div id="seProps" class="se-props"></div></div>
+            </div>
+            <div class="se-help">在右邊畫面：<b>拖曳物件</b>移動（按住 Alt 不貼齊）、拖<b style="color:#f97316">橘色圓點</b>旋轉、拖<b style="color:#2563eb">藍色方塊</b>放大縮小；3D 視角拖曳空白處轉動視角、滾輪縮放。
+                鍵盤：方向鍵微調位置、Q／E 旋轉 15°、Delete 刪除、Ctrl+Z 復原、Ctrl+D 複製。<button id="seDelLayout" class="tbtn se-danger">刪除這個布置</button></div>
+        </div>
         <div id="runBar">
             <button id="btnRun" class="tbtn"><i class="ic ic-forward"></i>執行程式</button>
             <button id="btnStop" class="tbtn" disabled>■ 停止</button>
@@ -447,7 +507,8 @@
         <div id="scenePanel" class="glass" hidden>
             <div class="sp-row"><span>場外場景</span><select id="selOutdoor" class="tbtn"></select></div>
             <div class="sp-row"><span>場內布置</span><select id="selIndoor" class="tbtn"></select></div>
-            <div class="sp-note">場景檔在 scenes/ 資料夾，新增檔案後會自動出現在選單。執行程式時不能切換。</div>
+            <div class="sp-row sp-btns"><button id="btnSceneEdit" class="tbtn">🛠 場景編輯器…</button><button id="btnSceneImport" class="tbtn">📂 匯入場景檔…</button></div>
+            <div class="sp-note">場景檔在 scenes/ 資料夾，新增檔案後會自動出現在選單。場景編輯器可以自己布置場內物件並匯出 js 檔；匯入只接受場景編輯器匯出的檔案。執行程式時不能切換。</div>
         </div>
         <div id="serialPanel" class="glass" hidden>
             <div class="sp-row"><span>控制板序列埠</span>
@@ -1382,8 +1443,9 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
     <script src="scenes/outdoor_beach.js"></script>
     <script src="scenes/indoor_basic.js"></script>
     <script src="scenes/indoor_course.js"></script>
+    <script src="scenes/indoor_slalom.js"></script>
     <script>(function () {
-        var files = ['scenes/scene_registry.js', 'scenes/outdoor_city.js', 'scenes/outdoor_beach.js', 'scenes/indoor_basic.js', 'scenes/indoor_course.js'];
+        var files = ['scenes/scene_registry.js', 'scenes/outdoor_city.js', 'scenes/outdoor_beach.js', 'scenes/indoor_basic.js', 'scenes/indoor_course.js', 'scenes/indoor_slalom.js'];
         if (window.DroneScenes && window.DroneScenes.outdoor && window.DroneScenes.outdoor.length) return;
         if (window.DroneScenes) files = files.slice(1);
         files.forEach(function (f) { document.write('<script src="' + window.ASSET_REMOTE_BASE + f + '"><\/script>'); });
@@ -1655,8 +1717,15 @@ const SceneManager = {
         this.outdoorGroup = g; this.outdoorId = def.id;
         this.save();
     },
+    // 清空場內布置（場景編輯器進入時用；不記錄選擇）
+    clearIndoor() {
+        disposeGroup(this.indoorGroup); this.indoorGroup = null;
+        this.indoorColliders = []; this.indoorGates.clear(); this.indoorId = null;
+        SceneItems.clear(); this.rebuildColliders();
+    },
     setIndoor(id) {
         const def = this.find('indoor', id);
+        SceneItems.clear();
         disposeGroup(this.indoorGroup); this.indoorGroup = null;
         this.indoorColliders = [];
         this.rebuildColliders();
@@ -1664,9 +1733,10 @@ const SceneManager = {
         if (!def) { this.indoorId = null; return; }
         const g = new THREE.Group(), cols = [];
         g.name = 'indoor:' + def.id;
-        try { def.build(this.makeCtx(g, cols)); } catch (e) { console.error(e); log(`✖ 場內布置「${def.name}」建立失敗：${e.message}`, 'err'); }
+        try { if (typeof def.build === 'function') def.build(this.makeCtx(g, cols)); } catch (e) { console.error(e); log(`✖ 場內布置「${def.name}」建立失敗：${e.message}`, 'err'); }
         scene.add(g);
         this.indoorGroup = g; this.indoorId = def.id; this.indoorColliders = cols;
+        if (Array.isArray(def.items)) SceneItems.load(def);   // 場景編輯器做的布置：物件清單
         this.rebuildColliders();
         this.save();
     },
@@ -1887,6 +1957,29 @@ const ImageObjects = (function () {
         newItem(o, name, group, { kind: 'cone' }, dia, h, dia);
         return { dia, h };
     }
+    // 3D 圓柱體：底面直徑 × 高，直立，位置是底面中心
+    function placeCylinder(o) {
+        const dia = clamp(Math.abs(num(o.dia, 0.4)), 0.01, 20), h = clamp(Math.abs(num(o.h, 0.8)), 0.01, 20);
+        const geo = new THREE.CylinderGeometry(0.5, 0.5, 1, 48, 1); geo.scale(dia, h, dia);
+        const mesh = new THREE.Mesh(geo, shapeMat(o.color)); mesh.castShadow = true; mesh.receiveShadow = true;
+        const group = new THREE.Group(); group.add(mesh);
+        const name = String(o.name || '圓柱');
+        disposeItem(items.get(name)); ensureRoot().add(group);
+        newItem(o, name, group, { kind: 'cylinder' }, dia, h, dia);
+        return { dia, h };
+    }
+    // 圓柱表面上離 l 最近的點（本地座標，軸＝y）
+    function closestCylinder(R, hh, l) {
+        const rho = Math.hypot(l.x, l.z), ux = rho > 1e-9 ? l.x / rho : 1, uz = rho > 1e-9 ? l.z / rho : 0;
+        const inside = rho <= R && Math.abs(l.y) <= hh;
+        if (inside) {
+            const dSide = R - rho, dCap = hh - Math.abs(l.y);
+            if (dSide < dCap) return { x: ux * R, y: l.y, z: uz * R, inside: true };
+            return { x: l.x, y: l.y >= 0 ? hh : -hh, z: l.z, inside: true };
+        }
+        const rc = Math.min(rho, R);
+        return { x: ux * rc, y: clamp(l.y, -hh, hh), z: uz * rc, inside: false };
+    }
     // 圓錐表面上離 l 最近的點：轉成（離軸距離 ρ, 高度 y）的平面問題，找底面與斜面兩條線段上最近的點
     function closestCone(R, hh, l) {
         const rho = Math.hypot(l.x, l.z), ux = rho > 1e-9 ? l.x / rho : 1, uz = rho > 1e-9 ? l.z / rho : 0;
@@ -1929,6 +2022,7 @@ const ImageObjects = (function () {
         }
         if (S.kind === 'ellipsoid') return closestEllipsoid(it.w / 2, it.h / 2, hd, l);
         if (S.kind === 'cone') return closestCone(it.w / 2, it.h / 2, l);
+        if (S.kind === 'cylinder') return closestCylinder(it.w / 2, it.h / 2, l);
         if (S.kind === 'box') {
             const hw = it.w / 2, hh = it.h / 2;
             const cx = clamp(l.x, -hw, hw), cy = clamp(l.y, -hh, hh), cz = clamp(l.z, -hd, hd);
@@ -2096,9 +2190,559 @@ const ImageObjects = (function () {
     const busy = (it, slot) => slot ? !!it.anims[slot] : !!(it.anims.move || it.anims.rot || it.spin);
     function get(name) { return items.get(String(name)) || SceneManager.indoorGates.get(String(name)) || null; }   // 也找場內布置的關卡門
     function remove(name) { const it = items.get(String(name)); if (!it) return false; disposeItem(it); items.delete(String(name)); SceneManager.rebuildColliders(); return true; }
-    function clearAll() { items.forEach(disposeItem); items.clear(); SceneManager.rebuildColliders(); }
+    // all＝true：連場景物件一起清除；預設只清除程式放的物件（場景編輯器做的場內布置物件保留）
+    function clearAll(all) { Array.from(items.keys()).forEach(k => { const it = items.get(k); if (all || !it.scene) { disposeItem(it); items.delete(k); } }); SceneManager.rebuildColliders(); }
+    // 穿越偵測區（場景編輯器用）：看不見、不碰撞；只在編輯器裡顯示半透明綠框
+    function placeGate(o) {
+        const w = clamp(Math.abs(num(o.w, 0.8)), 0.05, 10), h = clamp(Math.abs(num(o.h, 0.8)), 0.05, 10);
+        const group = new THREE.Group(), helper = new THREE.Group();
+        helper.add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })));
+        helper.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(w, h)), new THREE.LineBasicMaterial({ color: 0x16a34a })));
+        group.add(helper);
+        const name = String(o.name || '穿越區');
+        disposeItem(items.get(name)); ensureRoot().add(group);
+        const it = newItem(Object.assign({}, o, { collide: false }), name, group, { kind: 'gate' }, w, h, 0.02);
+        it.editorHelper = helper; helper.visible = false;
+        return { w, h };
+    }
     function colliders() { const out = []; items.forEach(it => { if (it.collider) out.push(it.collider); }); return out; }
-    return { checkPass, resetPass, set onPass(f) { onPass = f; }, normalize, place, placeRing, placeArch, placeBox, placeBall, placeCone, remove, clearAll, colliders, moveTo, rotate, setSpin, update, get, busy, get count() { return items.size; }, names: () => Array.from(items.keys()) };
+    return { checkPass, resetPass, set onPass(f) { onPass = f; }, normalize, place, placeRing, placeArch, placeBox, placeBall, placeCone, placeCylinder, placeGate, apply: applyState, remove, clearAll, colliders, moveTo, rotate, setSpin, update, get, busy, get count() { return items.size; }, names: () => Array.from(items.keys()) };
+})();
+
+// ============================================================
+// 場景物件：場景編輯器做的場內布置（資料格式）
+//   每個物件都是一般的 3D 物件（ImageObjects），標記 scene＝true：
+//   · 積木可以用名稱操作（移動、旋轉、移除、已穿過物件？…）
+//   · 「執行程式」時不會被清除；每次執行前自動還原成布置裡的位置與角度（被移除的會重新放回）
+//   · 「清除所有圖片物件」積木只清除程式放的物件
+// ============================================================
+const USER_SCENES_KEY = 'droneScene.user.v1';
+const SCENE_TYPES = {
+    box: { label: '立方體', icon: '🧊', size: [['w', '寬（左右）', 0.5], ['d', '長（前後）', 0.5], ['h', '高', 0.5]], color: 'blue' },
+    ball: { label: '圓球', icon: '⚪', size: [['w', '寬（左右）', 0.5], ['d', '長（前後）', 0.5], ['h', '高', 0.5]], color: 'red' },
+    cone: { label: '圓錐', icon: '🔺', size: [['dia', '底圓直徑', 0.4], ['h', '高', 0.8]], color: 'orange' },
+    cylinder: { label: '圓柱', icon: '🛢', size: [['dia', '底面直徑', 0.4], ['h', '高', 0.8]], color: 'green' },
+    ring: { label: '圓環', icon: '⭕', size: [['od', '外徑', 0.8], ['id', '內徑', 0.6], ['th', '厚度', 0.1]], color: 'yellow' },
+    arch: { label: '半圓弧環', icon: '🌈', size: [['base', '底寬', 1], ['height', '外高', 1.25], ['th', '弧環寬', 0.15], ['leg', '延伸管長', 0.3]], color: 'purple' },
+    number: { label: '3D 數字', icon: '🔢', size: [['h', '字高', 0.4], ['th', '厚度', 0.08]], color: 'yellow', text: true },
+    builtin: { label: '內建圖片', icon: '🖼', size: [['w', '寬（0＝預設）', 0], ['h', '高（0＝預設）', 0], ['t', '厚度', 0.01]], pic: true },
+    image: { label: '自訂圖片', icon: '📷', size: [['w', '寬', 1], ['h', '高（0＝依比例）', 0], ['t', '厚度', 0.01]], data: true },
+    gate: { label: '穿越偵測區', icon: '🚪', size: [['w', '開口寬', 0.8], ['h', '開口高', 0.8]], noCollide: true }
+};
+const SCENE_COLORS = [['藍色', 'blue'], ['紅色', 'red'], ['黃色', 'yellow'], ['綠色', 'green'], ['橘色', 'orange'], ['紫色', 'purple'], ['粉紅色', 'pink'], ['白色', 'white'], ['黑色', 'black']];
+const builtinImages = () => (window.__BUILTIN_IMAGES ? window.__BUILTIN_IMAGES() : {});
+function numberPng(text, color) {
+    const COLS = { blue: '#1e6bff', red: '#e5132b', yellow: '#facc15', green: '#16a34a', orange: '#f97316', purple: '#9333ea', pink: '#ec4899', white: '#f8fafc', black: '#1f2937' };
+    const font = "900 220px 'Arial Black', 'Segoe UI Black', 'Microsoft JhengHei', 'PingFang TC', sans-serif";
+    const m = document.createElement('canvas').getContext('2d'); m.font = font;
+    const mt = m.measureText(text), pad = 14;
+    const asc = Math.ceil(mt.actualBoundingBoxAscent || 170), desc = Math.ceil(mt.actualBoundingBoxDescent || 0);
+    const left = Math.ceil(mt.actualBoundingBoxLeft || 0), right = Math.ceil(mt.actualBoundingBoxRight || mt.width);
+    const cv = document.createElement('canvas'); cv.width = left + right + pad * 2; cv.height = asc + desc + pad * 2;
+    const g = cv.getContext('2d'); g.font = font; g.textBaseline = 'alphabetic';
+    g.lineJoin = 'round'; g.lineWidth = 12; g.strokeStyle = 'rgba(15,23,42,.85)';
+    g.strokeText(text, pad + left, pad + asc);
+    g.fillStyle = COLS[color] || COLS.yellow; g.fillText(text, pad + left, pad + asc);
+    return cv.toDataURL('image/png');
+}
+// 匯入檔案只接受資料：檢查每個欄位，數字限制範圍，圖片只接受 data:image 的 base64
+function sanitizeSceneDef(raw) {
+    if (!raw || typeof raw !== 'object') throw new UserError('場景檔格式不對：找不到場景資料');
+    const clampN = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+    const str = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, '').slice(0, max);
+    const id = str(raw.id, 60).replace(/[^\w-]/g, '_') || ('user_' + Date.now().toString(36));
+    const def = { id, name: str(raw.name, 40) || '我的布置', editor: 1, items: [] };
+    if (!Array.isArray(raw.items)) throw new UserError('場景檔格式不對：沒有物件清單（items）。只能匯入場景編輯器匯出的檔案');
+    const used = new Set();
+    raw.items.slice(0, 300).forEach((o, k) => {
+        if (!o || !SCENE_TYPES[o.type]) return;
+        const T = SCENE_TYPES[o.type];
+        let name = str(o.name, 30) || (T.label + (k + 1));
+        while (used.has(name)) name += '_';
+        used.add(name);
+        const it = { type: o.type, name, x: clampN(o.x, -FIELD_W / 2, FIELD_W / 2, 0), y: clampN(o.y, -FIELD_L / 2, FIELD_L / 2, 0), z: clampN(o.z, 0, 3, 0),
+            heading: clampN(o.heading, -360, 360, 180), pitch: clampN(o.pitch, -180, 180, 0), roll: clampN(o.roll, -180, 180, 0), collide: o.collide !== false && !T.noCollide };
+        T.size.forEach(([key, , dv]) => { it[key] = clampN(o[key], 0, 20, dv); });
+        if (T.color) it.color = SCENE_COLORS.some(c => c[1] === o.color) ? o.color : T.color;
+        if (T.text) it.text = str(o.text, 12) || '1';
+        if (T.pic) { it.pic = builtinImages()[o.pic] || /^[a-z0-9_]+$/.test(String(o.pic)) ? String(o.pic) : 'frans'; }
+        if (T.data) {
+            const d = String(o.data || '');
+            if (!/^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(d)) return;   // 只接受點陣圖的 base64（不接受 svg 等可含程式碼的格式）
+            it.data = d;
+        }
+        def.items.push(it);
+    });
+    return def;
+}
+function parseSceneFile(text) {
+    const s = String(text || '');
+    const k = s.indexOf('DroneScenes.registerIndoor(');
+    let body = k >= 0 ? s.slice(k + 'DroneScenes.registerIndoor('.length, s.lastIndexOf(')')) : s;
+    let obj;
+    try { obj = JSON.parse(body.trim()); } catch (e) { throw new UserError('只能匯入場景編輯器匯出的場景檔（內容要是資料格式，不能含程式碼）'); }
+    return sanitizeSceneDef(obj);
+}
+function sceneFileText(def) {
+    return '// ============================================================\n' +
+        `// 場內布置：${def.name}（由場景編輯器匯出，${new Date().toLocaleString()}）\n` +
+        '//   匯入方式：主網頁「場景」→「匯入場景檔…」選這個檔案\n' +
+        `//   或放進 scenes/ 資料夾，並在 index.html 加一行 <script src="scenes/indoor_${def.id}.js"><\/script>\n` +
+        '//   這是純資料（JSON），可以用場景編輯器再打開修改\n' +
+        '// ============================================================\n' +
+        'DroneScenes.registerIndoor(' + JSON.stringify({ id: def.id, name: def.name, editor: 1, items: def.items }, null, 1) + ');\n';
+}
+const UserScenes = {
+    list() { try { const a = JSON.parse(localStorage.getItem(USER_SCENES_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } },
+    save(def) {
+        const a = this.list().filter(d => d.id !== def.id); a.push(def);
+        try { localStorage.setItem(USER_SCENES_KEY, JSON.stringify(a)); return true; }
+        catch (e) { log('⚠ 瀏覽器儲存空間不足，這個布置只在這次開啟網頁時有效（自訂圖片太大時常發生）；請記得匯出 js 檔保存', 'err'); return false; }
+    },
+    remove(id) { try { localStorage.setItem(USER_SCENES_KEY, JSON.stringify(this.list().filter(d => d.id !== id))); } catch (e) { } },
+    registerAll() { if (!window.DroneScenes) return; this.list().forEach(d => { try { DroneScenes.registerIndoor(sanitizeSceneDef(d)); } catch (e) { } }); }
+};
+const SceneItems = {
+    def: null, names: new Set(),
+    clear() { this.names.forEach(n => { const it = ImageObjects.get(n); if (it && it.scene) ImageObjects.remove(n); }); this.names.clear(); this.def = null; },
+    async load(def) {
+        this.clear(); this.def = def || null;
+        await null;   // 等網頁初始化完成（內建圖片清單在積木建立後才有）
+        if (!def || !Array.isArray(def.items) || this.def !== def) return;
+        for (const d of def.items) {
+            if (this.def !== def) return;
+            try { await this.place(d); } catch (e) { log(`⚠ 場景物件「${d.name}」放置失敗：${e.message}`, 'err'); }
+        }
+    },
+    async place(d) {
+        const T = SCENE_TYPES[d.type]; if (!T) return null;
+        const o = { name: d.name, x: d.x, y: d.y, z: d.z, heading: d.heading, color: d.color, collide: d.collide !== false && !T.noCollide };
+        switch (d.type) {
+            case 'box': ImageObjects.placeBox(Object.assign(o, { w: d.w, h: d.h, d: d.d })); break;
+            case 'ball': ImageObjects.placeBall(Object.assign(o, { w: d.w, h: d.h, d: d.d })); break;
+            case 'cone': ImageObjects.placeCone(Object.assign(o, { dia: d.dia, h: d.h })); break;
+            case 'cylinder': ImageObjects.placeCylinder(Object.assign(o, { dia: d.dia, h: d.h })); break;
+            case 'ring': ImageObjects.placeRing(Object.assign(o, { od: d.od, id: d.id, th: d.th })); break;
+            case 'arch': ImageObjects.placeArch(Object.assign(o, { base: d.base, height: d.height, th: d.th, leg: d.leg })); break;
+            case 'number': await ImageObjects.place(Object.assign(o, { data: numberPng(String(d.text || '1'), d.color), w: 0, h: Math.max(0.05, d.h), thick: Math.max(0.01, d.th) })); break;
+            case 'builtin': {
+                const B = builtinImages()[d.pic] || builtinImages().frans; if (!B) return null;
+                let w = d.w, h = d.h;
+                if (!w && !h) { if (B.height) h = B.height; else w = B.size || 1; }
+                await ImageObjects.place(Object.assign(o, { data: B.data, w, h, thick: d.t || 0.01, flat: !!B.flat, collide: !B.flat && o.collide }));
+                break;
+            }
+            case 'image': await ImageObjects.place(Object.assign(o, { data: d.data, w: d.w, h: d.h, thick: d.t || 0.01 })); break;
+            case 'gate': ImageObjects.placeGate(Object.assign(o, { w: d.w, h: d.h })); break;
+        }
+        const it = ImageObjects.get(d.name);
+        if (!it) return null;
+        it.scene = true; this.names.add(d.name);
+        if (!it.flat) { it.pitch = d.pitch || 0; it.roll = d.roll || 0; ImageObjects.apply(it); }
+        if (it.editorHelper) it.editorHelper.visible = SceneEditor.active;
+        return it;
+    },
+    // 每次執行程式前：把場景物件還原成布置的樣子（被程式移動、旋轉、移除的都恢復）
+    async reset() {
+        const def = this.def; if (!def) return;
+        for (const d of def.items) {
+            const it = ImageObjects.get(d.name);
+            if (!it || !it.scene) { try { await this.place(d); } catch (e) { } continue; }
+            it.anims.move = it.anims.rot = null; it.spin = null;
+            it.x = d.x; it.y = d.y; it.z = d.z; it.heading = d.heading;
+            if (!it.flat) { it.pitch = d.pitch || 0; it.roll = d.roll || 0; }
+            it.passCount = 0; it.lastPass = null; it.side = 0;
+            ImageObjects.apply(it);
+        }
+    }
+};
+
+// ============================================================
+// 場景編輯器（內建編輯模式）：只編輯場內布置
+//   左邊換成編輯面板；右邊 3D 畫面可以點選、拖曳物件，拖控制點旋轉、縮放
+// ============================================================
+const SceneEditor = (function () {
+    const S = { active: false, def: null, sel: -1, view: 'top', snap: 0.05, undo: [], redo: [], prevIndoor: null, drag: null, dirty: false, h: null };
+    const $e = id => document.getElementById(id);
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitP = new THREE.Vector3();
+    ray.params.Line = { threshold: 0.02 };   // 預設 1 公尺太寬：細線框（穿越偵測區）會被誤選
+    const snapV = (v, step) => step > 0 ? Math.round(v / step) * step : v;
+    const r2 = v => Math.round(v * 1000) / 1000;
+    const cur = () => S.def && S.def.items[S.sel] || null;
+    function uniqueName(base) { let k = 1; const has = n => S.def.items.some(d => d.name === n); while (has(base + k)) k++; return base + k; }
+    function pushUndo() {
+        // 快照是物件的淺拷貝（自訂圖片的 base64 字串共用，不會複製）
+        S.undo.push({ items: S.def.items.map(d => Object.assign({}, d)), sel: S.sel }); if (S.undo.length > 60) S.undo.shift(); S.redo = []; S.dirty = true;
+    }
+    async function restore(st) { S.def.items = st.items.map(d => Object.assign({}, d)); S.sel = Math.min(st.sel, S.def.items.length - 1); await reloadAll(); }
+    async function undo() { if (!S.undo.length) return; S.redo.push({ items: S.def.items.map(d => Object.assign({}, d)), sel: S.sel }); await restore(S.undo.pop()); }
+    async function redo() { if (!S.redo.length) return; S.undo.push({ items: S.def.items.map(d => Object.assign({}, d)), sel: S.sel }); await restore(S.redo.pop()); }
+    async function reloadAll() { await SceneItems.load(S.def); renderList(); renderProps(); }
+    async function rebuild(d, oldName) {
+        if (oldName && oldName !== d.name) { ImageObjects.remove(oldName); SceneItems.names.delete(oldName); }
+        ImageObjects.remove(d.name);
+        await SceneItems.place(d);
+    }
+    // ---------- 進入／離開 ----------
+    function open(def) {
+        if (Prog.running) { showSystemNotification('程式執行中不能編輯場景，請先按「停止」'); return; }
+        S.prevIndoor = SceneManager.indoorId;
+        S.def = def ? JSON.parse(JSON.stringify(def)) : { id: 'my_' + Date.now().toString(36), name: '我的布置', editor: 1, items: [] };
+        S.sel = -1; S.undo = []; S.redo = []; S.dirty = false;
+        S.active = true;
+        SceneManager.clearIndoor();
+        $e('sceneEditor').hidden = false; $e('scenePanel').hidden = true;
+        simPane.classList.add('scene-editing');
+        if (drone.mesh) drone.mesh.visible = false;   // 編輯時把無人機藏起來，避免擋住物件
+        releaseKeys(); kbActive = false;
+        $e('seName').value = S.def.name;
+        fillOpenMenu();
+        setView(S.view);
+        reloadAll();
+        log('🛠 進入場景編輯器：點左邊的物件按鈕加入物件，在右邊畫面拖曳移動；完成後按「儲存並套用」', 'info');
+    }
+    function close(apply) {
+        if (!S.active) return;
+        if (!apply && S.dirty && !confirm('還沒儲存的修改會消失，確定離開嗎？')) return;
+        S.active = false; S.drag = null;
+        $e('sceneEditor').hidden = true;
+        simPane.classList.remove('scene-editing');
+        if (drone.mesh) drone.mesh.visible = true;
+        removeHandles();
+        camera.up.set(0, 1, 0);
+        orbitControls.enabled = cameraMode === 2; orbitControls.maxDistance = 2.5; orbitControls.minDistance = 0.3; orbitControls.maxPolarAngle = Math.PI - 0.15;
+        if (cameraMode === 2) enterFreeCam();
+        SceneItems.clear();
+        if (apply) {
+            const def = sanitizeSceneDef(S.def);
+            DroneScenes.registerIndoor(def); UserScenes.save(def);
+            SceneManager.setIndoor(def.id);
+            log(`✔ 場內布置「${def.name}」已儲存並套用（${def.items.length} 個物件）。記得按「匯出 js 檔」保存到電腦`, 'ok');
+        } else SceneManager.setIndoor(S.prevIndoor);
+        SceneManager.fillMenu();
+    }
+    function fillOpenMenu() {
+        const sel = $e('seOpen'); sel.innerHTML = '<option value="">開啟已有的布置…</option>';
+        SceneManager.list('indoor').filter(d => Array.isArray(d.items)).forEach(d => { const o = document.createElement('option'); o.value = d.id; o.textContent = d.name; sel.appendChild(o); });
+    }
+    // ---------- 視角 ----------
+    function setView(v) {
+        S.view = v;
+        $e('seViewTop').classList.toggle('on', v === 'top'); $e('seView3d').classList.toggle('on', v === '3d');
+        if (v === '3d') {
+            camera.up.set(0, 1, 0);
+            camera.position.set(0.6, 5.2, -5.4); orbitControls.target.set(0, 0.2, 0.4);
+            orbitControls.minDistance = 1; orbitControls.maxDistance = 16; orbitControls.maxPolarAngle = Math.PI / 2 - 0.02;
+            orbitControls.enabled = true; orbitControls.update();
+        } else orbitControls.enabled = false;
+    }
+    function updateCamera() {
+        if (S.view === 'top') {
+            const t = Math.tan(camera.fov * Math.PI / 360), H = Math.max(3.45 / t, 1.95 / (t * camera.aspect)) + 0.2;
+            camera.up.set(0, 0, 1); camera.position.set(0, H, 0); camera.lookAt(0, 0, 0);
+        } else orbitControls.update();
+        updateHandles();
+    }
+    // ---------- 選取外框與控制點 ----------
+    function removeHandles() { if (S.h) { [S.h.box, S.h.rot, S.h.scl, S.h.line].forEach(o => { scene.remove(o); if (o.geometry) o.geometry.dispose(); }); S.h = null; } }
+    function ensureHandles() {
+        if (S.h) return S.h;
+        const mk = (geo, color) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, depthTest: false })); m.renderOrder = 999; scene.add(m); return m; };
+        const box = new THREE.Box3Helper(new THREE.Box3(), 0xec4899); box.material.depthTest = false; box.renderOrder = 998; scene.add(box);
+        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xf97316, depthTest: false })); line.renderOrder = 998; scene.add(line);
+        S.h = { box, line, rot: mk(new THREE.SphereGeometry(0.07, 16, 12), 0xf97316), scl: mk(new THREE.BoxGeometry(0.11, 0.11, 0.11), 0x2563eb) };
+        S.h.rot.userData.handle = 'rot'; S.h.scl.userData.handle = 'scale';
+        return S.h;
+    }
+    const _bb = new THREE.Box3(), _c = new THREE.Vector3(), _sz = new THREE.Vector3();
+    function updateHandles() {
+        const d = cur(), it = d && ImageObjects.get(d.name);
+        if (!S.active || !it) { if (S.h) S.h.box.visible = S.h.rot.visible = S.h.scl.visible = S.h.line.visible = false; return; }
+        const H = ensureHandles();
+        _bb.setFromObject(it.group); if (_bb.isEmpty()) _bb.setFromCenterAndSize(it.group.position, new THREE.Vector3(0.2, 0.2, 0.2));
+        H.box.box.copy(_bb); _bb.getCenter(_c); _bb.getSize(_sz);
+        const R = Math.max(_sz.x, _sz.z) / 2 + 0.18, y = _bb.min.y + 0.03;
+        // 旋轉點：正面朝向的方向；縮放點：右手邊
+        const wp = it.group.position;
+        H.rot.position.set(wp.x - Math.sin(it.heading * Math.PI / 180) * R, y, wp.z + Math.cos(it.heading * Math.PI / 180) * R);
+        H.scl.position.set(wp.x - Math.cos(it.heading * Math.PI / 180) * R, y, wp.z - Math.sin(it.heading * Math.PI / 180) * R);
+        const p = H.line.geometry.attributes.position; p.setXYZ(0, wp.x, y, wp.z); p.setXYZ(1, H.rot.position.x, y, H.rot.position.z); p.needsUpdate = true;
+        H.box.visible = H.rot.visible = H.scl.visible = H.line.visible = true;
+    }
+    // ---------- 滑鼠操作 ----------
+    function pick(e) {
+        const r = renderer.domElement.getBoundingClientRect();
+        ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        ray.setFromCamera(ndc, camera);
+        if (S.h && S.h.rot.visible) {
+            const hh = ray.intersectObjects([S.h.rot, S.h.scl], false);
+            if (hh.length) return { handle: hh[0].object.userData.handle, point: hh[0].point };
+        }
+        const groups = S.def.items.map(d => ImageObjects.get(d.name)).filter(Boolean).map(it => it.group);
+        const hits = ray.intersectObjects(groups, true);
+        for (const h of hits) {
+            let o = h.object; while (o && !groups.includes(o)) o = o.parent;
+            if (!o) continue;
+            const idx = S.def.items.findIndex(d => { const it = ImageObjects.get(d.name); return it && it.group === o; });
+            if (idx >= 0) return { idx, point: h.point };
+        }
+        return null;
+    }
+    function floorAt(e, y) {
+        const r = renderer.domElement.getBoundingClientRect();
+        ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        ray.setFromCamera(ndc, camera); plane.constant = -y;
+        return ray.ray.intersectPlane(plane, hitP) ? hitP.clone() : null;
+    }
+    function onDown(e) {
+        if (!S.active || e.button !== 0) return;
+        const p = pick(e);
+        if (!p) { if (S.view === 'top') { select(-1); } return; }   // 3D 視角點空白處：交給滑鼠轉動視角
+        e.stopPropagation(); e.preventDefault();
+        if (p.handle) {
+            const d = cur(), it = ImageObjects.get(d.name);
+            S.drag = { kind: p.handle, y: p.point.y, start: floorAt(e, p.point.y), c: it.group.position.clone(), before: { items: S.def.items.map(q => Object.assign({}, q)), sel: S.sel }, moved: false };
+        } else {
+            select(p.idx);
+            const d = cur();
+            S.drag = { kind: 'move', y: p.point.y, start: floorAt(e, p.point.y), x0: d.x, y0: d.y, before: { items: S.def.items.map(q => Object.assign({}, q)), sel: S.sel }, moved: false };
+        }
+        renderer.domElement.setPointerCapture && renderer.domElement.setPointerCapture(e.pointerId);
+    }
+    function onMove(e) {
+        const g = S.drag; if (!g || !g.start) return;
+        const d = cur(), it = d && ImageObjects.get(d.name); if (!it) return;
+        const p = floorAt(e, g.y); if (!p) return;
+        g.moved = true;
+        if (g.kind === 'move') {
+            const step = e.altKey ? 0 : S.snap;
+            d.x = r2(clamp(snapV(g.x0 - (p.x - g.start.x), step), -FIELD_W / 2, FIELD_W / 2));
+            d.y = r2(clamp(snapV(g.y0 + (p.z - g.start.z), step), -FIELD_L / 2, FIELD_L / 2));
+            it.x = d.x; it.y = d.y; ImageObjects.apply(it);
+        } else if (g.kind === 'rot') {
+            const f = toField(p.x - g.c.x, p.z - g.c.z);
+            let hd = Math.atan2(f.x, f.y) * 180 / Math.PI;
+            hd = ((e.altKey || !S.snap ? Math.round(hd) : Math.round(hd / 15) * 15) + 360) % 360;
+            d.heading = hd; it.heading = hd; ImageObjects.apply(it);
+        } else if (g.kind === 'scale') {
+            const d0 = Math.hypot(g.start.x - g.c.x, g.start.z - g.c.z), d1 = Math.hypot(p.x - g.c.x, p.z - g.c.z);
+            g.s = clamp(d1 / Math.max(0.05, d0), 0.1, 10);
+            it.group.scale.setScalar(g.s);
+        }
+        renderProps(true);
+    }
+    async function onUp() {
+        const g = S.drag; if (!g) return; S.drag = null;
+        if (!g.moved) return;
+        S.undo.push(g.before); if (S.undo.length > 60) S.undo.shift(); S.redo = []; S.dirty = true;
+        if (g.kind === 'scale' && g.s) {
+            const d = cur(), it = ImageObjects.get(d.name), T = SCENE_TYPES[d.type];
+            if (d.type === 'builtin' && !d.w && !d.h) { d.w = it.w; }
+            T.size.forEach(([k]) => { if (k !== 't' && d[k]) d[k] = r2(Math.max(0.01, d[k] * g.s)); });
+            it.group.scale.setScalar(1);
+            await rebuild(d);
+        }
+        renderProps();
+    }
+    // ---------- 物件操作 ----------
+    function select(i) { S.sel = i; renderList(); renderProps(); }
+    async function add(type, extra) {
+        const T = SCENE_TYPES[type];
+        const d = { type, name: uniqueName(extra && extra.label || T.label), x: 0, y: 0, z: 0, heading: 180, pitch: 0, roll: 0, collide: !T.noCollide };
+        T.size.forEach(([k, , dv]) => { d[k] = dv; });
+        if (T.color) d.color = T.color;
+        if (T.text) d.text = String(S.def.items.filter(q => q.type === 'number').length + 1);
+        if (extra) { delete extra.label; Object.assign(d, extra); }
+        // 找一個空的格子中心（避免全部疊在中央）
+        const spots = []; for (let yy = 0.25; yy < 3; yy += 0.5) for (const sy of [1, -1]) for (let xx = 0.25; xx < 1.5; xx += 0.5) for (const sx of [1, -1]) spots.push([sx * xx, sy * yy]);
+        spots.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
+        const free = spots.find(([sx, sy]) => !S.def.items.some(q => Math.abs(q.x - sx) < 0.3 && Math.abs(q.y - sy) < 0.3));
+        if (free) { d.x = free[0]; d.y = free[1]; }
+        pushUndo();
+        S.def.items.push(d);
+        await SceneItems.place(d);
+        select(S.def.items.length - 1);
+    }
+    async function duplicate() {
+        const d = cur(); if (!d) return;
+        pushUndo();
+        const c = Object.assign({}, d, { name: uniqueName(d.name.replace(/\d+$/, '')), x: r2(clamp(d.x + 0.5, -1.5, 1.5)) });
+        S.def.items.push(c); await SceneItems.place(c); select(S.def.items.length - 1);
+    }
+    function del() {
+        const d = cur(); if (!d) return;
+        pushUndo();
+        ImageObjects.remove(d.name); SceneItems.names.delete(d.name);
+        S.def.items.splice(S.sel, 1); select(-1);
+    }
+    async function nudge(dx, dy, dh) {
+        const d = cur(), it = d && ImageObjects.get(d.name); if (!it) return;
+        pushUndo();
+        d.x = r2(clamp(d.x + dx, -1.5, 1.5)); d.y = r2(clamp(d.y + dy, -3, 3)); d.heading = ((d.heading + dh) % 360 + 360) % 360;
+        it.x = d.x; it.y = d.y; it.heading = d.heading; ImageObjects.apply(it); renderProps();
+    }
+    // ---------- 面板 ----------
+    function renderList() {
+        const box = $e('seList'); box.innerHTML = '';
+        if (!S.def.items.length) { box.innerHTML = '<div class="se-empty">還沒有物件：點上方按鈕加入</div>'; return; }
+        S.def.items.forEach((d, i) => {
+            const T = SCENE_TYPES[d.type];
+            const row = document.createElement('div'); row.className = 'se-row' + (i === S.sel ? ' on' : '');
+            row.innerHTML = `<span class="se-ic">${T.icon}</span><span class="se-nm"></span><span class="se-ty">${T.label}</span>`;
+            row.querySelector('.se-nm').textContent = d.name;
+            row.addEventListener('click', () => select(i));
+            box.appendChild(row);
+        });
+    }
+    function field(label, html) { return `<label class="se-f"><span>${label}</span>${html}</label>`; }
+    function renderProps(valuesOnly) {
+        const box = $e('seProps'), d = cur();
+        if (!d) { box.innerHTML = '<div class="se-empty">點選物件後可在這裡修改屬性</div>'; return; }
+        if (valuesOnly) { ['x', 'y', 'heading'].forEach(k => { const el = box.querySelector(`[data-k="${k}"]`); if (el && document.activeElement !== el) el.value = d[k]; }); return; }
+        const T = SCENE_TYPES[d.type], n = (k, step) => `<input type="number" step="${step || 0.05}" data-k="${k}" value="${d[k]}">`;
+        let h = `<div class="se-ptitle">${T.icon} ${T.label}</div>`;
+        h += field('名稱', `<input type="text" data-k="name" maxlength="30">`);
+        if (T.text) h += field('文字', `<input type="text" data-k="text" maxlength="12">`);
+        if (T.pic) h += field('圖片', `<select data-k="pic">${Object.entries(builtinImages()).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}</select>`);
+        if (T.data) h += field('圖檔', `<button class="tbtn" data-act="pickimg">換一張圖…</button>`);
+        h += field('位置 X（西→東）', n('x')) + field('位置 Y（南→北）', n('y')) + field('離地高度', n('z'));
+        T.size.forEach(([k, lb]) => { h += field(lb, n(k)); });
+        h += field('正面朝向（度）', n('heading', 15));
+        if (!(d.type === 'builtin' && (builtinImages()[d.pic] || {}).flat)) h += field('俯仰（度）', n('pitch', 15)) + field('翻滾（度）', n('roll', 15));
+        if (T.color) h += field('顏色', `<select data-k="color">${SCENE_COLORS.map(([a, b]) => `<option value="${b}">${a}</option>`).join('')}</select>`);
+        if (!T.noCollide && !(d.type === 'builtin' && (builtinImages()[d.pic] || {}).flat)) h += field('碰撞', `<select data-k="collide"><option value="1">可碰撞</option><option value="0">不碰撞</option></select>`);
+        if (d.type === 'gate') h += '<div class="se-note">穿越偵測區看不見、不碰撞（只在編輯器裡顯示框線），可用「已穿過物件？」判斷無人機有沒有從開口穿過。</div>';
+        box.innerHTML = h;
+        box.querySelectorAll('[data-k]').forEach(el => {
+            const k = el.dataset.k;
+            el.value = k === 'collide' ? (d.collide === false ? '0' : '1') : d[k];
+            el.addEventListener('change', async () => {
+                const old = d.name;
+                let v = el.value;
+                if (k === 'name') { v = String(v).trim().slice(0, 30); if (!v || S.def.items.some(q => q !== d && q.name === v)) { el.value = d.name; showSystemNotification('名稱不能空白或和其他物件重複'); return; } }
+                else if (k === 'collide') v = v === '1';
+                else if (el.type === 'number') { v = Number(v); if (!Number.isFinite(v)) { el.value = d[k]; return; } }
+                pushUndo();
+                d[k] = v;
+                if (k === 'x') d.x = clamp(d.x, -1.5, 1.5); if (k === 'y') d.y = clamp(d.y, -3, 3); if (k === 'z') d.z = clamp(d.z, 0, 3);
+                await rebuild(d, old);
+                renderList(); if (k === 'pic') renderProps();
+            });
+        });
+        const pi = box.querySelector('[data-act="pickimg"]'); if (pi) pi.addEventListener('click', () => pickImage(d));
+    }
+    function pickImage(target) {
+        const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/png,image/jpeg,image/gif,image/webp';
+        inp.onchange = () => {
+            const f = inp.files[0]; if (!f) return;
+            const rd = new FileReader();
+            rd.onload = async () => {
+                const data = String(rd.result);
+                if (data.length > 1500000) showSystemNotification('圖片很大，匯出的場景檔也會變大；建議先縮小到 1000 像素以內');
+                if (target) { pushUndo(); target.data = data; await rebuild(target); }
+                else await add('image', { data, label: f.name.replace(/\.[^.]+$/, '').slice(0, 20) || '自訂圖片' });
+            };
+            rd.readAsDataURL(f);
+        };
+        inp.click();
+    }
+    function exportFile() {
+        S.def.name = $e('seName').value.trim().slice(0, 40) || '我的布置';
+        const def = sanitizeSceneDef(S.def);
+        const blob = new Blob([sceneFileText(def)], { type: 'text/javascript' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `indoor_${def.id}.js`;
+        document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+        log(`💾 已匯出場景檔 indoor_${def.id}.js（${def.items.length} 個物件）`, 'ok');
+    }
+    function importFile(intoEditor) {
+        const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.js,.json,text/javascript,application/json';
+        inp.onchange = () => {
+            const f = inp.files[0]; if (!f) return;
+            const rd = new FileReader();
+            rd.onload = () => {
+                try {
+                    const def = parseSceneFile(String(rd.result));
+                    if (intoEditor && S.active) { S.def = def; S.sel = -1; S.undo = []; S.redo = []; S.dirty = true; $e('seName').value = def.name; reloadAll(); log(`📂 已開啟場景檔「${def.name}」（${def.items.length} 個物件）`, 'ok'); return; }
+                    if (Prog.running) { showSystemNotification('程式執行中不能切換場景'); return; }
+                    DroneScenes.registerIndoor(def); UserScenes.save(def);
+                    SceneManager.setIndoor(def.id); SceneManager.fillMenu();
+                    log(`📂 已匯入場內布置「${def.name}」（${def.items.length} 個物件），已加入場內布置選單`, 'ok');
+                } catch (e) { log('✖ ' + e.message, 'err'); showSystemNotification(e.message); }
+            };
+            rd.readAsText(f);
+        };
+        inp.click();
+    }
+    function deleteLayout() {
+        const id = S.def.id;
+        if (!SceneManager.list('indoor').some(d => d.id === id && Array.isArray(d.items))) { showSystemNotification('這個布置還沒儲存過'); return; }
+        if (!confirm(`確定從瀏覽器刪除布置「${S.def.name}」嗎？（已匯出的 js 檔不受影響）`)) return;
+        const L = DroneScenes.indoor, k = L.findIndex(d => d.id === id); if (k >= 0) L.splice(k, 1);
+        UserScenes.remove(id);
+        S.dirty = false; if (S.prevIndoor === id) S.prevIndoor = null;
+        close(false);
+    }
+    function onKey(e) {
+        if (isTyping(e.target)) return true;
+        const k = e.key.toLowerCase();
+        if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return true; }
+        if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return true; }
+        if ((e.ctrlKey || e.metaKey) && k === 'd') { e.preventDefault(); duplicate(); return true; }
+        if (k === 'delete' || k === 'backspace') { e.preventDefault(); del(); return true; }
+        const st = S.snap || 0.05;
+        const mv = { arrowup: [0, st], arrowdown: [0, -st], arrowleft: [-st, 0], arrowright: [st, 0] }[k];
+        if (mv) { e.preventDefault(); nudge(mv[0], mv[1], 0); return true; }
+        if (k === 'q' || k === 'e') { nudge(0, 0, k === 'q' ? -15 : 15); return true; }
+        if (k === 'escape') { select(-1); return true; }
+        return true;
+    }
+    function bind() {
+        // 用 capture 搶在視角轉動（OrbitControls）之前處理：點到物件時才攔下
+        $('canvas-container').addEventListener('pointerdown', onDown, true);
+        window.addEventListener('pointermove', e => { if (S.active) onMove(e); });
+        window.addEventListener('pointerup', () => { if (S.active) onUp(); });
+        const pal = $e('sePalette');
+        Object.entries(SCENE_TYPES).forEach(([type, T]) => {
+            if (type === 'builtin' || type === 'image') return;
+            const b = document.createElement('button'); b.className = 'tbtn'; b.innerHTML = `${T.icon} ${T.label}`; b.title = '加入' + T.label;
+            b.addEventListener('click', () => add(type)); pal.appendChild(b);
+        });
+        const ib = document.createElement('button'); ib.className = 'tbtn'; ib.innerHTML = '📷 自訂圖片…'; ib.title = '選一張圖檔（PNG 去背圖可穿越透明處）';
+        ib.addEventListener('click', () => pickImage(null)); pal.appendChild(ib);
+        const grid = $e('seBuiltins');
+        const fillB = () => {
+            if (grid.childElementCount) return;
+            Object.entries(builtinImages()).forEach(([k, v]) => {
+                const b = document.createElement('button'); b.className = 'se-thumb'; b.title = '加入內建圖片：' + v.name;
+                b.innerHTML = `<img src="${v.thumb}" alt=""><span>${v.name.replace(/^.*：/, '')}</span>`;
+                b.addEventListener('click', () => add('builtin', { pic: k, label: v.name.replace(/^.*：/, ''), heading: v.flat ? 0 : 180 })); grid.appendChild(b);
+            });
+        };
+        $e('seBuiltinToggle').addEventListener('click', () => { fillB(); grid.hidden = !grid.hidden; });
+        $e('seViewTop').addEventListener('click', () => setView('top'));
+        $e('seView3d').addEventListener('click', () => setView('3d'));
+        $e('seSnap').addEventListener('change', e => { S.snap = Number(e.target.value); });
+        $e('seUndo').addEventListener('click', undo); $e('seRedo').addEventListener('click', redo);
+        $e('seDup').addEventListener('click', duplicate); $e('seDel').addEventListener('click', del);
+        $e('seNew').addEventListener('click', () => { if (S.dirty && !confirm('目前的修改還沒儲存，確定要新增空白布置嗎？')) return; S.def = { id: 'my_' + Date.now().toString(36), name: '我的布置', editor: 1, items: [] }; S.sel = -1; S.undo = []; S.redo = []; S.dirty = false; $e('seName').value = S.def.name; reloadAll(); });
+        $e('seOpen').addEventListener('change', e => {
+            const def = SceneManager.list('indoor').find(d => d.id === e.target.value); e.target.value = '';
+            if (!def) return; if (S.dirty && !confirm('目前的修改還沒儲存，確定要開啟其他布置嗎？')) return;
+            S.def = JSON.parse(JSON.stringify({ id: def.id, name: def.name, editor: 1, items: def.items })); S.sel = -1; S.undo = []; S.redo = []; S.dirty = false; $e('seName').value = S.def.name; reloadAll();
+        });
+        $e('seName').addEventListener('change', e => { S.def.name = e.target.value.trim().slice(0, 40) || '我的布置'; S.dirty = true; });
+        $e('seImport').addEventListener('click', () => importFile(true));
+        $e('seExport').addEventListener('click', exportFile);
+        $e('seSave').addEventListener('click', () => { S.def.name = $e('seName').value.trim().slice(0, 40) || '我的布置'; close(true); });
+        $e('seExit').addEventListener('click', () => close(false));
+        $e('seDelLayout').addEventListener('click', deleteLayout);
+        $e('btnSceneEdit').addEventListener('click', () => {
+            const d = SceneManager.find('indoor', SceneManager.indoorId);
+            open(d && Array.isArray(d.items) && d.id === SceneManager.indoorId ? d : null);
+        });
+        $e('btnSceneImport').addEventListener('click', () => importFile(false));
+    }
+    return { get active() { return S.active; }, open, close, bind, updateCamera, onKey, exportFile, importFile, _s: S, add, select };
 })();
 
 // 場地地板：單色底＋淡格線＋每 50 公分一格的座標標籤（A1～F12），方便日後影像辨識定位
@@ -3174,6 +3818,11 @@ const api = {
         const round = Math.abs(r.w - r.h) < 1e-6 && Math.abs(r.w - r.d) < 1e-6;
         log(`⚪ 放置 3D ${round ? '圓球' : '橢圓球'}「${name}」：(${num(x, 0).toFixed(2)}, ${num(y, 0).toFixed(2)})，離地 ${num(z, 0).toFixed(2)} m，${round ? `直徑 ${r.w.toFixed(2)} m` : `長 ${r.d.toFixed(2)} × 寬 ${r.w.toFixed(2)} × 高 ${r.h.toFixed(2)} m`}${collide === 'no' ? '（不碰撞）' : ''}`, 'info');
     },
+    placeCylinder(name, x, y, z, dia, h, color, collide) {
+        if (Prog.abort) throw new StopSignal();
+        const r = ImageObjects.placeCylinder({ name, x, y, z, dia, h, color, heading: 180, collide: collide !== 'no' });
+        log(`🛢 放置 3D 圓柱「${name}」：(${num(x, 0).toFixed(2)}, ${num(y, 0).toFixed(2)})，離地 ${num(z, 0).toFixed(2)} m，底面直徑 ${r.dia.toFixed(2)} m × 高 ${r.h.toFixed(2)} m${collide === 'no' ? '（不碰撞）' : ''}`, 'info');
+    },
     placeCone(name, x, y, z, dia, h, color, collide) {
         if (Prog.abort) throw new StopSignal();
         const r = ImageObjects.placeCone({ name, x, y, z, dia, h, color, heading: 180, collide: collide !== 'no' });
@@ -3479,6 +4128,7 @@ function defineImageBlocks() {
         arrow_red: { name: '標誌：紅色箭頭', data: ARROW_RED_PNG, thumb: BUILTIN_THUMBS.arrow_red, size: 0.5, flat: true },
         arrow_blue: { name: '標誌：藍色箭頭', data: ARROW_BLUE_PNG, thumb: BUILTIN_THUMBS.arrow_blue, size: 0.5, flat: true }
     });
+    window.__BUILTIN_IMAGES = BUILTIN_IMAGES;   // 場景編輯器的內建圖片清單也用這一份
     window.BUILTIN_IMAGES = BUILTIN_IMAGES;
     Blockly.Blocks['image_builtin'] = {
         init() {
@@ -3579,6 +4229,11 @@ function defineImageBlocks() {
             { type: 'input_value', name: 'DIA', check: 'Number' }, { type: 'input_value', name: 'H', check: 'Number' }, { type: 'field_dropdown', name: 'COLOR', options: [['紅色', 'red'], ['綠色', 'green'], ['藍色', 'blue'], ['黃色', 'yellow'], ['橘色', 'orange'], ['紫色', 'purple'], ['粉紅色', 'pink'], ['白色', 'white'], ['黑色', 'black']] }, { type: 'field_dropdown', name: 'COLLIDE', options: [['可碰撞', 'yes'], ['不碰撞', 'no']] }],
           inputsInline: true, previousStatement: null, nextStatement: null, colour: C_OBJ,
           tooltip: '放置一個實心圓錐體（尖端朝上），像三角錐路障。位置是底圓中心，離地高度是底面離地的高度。碰撞依實際錐面計算；也可用圖片物件的移動、旋轉、移除積木操作（名稱相同）。想要尖端朝下或倒下，可用「旋轉物件」積木改俯仰角' },
+        { type: 'shape_cylinder', message0: '放置 3D 圓柱體 名稱 %1 %2 位置 X %3 Y %4 離地高度 %5 公尺 %6 底面直徑 %7 高 %8 公尺 顏色 %9 %10',
+          args0: [{ type: 'input_value', name: 'NAME' }, { type: 'input_end_row' }, { type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'Z', check: 'Number' }, { type: 'input_end_row' },
+            { type: 'input_value', name: 'DIA', check: 'Number' }, { type: 'input_value', name: 'H', check: 'Number' }, { type: 'field_dropdown', name: 'COLOR', options: [['紅色', 'red'], ['綠色', 'green'], ['藍色', 'blue'], ['黃色', 'yellow'], ['橘色', 'orange'], ['紫色', 'purple'], ['粉紅色', 'pink'], ['白色', 'white'], ['黑色', 'black']] }, { type: 'field_dropdown', name: 'COLLIDE', options: [['可碰撞', 'yes'], ['不碰撞', 'no']] }],
+          inputsInline: true, previousStatement: null, nextStatement: null, colour: C_OBJ,
+          tooltip: '放置一個實心圓柱體（直立），像柱子、桶子或圓形平台。位置是底面中心，離地高度是底面離地的高度。碰撞依實際圓柱面計算；也可用圖片物件的移動、旋轉、移除積木操作（名稱相同）。想要橫倒，可用「旋轉物件」積木把俯仰改成 90 度' },
         { type: 'image_wait_exist', message0: '等到物件 %1 已放進場景（最多等 %2 秒，0＝一直等）', args0: [{ type: 'input_value', name: 'NAME' }, { type: 'input_value', name: 'SEC', check: 'Number' }],
           inputsInline: true, previousStatement: null, nextStatement: null, colour: C_OBJ,
           tooltip: '暫停這個腳本，直到指定名稱的 3D 物件（圖片、圓環、半圓弧環、立方體、圓球、3D 數字）已經放進場景才繼續往下。適合多個腳本同時執行時，一個負責放物件、另一個等物件出現再開始飛' },
@@ -3708,6 +4363,7 @@ function defineGenerators() {
     F.timer_ctrl = b => `api.timer(${q(b.getFieldValue('CMD'))});\n`;
     F.timer_value = () => ['api.timerValue()', O.FUNCTION_CALL];
     F.timer_is = b => [`api.timerIs(${q(b.getFieldValue('ST'))})`, O.FUNCTION_CALL];
+    F.shape_cylinder = b => `api.placeCylinder(${tv(b, 'NAME', "'圓柱'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'DIA', 0.4)}, ${v(b, 'H', 0.8)}, ${q(b.getFieldValue('COLOR'))}, ${q(b.getFieldValue('COLLIDE'))});\n`;
     F.shape_cone = b => `api.placeCone(${tv(b, 'NAME', "'圓錐'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'DIA', 0.5)}, ${v(b, 'H', 0.8)}, ${q(b.getFieldValue('COLOR'))}, ${q(b.getFieldValue('COLLIDE'))});\n`;
     F.shape_ball = b => `api.placeBall(${tv(b, 'NAME', "'圓球'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'W', 0.5)}, ${v(b, 'H', 0.5)}, ${v(b, 'D', 0.5)}, ${q(b.getFieldValue('COLOR'))}, ${v(b, 'HDG', 180)}, ${q(b.getFieldValue('COLLIDE'))});\n`;
     F.shape_box = b => `api.placeBox(${tv(b, 'NAME', "'立方體'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'W', 0.5)}, ${v(b, 'H', 0.5)}, ${v(b, 'D', 0.5)}, ${q(b.getFieldValue('COLOR'))}, ${v(b, 'HDG', 180)}, ${q(b.getFieldValue('COLLIDE'))});\n`;
@@ -3852,6 +4508,7 @@ const TOOLBOX = {
             { kind: 'block', type: 'shape_box', fields: { COLOR: 'green', COLLIDE: 'yes' }, inputs: { NAME: TXT('立方體'), X: NUM(1), Y: NUM(0), Z: NUM(0), D: NUM(0.5), W: NUM(0.5), H: NUM(0.5), HDG: NUM(180) } },
             { kind: 'block', type: 'shape_ball', fields: { COLOR: 'red', COLLIDE: 'yes' }, inputs: { NAME: TXT('圓球'), X: NUM(-1), Y: NUM(0), Z: NUM(0), D: NUM(0.5), W: NUM(0.5), H: NUM(0.5), HDG: NUM(180) } },
             { kind: 'block', type: 'shape_cone', fields: { COLOR: 'orange', COLLIDE: 'yes' }, inputs: { NAME: TXT('圓錐'), X: NUM(1), Y: NUM(0), Z: NUM(0), DIA: NUM(0.4), H: NUM(0.8) } },
+            { kind: 'block', type: 'shape_cylinder', fields: { COLOR: 'green', COLLIDE: 'yes' }, inputs: { NAME: TXT('圓柱'), X: NUM(-1), Y: NUM(1), Z: NUM(0), DIA: NUM(0.4), H: NUM(0.8) } },
             { kind: 'block', type: 'image_wait_exist', inputs: { NAME: TXT('立方體'), SEC: NUM(0) } },
             { kind: 'block', type: 'image_passed', inputs: { NAME: TXT('圓環') } },
             { kind: 'block', type: 'image_pass_count', inputs: { NAME: TXT('圓環') } },
@@ -4814,6 +5471,7 @@ function makeScriptApi(idx, label) {
 
 async function runProgram() {
     if (Prog.running) return;
+    if (SceneEditor.active) { showSystemNotification('請先按「儲存並套用」或「離開」關閉場景編輯器，再執行程式'); return; }
     let code;
     try { code = generateCode(); } catch (e) { log('✖ ' + e.message, 'err'); return; }
     if (!audioCtx) initAudio();
@@ -4823,7 +5481,7 @@ async function runProgram() {
     Prog.autoStart = $('chkStartPos').checked;
     Prog.moved = false;
     if (Prog.autoStart) {
-        if (ImageObjects.count) { ImageObjects.clearAll(); log('🖼 已清除上次程式放置的圖片物件', 'dim'); }
+        if (ImageObjects.count > SceneItems.names.size) { ImageObjects.clearAll(); log('🖼 已清除上次程式放置的圖片物件', 'dim'); }
         if (SceneManager.indoorGates.size) SceneManager.resetGates();   // 場內布置的關卡門：穿越紀錄歸零
         Prog.home = Object.assign({}, HOME_DEFAULT);
         placeDrone(HOME_DEFAULT.x, HOME_DEFAULT.y, HOME_DEFAULT.h);
@@ -4834,6 +5492,7 @@ async function runProgram() {
         Prog.moved = !isGrounded();
         log(`⌂ 從目前位置開始：(${f.x.toFixed(2)}, ${f.y.toFixed(2)})，航向 ${Math.round(Prog.home.h)}°`, 'dim');
     }
+    await SceneItems.reset();   // 場景編輯器做的布置：物件回到原本的位置與角度
     releaseKeys(); kbActive = false; FC.stickX = FC.stickY = FC.stickYaw = FC.stickZ = 0;   // 鍵盤鎖定
     setRunUI(true);
     TIMER.reset(); timerRender(true);   // 每次執行，計時器都從 00:00.00 待命開始
@@ -4934,6 +5593,7 @@ function log(msg, kind) {
 // 9. 攝影機、鏡頭輔助畫面、HUD
 // ============================================================
 function cycleCameraMode() {
+    if (SceneEditor.active) return;
     cameraMode = (cameraMode + 1) % CAMERA_MODES.length;
     orbitControls.enabled = cameraMode === 2;
     if (cameraMode === 2) enterFreeCam();
@@ -4986,6 +5646,7 @@ const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3();
 const camFollow = (base, dt) => 1 - Math.pow(1 - base, Math.min(dt, 0.1) * 60);
 function updateCamera(dt = 1 / 60) {
     if (!drone.mesh) return;
+    if (SceneEditor.active) { SceneEditor.updateCamera(); return; }
     if (cameraMode === 0 || cameraMode === CAM_FPV) {
         _v1.set(0, 0.55, -1.6).applyAxisAngle(_v2.set(0, 1, 0), drone.rotation.y).add(drone.position);
         const drop = Math.max(0, _v1.y - CHASE_CAM_MAX_Y);
@@ -5776,6 +6437,7 @@ let kbActive = false;
 const isTyping = t => t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 function setupKeyboard() {
     window.addEventListener('keydown', e => {
+        if (SceneEditor.active) { SceneEditor.onKey(e); return; }   // 場景編輯器：方向鍵移動、Q/E 旋轉、Delete 刪除、Ctrl+Z 復原
         if (isTyping(e.target) || e.metaKey || e.altKey) return;
         const k = e.key.toLowerCase();
         if (e.ctrlKey && k !== 'control') return;           // Ctrl+C 等快捷鍵交給瀏覽器／Blockly
@@ -5961,7 +6623,7 @@ function updateSerialUI() {
     setClass(ss, serialFresh() && (!Prog.running || EVT.manual) ? 'ok' : '');
 }
 function setupSerial() {
-    $('btnSerial').addEventListener('click', () => { $('serialPanel').hidden = !$('serialPanel').hidden; if (!$('serialPanel').hidden) $('scenePanel').hidden = true; updateSerialUI(); });
+    $('btnSerial').addEventListener('click', () => { { const hb = document.querySelector('.hud-top').getBoundingClientRect(), sp = simPane.getBoundingClientRect(); $('serialPanel').style.top = Math.round(hb.bottom - sp.top + 6) + 'px'; } $('serialPanel').hidden = !$('serialPanel').hidden; if (!$('serialPanel').hidden) $('scenePanel').hidden = true; updateSerialUI(); });
     $('btnScene').addEventListener('click', () => { if (!$('scenePanel').hidden) $('serialPanel').hidden = true; });
     $('serialConnect').addEventListener('click', serialRequestAndOpen);
     $('serialDisconnect').addEventListener('click', serialClose);
@@ -6137,7 +6799,14 @@ function bindUIEvents() {
         closeImageDialog();
     });
     $('failReset').addEventListener('click', () => { hideFailDialog(); resetGame(); });
-    $('btnScene').addEventListener('click', () => { $('scenePanel').hidden = !$('scenePanel').hidden; });
+    $('btnScene').addEventListener('click', () => {
+        const P = $('scenePanel');
+        // 面板放在按鈕列下方（按鈕列在窄畫面會換成兩行，避免面板蓋住「場景」按鈕）
+        const hb = document.querySelector('.hud-top').getBoundingClientRect(), sp = simPane.getBoundingClientRect();
+        P.style.top = Math.round(hb.bottom - sp.top + 6) + 'px';
+        P.hidden = !P.hidden;
+    });
+    SceneEditor.bind();
     setupSerial();
     ImageObjects.onPass = it => log(`🏁 穿過「${it.name}」（${it.lastPass.dir}），第 ${it.passCount} 次`, 'ok');
     $('selOutdoor').addEventListener('change', e => {
@@ -6145,7 +6814,7 @@ function bindUIEvents() {
         SceneManager.setOutdoor(e.target.value); log('場外場景：' + e.target.selectedOptions[0].textContent, 'info');
     });
     $('selIndoor').addEventListener('change', e => {
-        if (Prog.running) { SceneManager.fillMenu(); return; }
+        if (Prog.running || SceneEditor.active) { SceneManager.fillMenu(); return; }
         SceneManager.setIndoor(e.target.value); log('場內布置：' + e.target.selectedOptions[0].textContent, 'info');
     });
     $('btnTM').addEventListener('click', () => { $('tmPanel').hidden = !$('tmPanel').hidden; });
@@ -6196,6 +6865,7 @@ window.addEventListener('load', function () {
     initScene();
     setupLights();
     createSky();
+    UserScenes.registerAll();  // 場景編輯器做的、匯入的場內布置（存在瀏覽器裡）
     SceneManager.init();      // 場外場景＋場內布置（scenes/*.js）
     createSoccerField();
     buildInflatableCage();
