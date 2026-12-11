@@ -32,6 +32,7 @@ BLOCKS = {
     'motor':        ('motor.js',          'script'),
     'goal-view':    ('goal_view.js',      'script'),
     'coach':        ('coach.js',          'script'),
+    'stick-mode':   ('stick_mode.js',     'script'),
     'models':       ('models.js',         'script'),
     'tailwind':     ('tailwind.css',      'style'),
 }

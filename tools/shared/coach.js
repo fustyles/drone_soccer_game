@@ -128,7 +128,9 @@ const COACH = (function () {
     }
     // 讀教練搖桿：用頁面的 readSticks 套上教練自己的軸對應、校正與死區
     function applySticks(dev) {
-        const st = cfg.readSticks ? cfg.readSticks(dev) : [{ x: 0, y: 0 }, { x: 0, y: 0 }];
+        let st = cfg.readSticks ? cfg.readSticks(dev) : [{ x: 0, y: 0 }, { x: 0, y: 0 }];
+        // 控制板版的教練若改用 USB 手把：頁面 readSticks 不會對調（控制板資料在收到時已對調），這裡補上美國手／日本手對調
+        if (cfg.kind === 'board' && dev !== boardPad && typeof STICK_MODE !== 'undefined') st = STICK_MODE.sticks(st);
         coach.yaw = st[0].x; coach.alt = st[0].y; coach.roll = st[1].x; coach.pitch = st[1].y;
     }
     function readCoachPad(blocked) {
@@ -154,8 +156,9 @@ const COACH = (function () {
         const b = bc();
         const m = b && b.lineRe.exec(line);
         if (!m) return;
-        const v = [+m[1], +m[2], +m[3], +m[4]];
+        let v = [+m[1], +m[2], +m[3], +m[4]];
         if (v.some(n => n > 255)) return;
+        if (typeof STICK_MODE !== 'undefined') v = STICK_MODE.board(v);   // 日本手：左X,右Y,右X,左Y
         const extra = line.split(',')[4];
         cb.raw = v;
         cb.btn = extra !== undefined && +extra === 1 ? 1 : 0;
