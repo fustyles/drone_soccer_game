@@ -328,7 +328,7 @@ DroneScenes.registerIndoor({
 
 - **自動記錄**：每次「執行程式」一筆；沒有執行程式時，手飛從起飛（離地 0.15 m）到停機（停穩 0.5 秒）一筆。每秒 20 筆，保留最近 12 筆（只在記憶體，重新整理就清空，請匯出保存）。
 - **「〰 軌跡」面板**：紀錄清單（選 A 分析、勾 B 比較）、速度曲線、總計（總時間、距離、最高速度、停頓、手動時間、碰撞）、分段比較（起飛→每次穿越→停機）、自動改進建議（最慢的分段與原因：停頓、繞路、速度、碰撞）。
-- **3D 軌跡**：顏色＝速度（藍慢→紅快）或控制來源（藍程式／橘手動）；綠點穿越、紅點碰撞、紫點標記；B 畫成紫色。
+- **3D 軌跡**：預設不顯示（仍會記錄），在面板勾選「顯示軌跡」或用積木「〰 3D 軌跡線 顯示／隱藏」（設定類，與勾選同步）切換；顏色＝速度（藍慢→紅快）或控制來源（藍程式／橘手動）；綠點穿越、紅點碰撞、紫點標記；B 畫成紫色。
 - **匯出 CSV**（UTF-8 含 BOM）：逐筆資料 `run_id, run_type, scene, drone_id, t, x, y, alt, heading, vx, vy, vz, speed, pitch, roll, throttle, stick_roll, stick_pitch, stick_yaw, stick_throttle, control, task, event`；分段統計 `segment, name, time_s, path_m, straight_m, avg_speed, max_speed, pause_s, manual_s, collisions`；或全部紀錄合併。狀態＋操作的欄位可直接當模仿學習的訓練資料。`drone_id` 為 `main`（主機）或 `s1`～`s6`（副機）；副機也會記錄在逐筆資料中，但面板的分析、分段與建議只針對主機。
 - 積木「📈 軌跡標記 (文字)」（設定類）：在紀錄中加上標記，CSV 的 event 欄為 `mark:文字`。
 

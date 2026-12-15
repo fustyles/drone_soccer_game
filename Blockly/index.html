@@ -545,7 +545,7 @@
 
         <div id="tracePanel" class="glass" hidden>
             <div class="tr-head"><b>〰 飛行軌跡</b>
-                <label><input type="checkbox" id="trShow" checked> 顯示軌跡</label>
+                <label><input type="checkbox" id="trShow"> 顯示軌跡</label>
                 <select id="trColor" class="tbtn" title="軌跡顏色"><option value="speed">顏色＝速度（藍慢→紅快）</option><option value="ctl">顏色＝控制（藍程式／橘手動）</option></select>
                 <button id="trClose" class="tbtn">✕</button></div>
             <div class="sp-note">每次執行程式、或手飛從起飛到停機，都會自動記錄（保留最近 12 筆）。選 A 分析；勾 B 一起比較（紫色軌跡）。綠點＝穿越、紅點＝碰撞、紫點＝標記。</div>
@@ -4197,6 +4197,7 @@ const api = {
         setRunUI(true);
     },
     manualActive() { return MANUAL.active; },
+    traceShow(on) { if (Prog.abort) throw new StopSignal(); TRACE.setShow(!!on); log(on ? '〰 3D 軌跡線：顯示' : '〰 3D 軌跡線：隱藏', 'info'); },
     traceMark(text) { if (Prog.abort) throw new StopSignal(); TRACE.event('mark', String(text)); },
     async screenFull(mode) {
         if (Prog.abort) throw new StopSignal();
@@ -4392,6 +4393,7 @@ function defineBlocks() {
         { type: 'event_landed', message0: '🛬 當無人機降落停機後', nextStatement: null, colour: '#e11d74', extensions: ['hat_cap'], tooltip: '無人機著地並停穩後，自動執行下面的積木（正常降落或重落地墜落都會執行，可用「無人機狀態是…？」分辨）。常用來停止計時、計算降落精準度、顯示成績' },
         { type: 'flight_state_is', message0: '無人機狀態是 %1 ？', args0: [{ type: 'field_dropdown', name: 'S', options: [['飛行中', 'air'], ['已正常降落停機', 'landed'], ['已墜落停機（重落地）', 'crashed'], ['在地面還沒起飛', 'ground']] }], output: 'Boolean', colour: '#e11d74', tooltip: '墜落＝著地時往下的速度大於 0.35 m/s（重落地）。程式剛開始、還沒起飛時是「在地面還沒起飛」' },
         { type: 'flight_info', message0: '起降紀錄：%1', args0: [{ type: 'field_dropdown', name: 'K', options: [['本次飛行時間（秒）', 'TIME'], ['停機位置 X', 'X'], ['停機位置 Y', 'Y'], ['著地速度（m/s）', 'SPEED'], ['起飛次數', 'TAKEOFFS'], ['停機次數', 'LANDINGS']] }], output: 'Number', colour: '#e11d74', tooltip: '本次飛行時間：飛行中是從起飛到現在，停機後是上一次從起飛到停機的時間。停機位置與著地速度是上一次停機的紀錄，還沒停機過時為 -1。次數從按下執行程式開始算' },
+        { type: 'trace_show', message0: '〰 3D 軌跡線 %1', args0: [{ type: 'field_dropdown', name: 'MODE', options: [['顯示', 'on'], ['隱藏', 'off']] }], previousStatement: null, nextStatement: null, colour: '#64748b', tooltip: '在 3D 球場中顯示或隱藏飛行軌跡線（預設隱藏）。只影響畫面，軌跡紀錄、分析與匯出 CSV 照常進行；和「〰 軌跡」面板的「顯示軌跡」勾選是同一個設定' },
         { type: 'trace_mark', message0: '📈 軌跡標記 %1', args0: [{ type: 'input_value', name: 'TEXT' }], previousStatement: null, nextStatement: null, colour: '#64748b', tooltip: '在飛行軌跡紀錄的這個時間點加上一個標記（例如「開始衝刺」「第 2 圈」），會出現在分析圖表、3D 軌跡（紫色點）與匯出 CSV 的 event 欄' },
         { type: 'screen_full', message0: '🖥 球場畫面 %1', args0: [{ type: 'field_dropdown', name: 'MODE', options: [['全螢幕', 'on'], ['還原', 'off']] }], previousStatement: null, nextStatement: null, colour: '#64748b', tooltip: '把 3D 球場畫面切換成全螢幕或還原（隨時可按 Esc 還原）。瀏覽器只允許「剛按下執行」的幾秒內進入真正全螢幕，所以建議放在程式最前面；太晚呼叫時會改成鋪滿瀏覽器視窗' },
         { type: 'manual_ctrl', message0: '🎮 手動操控 %1', args0: [{ type: 'field_dropdown', name: 'MODE', options: [['開放（可隨時用鍵盤／控制板介入）', 'open'], ['鎖定（只由程式控制）', 'lock']] }], previousStatement: null, nextStatement: null, colour: '#e11d74', tooltip: '開放後，程式執行中也能用鍵盤或控制板飛：一按就「手動介入」，正在執行的飛行積木結束、之後的飛行積木先等待（非飛行積木照常執行）；放開按鍵 1.5 秒後自動交還程式，從下一個飛行積木繼續。適合自主飛行時人工救援，或寫鍵盤闖關遊戲（遊戲規則用迴圈一直檢查）' },
@@ -4677,6 +4679,7 @@ function defineGenerators() {
     F.fleet_hit = () => ['api.fleetHit()', O.FUNCTION_CALL];
     F.event_takeoff = () => '';
     F.event_landed = () => '';
+    F.trace_show = b => `api.traceShow(${b.getFieldValue('MODE') === 'on'});\n`;
     F.trace_mark = b => `api.traceMark(${tv(b, 'TEXT', "''")});\n`;
     F.screen_full = b => `await api.screenFull('${b.getFieldValue('MODE')}');\n`;
     F.manual_ctrl = b => `api.manualCtrl('${b.getFieldValue('MODE')}');\n`;
@@ -4933,7 +4936,8 @@ const TOOLBOX = {
             { kind: 'block', type: 'timer_is', fields: { ST: 'run' } },
             { kind: 'block', type: 'screen_full', fields: { MODE: 'on' } },
             { kind: 'block', type: 'screen_full', fields: { MODE: 'off' } },
-            { kind: 'block', type: 'trace_mark', inputs: { TEXT: TXT('開始衝刺') } }
+            { kind: 'block', type: 'trace_mark', inputs: { TEXT: TXT('開始衝刺') } },
+            { kind: 'block', type: 'trace_show', fields: { MODE: 'on' } }
         ] },
         { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_FLEET}', categorystyle: 'drone_fleet_category', contents: [
             { kind: 'block', type: 'fleet_place', fields: { UNIT: 's1', COLOR: 'red' }, inputs: { X: NUM(-1), Y: NUM(-2), HDG: NUM(0) } },
@@ -7266,7 +7270,7 @@ function resetGame() {
 // ============================================================
 const TRACE = (function () {
     const HZ = 20, MAX_RUNS = 12, MAX_SAMPLES = 36000, SLOW = 0.08;   // SLOW：速度低於這個值（m/s）算「停頓」
-    const S = { runs: [], cur: null, seq: 0, acc: 0, show: true, color: 'speed', A: null, B: null, airSettle: 0, lines: new Map(), live: null };
+    const S = { runs: [], cur: null, seq: 0, acc: 0, show: false, color: 'speed', A: null, B: null, airSettle: 0, lines: new Map(), live: null };
     const r3 = v => Math.round(v * 1000) / 1000;
     function sceneName() { const d = SceneManager.find('indoor', SceneManager.indoorId); return d ? d.name : ''; }
     function begin(type, label) {
@@ -7382,6 +7386,7 @@ const TRACE = (function () {
     }
     function nearestSample(run, t) { let best = null; for (const p of run.samples) { if (!best || Math.abs(p.t - t) < Math.abs(best.t - t)) best = p; if (p.t > t) break; } return best; }
     function removeLine(id) { const g = S.lines.get(id); if (g) { scene.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); S.lines.delete(id); } }
+    function setShow(on) { S.show = !!on; const cb = document.getElementById('trShow'); if (cb) cb.checked = S.show; redraw(); if (S.live) S.live.line.visible = S.show; }
     function redraw() {
         Array.from(S.lines.keys()).forEach(removeLine);
         if (!S.show) return;
@@ -7576,7 +7581,7 @@ const TRACE = (function () {
             P.hidden = !P.hidden; renderPanel();
         });
         $t('trClose').addEventListener('click', () => { $t('tracePanel').hidden = true; });
-        $t('trShow').addEventListener('change', e => { S.show = e.target.checked; redraw(); if (S.live) S.live.line.visible = S.show; });
+        $t('trShow').addEventListener('change', e => setShow(e.target.checked));
         $t('trColor').addEventListener('change', e => { S.color = e.target.value; redraw(); });
         $t('trCsvA').addEventListener('click', () => { const A = S.runs.find(r => r.id === S.A); if (!A) return showSystemNotification('請先選一筆紀錄（A）'); download(`flight_${A.id}_${stamp(A.started)}.csv`, csvOf([A])); });
         $t('trCsvSeg').addEventListener('click', () => { const A = S.runs.find(r => r.id === S.A); if (!A) return showSystemNotification('請先選一筆紀錄（A）'); download(`flight_${A.id}_${stamp(A.started)}_segments.csv`, segCsv(A)); });
@@ -7584,7 +7589,7 @@ const TRACE = (function () {
         $t('trClear').addEventListener('click', () => { if (!confirm('清除所有軌跡紀錄？')) return; Array.from(S.lines.keys()).forEach(removeLine); S.runs = S.runs.filter(r => r === S.cur); S.A = S.cur ? S.cur.id : null; S.B = null; renderPanel(); });
         setInterval(() => { if (S.cur && !$t('tracePanel').hidden) renderPanel(); }, 1500);
     }
-    return { begin, end, event, unitEvent, step, bind, renderPanel, redraw, get cur() { return S.cur; }, _s: S, summary, segmentsOf, csvOf };
+    return { begin, end, event, unitEvent, step, bind, renderPanel, redraw, setShow, get show() { return S.show; }, get cur() { return S.cur; }, _s: S, summary, segmentsOf, csvOf };
 })();
 
 // ---- 球場畫面全螢幕：按鈕、積木都可以切換；按 Esc 還原 ----
