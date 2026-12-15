@@ -191,6 +191,12 @@
         .tr-tb small.good { color: #15803d; font-weight: 700; } .tr-tb small.bad { color: #b91c1c; font-weight: 700; }
         .tr-hint { background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 4px 8px; }
         .tr-hint ul { margin: 3px 0 0 16px; padding: 0; }
+        #fleetPanel { position: absolute; left: 10px; bottom: 170px; z-index: 6; padding: 6px 9px; font-size: 11.5px; min-width: 230px; }
+        #fleetPanel[hidden] { display: none; }
+        .fl-h { font-weight: 700; color: #0f766e; margin-bottom: 2px; }
+        .fl-row { display: grid; grid-template-columns: 12px 44px 52px 1fr 32px; gap: 5px; align-items: center; }
+        .fl-row i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+        .fl-row.out { color: #9ca3af; text-decoration: line-through; }
         .fs-only, #fsLog { display: none !important; }
         #simPane:fullscreen .fs-only, #simPane.pseudo-full .fs-only { display: inline-flex !important; }
         #simPane:fullscreen #fsLog, #simPane.pseudo-full #fsLog { display: flex !important; }
@@ -570,6 +576,7 @@
                 左搖桿：上下＝升降、左右＝左轉／右轉；右搖桿：上下＝前進／後退、左右＝左右平移。<br>
                 可與鍵盤同時使用；執行積木程式時鎖定。只能連接一個 COM 埠，需用桌面版 Chrome 或 Edge。</div>
         </div>
+        <div id="fleetPanel" class="glass" hidden></div>
         <div id="fsLog"></div>
         <div id="feeds">
             <div class="feed" id="feedFront">
@@ -1548,7 +1555,7 @@ let particles = [];
 const toField = (wx, wz) => ({ x: -wx, y: wz });
 const toWorld = (fx, fy) => ({ x: -fx, z: fy });
 
-const drone = {
+let drone = {   // 目前計算中的無人機（平常是主機；計算副機時暫時切換，見「多機群控」）
     mesh: null, rotors: [], lights: [], visualParts: [],
     position: new THREE.Vector3(0, 0.1, 0),
     velocity: new THREE.Vector3(0, 0, 0),
@@ -3074,7 +3081,7 @@ function setDroneVisualsVisible(v) { drone.visualParts.forEach(o => { o.visible 
 //    偏航：stick 或 heading 鎖定航向
 //    高度：氣壓定高，目標高度可用斜坡平滑變化
 // ============================================================
-const FC = {
+let FC = {
     hMode: 'stick', stickX: 0, stickY: 0, stickYaw: 0, stickZ: 0,
     vel: { x: 0, z: 0 },
     goto: null,
@@ -3312,19 +3319,20 @@ const SURFACES = {
     ceiling:  { name: '頂網', n: [0, 1, 0] },
     floor:    { name: '地板', n: [0, -1, 0] }
 };
-const COLL = { flag: false, count: 0, last: null, contact: {} };
+let COLL = { flag: false, count: 0, last: null, contact: {}, droneHit: false };
 const COLL_MIN_SPEED = 0.05;        // 低於此速度的輕觸不算碰撞
 const COLL_FLOOR_SPEED = 0.35;
 const COLL_REBOUND_SEC = 1.0;      // 同一面 1 秒內的反彈再撞算同一次      // 地板：只有重落地（下墜速度大於此值）才算，正常降落不算
 function collisionStep(touch) {
     for (const k in SURFACES) {
+        if (k.startsWith('uav_')) continue;   // 無人機互撞另外處理（collideUnits）
         if (!(k in touch)) { COLL.contact[k] = false; continue; }
         if (COLL.contact[k]) continue;          // 仍在接觸中
         COLL.contact[k] = true;
         const speed = Math.max(0, touch[k]);
         if (speed < (k === 'floor' ? COLL_FLOOR_SPEED : COLL_MIN_SPEED)) continue;
         if (k === 'floor' && drone.autoFlightState === 'landing') continue;
-        if (k === 'floor' && EVT.phase === 'air') EVT.hard = true;
+        if (k === 'floor' && EVT.phase === 'air' && isMasterCtx()) EVT.hard = true;
         registerCollision(k, speed);
     }
 }
@@ -3343,16 +3351,19 @@ function registerCollision(key, speed) {
         dir8 = ['前', '右前', '右', '右後', '後', '左後', '左', '左前'][Math.round(angle / 45) % 8];
     }
     const fp = toField(drone.position.x, drone.position.z);
+    const U = curUnit(), who = U.master ? '' : `[${U.name}] `;
     COLL.flag = true; COLL.count++;
-    TRACE.event('collision', S.name);
+    if (U.master) TRACE.event('collision', S.name); else TRACE.unitEvent(U, 'collision:' + S.name);
     COLL.last = { key, surface: S.name, dir, dir8, angle, speed, time: Prog.simTime, x: fp.x, y: fp.y };
     // 撞擊點火花
     const hit = drone.position.clone().add(new THREE.Vector3(S.n[0], S.n[1], S.n[2]).multiplyScalar(DRONE_CAGE_RADIUS));
     PERF.spawnParticles(scene, particles, hit, 0xff3d8b, 14, 1.2);
     PERF.spawnParticles(scene, particles, hit, 0xffffff, 8, 0.8);
-    const msg = `💥 碰撞：機身${dir8}方撞到${S.name}${angle >= 0 ? `（相對機頭 ${angle}°）` : ''}，撞擊速度 ${speed.toFixed(2)} m/s`;
+    const msg = `💥 ${who}碰撞：機身${dir8}方撞到${S.name}${angle >= 0 ? `（相對機頭 ${angle}°）` : ''}，撞擊速度 ${speed.toFixed(2)} m/s`;
     log(msg, 'err');
-    showSystemNotification(msg);
+    showSystemNotification(msg, true);
+    // 副機：撞網只讓這台出局，其他無人機繼續
+    if (!U.master) { if (Prog.running && NET_KEYS.includes(key)) unitOut(U, `撞到${S.name}`); return; }
     // 程式執行中撞到護網＝程式設計失敗：立即煞停、終止程式、跳出提示
     if (Prog.running && !EVT.manual && !Prog.failure && failOnCollision(key)) {
         Prog.failure = { surface: S.name, dir: dir8, angle, speed, x: fp.x, y: fp.y, alt: drone.position.y, time: Prog.simTime, blockId: (droneTask() && droneTask().owner && droneTask().owner.cur) || Prog.lastBlock };
@@ -3368,7 +3379,183 @@ function failOnCollision(key) {
     if (key === 'floor') return FAIL_ON.hardLanding;
     return false;
 }
-function clearCollisions() { COLL.flag = false; COLL.last = null; COLL.count = 0; }
+function clearCollisions() { COLL.flag = false; COLL.last = null; COLL.count = 0; COLL.droneHit = false; }
+// ============================================================
+// 多機群控：主機（鍵盤、控制板、鏡頭、AI、手動介入、起降事件、軌跡分析）＋最多 6 台副機（只能積木程控）
+//   每台無人機有自己的一份狀態（drone）、飛控（FC）、碰撞紀錄（COLL）與飛行任務。
+//   副機用和主機完全相同的物理與飛控：程式碼一樣，只是在計算副機時，把 drone／FC／COLL 暫時切換成那一台。
+//   · 每個「▶ 按下執行程式時」選擇控制哪一台；裡面的積木就作用在那一台
+//   · 副機撞網＝出局：自動降落，之後那台的飛行積木略過，其他無人機繼續
+//   · 無人機互撞會反彈並記錄碰撞（「碰撞到其他無人機？」）
+// ============================================================
+const MASTER_DRONE = drone, MASTER_FC = FC, MASTER_COLL = COLL;
+window.__MASTER_DRONE = MASTER_DRONE;
+const MASTER_UNIT = { id: 'main', name: '主機', d: MASTER_DRONE, fc: MASTER_FC, coll: MASTER_COLL, master: true, color: 0x3b82f6 };
+const SLAVE_MAX = 6;
+const SLAVE_COLORS = { red: 0xef4444, orange: 0xf97316, yellow: 0xeab308, green: 0x22c55e, cyan: 0x06b6d4, purple: 0xa855f7 };
+const SLAVE_COLOR_NAMES = [['紅色', 'red'], ['橘色', 'orange'], ['黃色', 'yellow'], ['綠色', 'green'], ['青色', 'cyan'], ['紫色', 'purple']];
+const UNIT_OPTIONS = () => [['主機', 'main']].concat(Array.from({ length: SLAVE_MAX }, (_, i) => ['副機' + (i + 1), 's' + (i + 1)]));
+class UnitOutSignal extends Error { constructor(name) { super(name + ' 已出局'); this.isUnitOut = true; } }
+function isMasterCtx() { return !window.__MASTER_DRONE || drone === window.__MASTER_DRONE; }
+function withUnit(u, fn) {
+    if (!u || u.d === drone) return fn();
+    const pd = drone, pf = FC, pc = COLL;
+    drone = u.d; FC = u.fc; COLL = u.coll;
+    try { return fn(); } finally { drone = pd; FC = pf; COLL = pc; }
+}
+function curUnit() { return drone === MASTER_DRONE ? MASTER_UNIT : (Units.list.find(u => u.d === drone) || MASTER_UNIT); }
+
+function makeDroneState() {
+    return {
+        mesh: null, rotors: [], lights: [], visualParts: [],
+        position: new THREE.Vector3(0, ALT_MIN, 0), velocity: new THREE.Vector3(0, 0, 0), rotation: new THREE.Euler(0, 0, 0, 'YXZ'),
+        targetAltitude: ALT_MIN, autoFlightState: 'none', baroAlt: ALT_MIN, baroDrift: 0,
+        input: { pitch: 0, roll: 0, yaw: 0, throttle: 0 },
+        constants: Object.assign({}, MASTER_DRONE.constants),
+        currentPitch: 0, currentRoll: 0, currentYawRate: 0
+    };
+}
+function makeFCState() { return { hMode: 'stick', stickX: 0, stickY: 0, stickYaw: 0, stickZ: 0, vel: { x: 0, z: 0 }, goto: null, yawTarget: null, yawRateLimit: null, altRamp: null, tune: MASTER_FC.tune }; }
+// 副機外觀：和主機同款機身，護籠換成指定顏色，頭上有號碼牌
+function buildSlaveMesh(u) {
+    const d = u.d, g = new THREE.Group(), inner = new THREE.Group();
+    const mat = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, metalness: 0.6, roughness: 0.3 }, o || {}));
+    inner.add(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.24), mat(0x1f1a2e)));
+    const cg = new THREE.SphereGeometry(0.09, 14, 12); cg.scale(1, 0.5, 1.2);
+    const canopy = new THREE.Mesh(cg, mat(u.color, { emissive: u.color, emissiveIntensity: 0.35 })); canopy.position.set(0, 0.06, 0.015); inner.add(canopy);
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.05, 12), mat(0x111111)); lens.rotation.x = Math.PI / 2; lens.position.set(0, 0, 0.14); inner.add(lens);
+    const A = Math.PI / 4, R = 0.28;
+    [[1, 1, 0x10b981], [-1, 1, 0x10b981], [1, -1, 0xef4444], [-1, -1, 0xef4444]].forEach(([sx, sz, lc], idx) => {
+        const x = sx * Math.sin(A) * R, z = sz * Math.cos(A) * R;
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, R, 6), mat(0x334155)); arm.rotation.z = Math.PI / 2; arm.rotation.y = (idx === 0 || idx === 3) ? -A : A; arm.position.set(x / 2, 0, z / 2); inner.add(arm);
+        const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.08, 8), mat(0x1e293b)); motor.position.set(x, 0.02, z); inner.add(motor);
+        const rg = new THREE.Group(); rg.position.set(x, 0.05, z);
+        rg.add(new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.003, 0.22), new THREE.MeshStandardMaterial({ color: 0xfdf2f8, transparent: true, opacity: 0.85 })));
+        inner.add(rg); d.rotors.push(rg);
+        const led = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), new THREE.MeshBasicMaterial({ color: lc })); led.position.set(x, -0.02, z); inner.add(led);
+    });
+    inner.scale.setScalar(0.23); g.add(inner);
+    const { group: cage } = createDroneCage(DRONE_CAGE_RADIUS, u.color); g.add(cage);
+    // 號碼牌（一直面向鏡頭）
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    const x = cv.getContext('2d');
+    x.fillStyle = '#' + u.color.toString(16).padStart(6, '0'); x.beginPath(); x.arc(64, 64, 58, 0, Math.PI * 2); x.fill();
+    x.lineWidth = 8; x.strokeStyle = '#fff'; x.stroke();
+    x.fillStyle = '#fff'; x.font = 'bold 76px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(u.id.slice(1), 64, 68);
+    const tex = new THREE.CanvasTexture(cv);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false })); sp.scale.set(0.13, 0.13, 1); sp.renderOrder = 50;
+    u.badge = sp; scene.add(sp);
+    d.visualParts = [inner, cage];
+    g.position.copy(d.position); scene.add(g); d.mesh = g;
+}
+const Units = {
+    list: [],
+    byId(id) { return id === 'main' || !id ? MASTER_UNIT : (this.list.find(u => u.id === id) || null); },
+    label(id) { return id === 'main' || !id ? '主機' : '副機' + String(id).slice(1); },
+    all() { return [MASTER_UNIT].concat(this.list); },
+    place(id, fx, fy, hdg, color) {
+        if (!/^s[1-6]$/.test(id)) throw new UserError('副機編號要是 副機1～副機6');
+        let u = this.byId(id);
+        if (u && !(u.d.position.y <= 0.13)) throw new UserError(`${u.name} 正在飛行，不能重新放置`);
+        if (u) this.remove(id);
+        const col = SLAVE_COLORS[color] || SLAVE_COLORS.red;
+        u = { id, name: this.label(id), d: makeDroneState(), fc: makeFCState(), coll: { flag: false, count: 0, last: null, contact: {}, droneHit: false }, color: col, out: false };
+        u.d.home = { x: fx, y: fy, h: hdg };
+        buildSlaveMesh(u);
+        this.list.push(u);
+        withUnit(u, () => {
+            const w = toWorld(fx, fy);
+            drone.position.set(w.x, ALT_MIN, w.z); drone.velocity.set(0, 0, 0); drone.rotation.set(0, -hdg * Math.PI / 180, 0);
+            drone.motorThrust = 0; drone.flightTime = 0;
+        });
+        this.syncMeshes(0);
+        fleetPanelUpdate();
+        return u;
+    },
+    remove(id) {
+        const k = this.list.findIndex(u => u.id === id); if (k < 0) return;
+        const u = this.list[k];
+        for (const t of Array.from(Prog.tasks)) if (t.kind === 'drone' && t.unit === u.d) { Prog.tasks.delete(t); t.resolve(t.result); }
+        [u.d.mesh, u.badge].forEach(o => { if (!o) return; scene.remove(o); o.traverse(n => { if (n.geometry) n.geometry.dispose(); if (n.material) { if (n.material.map) n.material.map.dispose(); n.material.dispose(); } }); });
+        const E = MOTOR.entities, j = E.indexOf(u.d); if (j >= 0) E.splice(j, 1);
+        this.list.splice(k, 1);
+        fleetPanelUpdate();
+    },
+    clear() { Array.from(this.list).forEach(u => this.remove(u.id)); },
+    // 每個物理子步進：計算每台副機（和主機同一套飛控與物理），再處理無人機互撞
+    step(h) {
+        for (const u of this.list) withUnit(u, () => { MOTOR.apply(drone); fcStep(h); updateDronePhysicsStep(h); taskStep(h); });
+        collideUnits();
+    },
+    syncMeshes(delta) {
+        for (const u of this.list) {
+            const d = u.d; if (!d.mesh) continue;
+            d.mesh.position.copy(d.position);
+            d.mesh.rotation.set(d.currentPitch, d.rotation.y, d.currentRoll, 'YXZ');
+            const spin = d.input.throttle > 0.02 ? 8 + d.input.throttle * 90 : 0;
+            d.rotors.forEach((r, idx) => { r.rotation.y += ((idx === 0 || idx === 3) ? 1 : -1) * spin * delta; });
+            if (u.badge) { u.badge.position.set(d.position.x, d.position.y + 0.2, d.position.z); u.badge.material.opacity = u.out ? 0.45 : 1; }
+        }
+    },
+    // 程式停止：每台副機原地懸停（在地面的不動）
+    holdAll() { for (const u of this.list) withUnit(u, () => { if (!isGrounded()) fcHold(); }); }
+};
+// 無人機互撞：兩個球型護籠重疊就推開，沿連線方向的速度互相交換並衰減（e＝0.4）
+function collideUnits() {
+    const U = Units.all(), r2 = DRONE_CAGE_RADIUS * 2;
+    for (let i = 0; i < U.length; i++) for (let j = i + 1; j < U.length; j++) {
+        const a = U[i], b = U[j], pa = a.d.position, pb = b.d.position;
+        const dx = pb.x - pa.x, dy = pb.y - pa.y, dz = pb.z - pa.z, dist = Math.hypot(dx, dy, dz);
+        const kA = 'uav_' + b.id, kB = 'uav_' + a.id;
+        if (dist >= r2 || dist < 1e-6) { a.coll.contact[kA] = false; b.coll.contact[kB] = false; continue; }
+        const nx = dx / dist, ny = dy / dist, nz = dz / dist, push = (r2 - dist) / 2;
+        pa.x -= nx * push; pa.y -= ny * push; pa.z -= nz * push;
+        pb.x += nx * push; pb.y += ny * push; pb.z += nz * push;
+        const va = a.d.velocity, vb = b.d.velocity;
+        const rel = (vb.x - va.x) * nx + (vb.y - va.y) * ny + (vb.z - va.z) * nz;   // < 0：正在靠近
+        if (rel < 0) {
+            const k = (1 + 0.4) * rel / 2;
+            va.x += k * nx; va.y += k * ny; va.z += k * nz;
+            vb.x -= k * nx; vb.y -= k * ny; vb.z -= k * nz;
+        }
+        const speed = Math.max(0, -rel);
+        [[a, kA, b, [nx, ny, nz]], [b, kB, a, [-nx, -ny, -nz]]].forEach(([u, key, other, n]) => {
+            if (u.coll.contact[key]) return;
+            u.coll.contact[key] = true;
+            u.coll.droneHit = true;
+            if (speed < COLL_MIN_SPEED) return;
+            SURFACES[key] = { name: other.name, n };
+            withUnit(u, () => registerCollision(key, speed));
+        });
+    }
+}
+// 副機撞網出局：自動降落，之後這台的飛行積木都略過
+function unitOut(u, why) {
+    if (u.out) return;
+    u.out = true;
+    withUnit(u, () => {
+        for (const t of Array.from(Prog.tasks)) if (t.kind === 'drone' && t.unit === drone) { Prog.tasks.delete(t); t.resolve(t.result); }
+        fcRelease(); fcHold();
+        drone.autoFlightState = 'landing'; FC.altRamp = { target: ALT_MIN, rate: 0.45 };
+    });
+    log(`🚫 ${u.name} ${why}，出局：自動降落，之後這台的飛行積木都會略過（其他無人機繼續）`, 'err');
+    showSystemNotification(`🚫 ${u.name} 出局（${why}）`, true);
+    fleetPanelUpdate();
+}
+// 畫面左側的群控小清單：每台的高度與狀態
+function fleetPanelUpdate() {
+    const P = document.getElementById('fleetPanel'); if (!P) return;
+    if (!Units.list.length) { P.hidden = true; return; }
+    P.hidden = false;
+    const rows = Units.all().map(u => {
+        const d = u.d, f = toField(d.position.x, d.position.z);
+        const st = u.out ? '出局' : d.position.y > 0.15 ? '飛行' : '地面';
+        const col = '#' + (u.color || 0x3b82f6).toString(16).padStart(6, '0');
+        return `<div class="fl-row${u.out ? ' out' : ''}"><i style="background:${col}"></i><b>${u.name}</b><span>${d.position.y.toFixed(2)} m</span><span>(${f.x.toFixed(1)}, ${f.y.toFixed(1)})</span><span>${st}</span></div>`;
+    });
+    P.innerHTML = '<div class="fl-h">🛸 群控</div>' + rows.join('');
+}
+
 
 // ---------------- 計時器（以模擬時間計算，精準到 0.01 秒）----------------
 //   state：idle 待命、run 計時中、stop 已停止（可再「繼續」）；時間只在 run 時累加
@@ -3415,7 +3602,9 @@ function simStep(delta) {
         EVT.step(h);
         TRACE.step(h);
         taskStep(h);
+        if (Units.list.length) Units.step(h);
     }
+    Units.syncMeshes(delta);
     if (drone.mesh) {
         drone.mesh.position.copy(drone.position);
         drone.mesh.rotation.set(drone.currentPitch, drone.rotation.y, drone.currentRoll, 'YXZ');
@@ -3439,12 +3628,15 @@ class UserError extends Error { }
 //   kind 'drone'：控制無人機飛行（同一時間只有一個；新的飛行指令會接手，先前的提前結束）
 //   kind 'wait' ：等待、條件等待；kind 'image'：等待圖片物件移動／旋轉完成（彼此獨立）
 Prog.tasks = new Set();
-function droneTask() { for (const t of Prog.tasks) if (t.kind === 'drone') return t; return null; }
+function droneTask() { for (const t of Prog.tasks) if (t.kind === 'drone' && t.unit === drone) return t; return null; }
 function anyTask() { return droneTask() || Prog.tasks.values().next().value || null; }
 function taskStep(h) {
     if (!Prog.tasks.size) return;
+    const master = isMasterCtx();
     for (const t of Array.from(Prog.tasks)) {
         if (!Prog.tasks.has(t)) continue;
+        // 每台無人機只推進自己的飛行任務；等待、條件等非飛行任務由主機這一輪處理
+        if (t.kind === 'drone' ? t.unit !== drone : !master) continue;
         t.elapsed += h;
         let done = false;
         try { done = t.update(h); } catch (e) { Prog.tasks.delete(t); t.reject(e); continue; }
@@ -3460,7 +3652,7 @@ function taskStep(h) {
 // 新的飛行指令接手：結束其他正在控制無人機的任務（讓那個腳本繼續往下執行）
 function takeOverDrone(owner, why) {
     for (const t of Array.from(Prog.tasks)) {
-        if (t.kind !== 'drone') continue;
+        if (t.kind !== 'drone' || t.unit !== drone) continue;
         Prog.tasks.delete(t);
         if (t.owner && owner && t.owner !== owner) log(`⚠ ${t.owner.label}的「${t.name}」被${owner.label}的${why || '飛行指令'}取代（兩段程式同時下飛行指令，以後下的為準）`, t.owner.label.startsWith('腳本') && owner.label.startsWith('腳本') ? 'dim' : 'err');
         t.resolve(t.result);
@@ -3504,8 +3696,10 @@ const MANUAL = {
 function runTask(task) {
     if (Prog.abort) return Promise.reject(new StopSignal());
     // 手動介入中：飛行積木等交還後才開始
-    if ((task.kind || 'drone') === 'drone' && MANUAL.active) { const cur = Prog.cur; return MANUAL.wait().then(() => { Prog.cur = cur; return runTask(task); }); }
+    if ((task.kind || 'drone') === 'drone' && MANUAL.active && isMasterCtx()) { const cur = Prog.cur; return MANUAL.wait().then(() => { Prog.cur = cur; return runTask(task); }); }
     task.kind = task.kind || 'drone';
+    if (task.kind === 'drone' && curUnit().out) return Promise.resolve();   // 出局的副機：飛行積木略過
+    task.unit = drone;
     task.owner = Prog.cur || null;
     if (task.kind === 'drone') takeOverDrone(task.owner);
     return new Promise((resolve, reject) => {
@@ -3518,6 +3712,7 @@ function runTask(task) {
 }
 const isGrounded = () => drone.position.y <= 0.13 && drone.targetAltitude <= 0.15;
 function requireAirborne(what) {
+    if (curUnit().out) throw new UnitOutSignal(curUnit().name);
     if (isGrounded() || drone.autoFlightState === 'landing') throw new UserError(`無人機在地面上，無法「${what}」。請先使用「起飛」積木。`);
 }
 function num(v, def) { v = Number(v); return Number.isFinite(v) ? v : def; }
@@ -3584,7 +3779,7 @@ const api = {
 
     // ---------- 起降與高度 ----------
     takeoff(h) {
-        Prog.moved = true;
+        if (isMasterCtx()) Prog.moved = true;
         h = clamp(num(h, 1.5), 0.3, ALT_MAX);
         const grounded = isGrounded();
         return runTask({
@@ -3632,6 +3827,7 @@ const api = {
     // ---------- 起飛位置 ----------
     setStart(x, y, h) {
         if (Prog.abort) throw new StopSignal();
+        if (!isMasterCtx()) throw new UserError('副機的位置請用「放置副機」積木設定（「設定起飛位置」只用在主機）');
         const fx = clamp(num(x, 0), -(FIELD_W / 2 - 0.12), FIELD_W / 2 - 0.12);
         const fy = clamp(num(y, 0), -(FIELD_L / 2 - 0.12), FIELD_L / 2 - 0.12);
         const hd = ((num(h, 0) % 360) + 360) % 360;
@@ -3644,11 +3840,11 @@ const api = {
         }
     },
     async goHome(speed, mode) {
-        const H = Prog.home;
+        const H = drone.home || Prog.home;   // 副機的起飛位置＝放置的位置
         requireAirborne('回到起飛位置');
-        await api.gotoXY(H.x, H.y, speed);
-        await api.face(H.h);
-        if (mode === 'land') await api.land();
+        await this.gotoXY(H.x, H.y, speed);
+        await this.face(H.h);
+        if (mode === 'land') await this.land();
         log(`⌂ 已回到起飛位置 (${H.x.toFixed(2)}, ${H.y.toFixed(2)})`, 'ok');
     },
 
@@ -3762,7 +3958,8 @@ const api = {
     // 持續輸出搖桿量（不等待，馬上往下執行；搭配「等待」或「等待直到」使用）
     stickSet(x, y, yaw, z) {
         if (Prog.abort) throw new StopSignal();
-        if (MANUAL.active) { MANUAL.pendingStick = { stickX: clamp(num(x, 0) / 100, -1, 1), stickY: clamp(num(y, 0) / 100, -1, 1), stickYaw: clamp(num(yaw, 0) / 100, -1, 1), stickZ: clamp(num(z, 0) / 100, -1, 1) }; return; }   // 手動介入中：交還後才生效
+        if (curUnit().out) return;
+        if (MANUAL.active && isMasterCtx()) { MANUAL.pendingStick = { stickX: clamp(num(x, 0) / 100, -1, 1), stickY: clamp(num(y, 0) / 100, -1, 1), stickYaw: clamp(num(yaw, 0) / 100, -1, 1), stickZ: clamp(num(z, 0) / 100, -1, 1) }; return; }   // 手動介入中：交還後才生效
         takeOverDrone(Prog.cur, '搖桿指令');
         if (isGrounded() && (x || y || yaw || z)) throw new UserError('無人機在地面上，請先使用「起飛」積木。');
         FC.goto = null; FC.hMode = 'stick'; FC.altRamp = null; FC.yawTarget = null;
@@ -3771,7 +3968,8 @@ const api = {
     },
     stickRelease() {
         if (Prog.abort) throw new StopSignal();
-        if (MANUAL.active) { MANUAL.pendingStick = { stickX: 0, stickY: 0, stickYaw: 0, stickZ: 0 }; return; }
+        if (curUnit().out) return;
+        if (MANUAL.active && isMasterCtx()) { MANUAL.pendingStick = { stickX: 0, stickY: 0, stickYaw: 0, stickZ: 0 }; return; }
         takeOverDrone(Prog.cur, '放開搖桿');
         FC.goto = null; FC.hMode = 'stick'; FC.stickX = FC.stickY = FC.stickYaw = FC.stickZ = 0; FC.yawTarget = null;
     },
@@ -3971,6 +4169,23 @@ const api = {
     imagePassed(name) { const it = ImageObjects.get(name); return !!(it && it.passCount > 0); },
     imagePassCount(name) { const it = ImageObjects.get(name); return it ? it.passCount : 0; },
     flightStateIs(st) { return EVT.state() === st; },
+    fleetPlace(id, x, y, hdg, color) {
+        if (Prog.abort) throw new StopSignal();
+        const fx = clamp(num(x, 0), -(FIELD_W / 2 - 0.12), FIELD_W / 2 - 0.12), fy = clamp(num(y, 0), -(FIELD_L / 2 - 0.12), FIELD_L / 2 - 0.12);
+        const hd = ((num(hdg, 0) % 360) + 360) % 360;
+        const u = Units.place(id, fx, fy, hd, color);
+        log(`🛸 放置${u.name}：(${fx.toFixed(2)}, ${fy.toFixed(2)})，機頭朝 ${Math.round(hd)}°`, 'info');
+    },
+    fleetValue(id, k) {
+        const u = Units.byId(id); if (!u) return -1;
+        return withUnit(u, () => api.sensor(k));
+    },
+    fleetDist(a, b) {
+        const A = Units.byId(a), B = Units.byId(b); if (!A || !B) return -1;
+        return +A.d.position.distanceTo(B.d.position).toFixed(3);
+    },
+    fleetOut(id) { const u = Units.byId(id); return !!(u && u.out); },
+    fleetHit() { return !!COLL.droneHit; },
     manualCtrl(mode) {
         if (Prog.abort) throw new StopSignal();
         if (mode === 'open') {
@@ -4047,7 +4262,7 @@ const api = {
 
     // ---------- 碰撞 ----------
     collided() { return COLL.flag; },
-    collClear() { if (Prog.abort) throw new StopSignal(); COLL.flag = false; },
+    collClear() { if (Prog.abort) throw new StopSignal(); COLL.flag = false; COLL.droneHit = false; },
     collInfo(k) {
         const L = COLL.last;
         if (k === 'COUNT') return COLL.count;
@@ -4165,6 +4380,7 @@ let ws = null;
 // COCO 80 類物件下拉選單（YOLO 內建模型與 SSD 共用）
 const COCO_OPTS = [['person（人）', 'person'], ['bicycle（腳踏車）', 'bicycle'], ['car（汽車）', 'car'], ['motorcycle（機車）', 'motorcycle'], ['airplane（飛機）', 'airplane'], ['bus（公車）', 'bus'], ['train（火車）', 'train'], ['truck（卡車）', 'truck'], ['boat（船）', 'boat'], ['traffic light（紅綠燈）', 'traffic light'], ['fire hydrant（消防栓）', 'fire hydrant'], ['stop sign（停車標誌）', 'stop sign'], ['parking meter（停車計費器）', 'parking meter'], ['bench（長椅）', 'bench'], ['bird（鳥）', 'bird'], ['cat（貓）', 'cat'], ['dog（狗）', 'dog'], ['horse（馬）', 'horse'], ['sheep（羊）', 'sheep'], ['cow（牛）', 'cow'], ['elephant（大象）', 'elephant'], ['bear（熊）', 'bear'], ['zebra（斑馬）', 'zebra'], ['giraffe（長頸鹿）', 'giraffe'], ['backpack（背包）', 'backpack'], ['umbrella（雨傘）', 'umbrella'], ['handbag（手提包）', 'handbag'], ['tie（領帶）', 'tie'], ['suitcase（行李箱）', 'suitcase'], ['frisbee（飛盤）', 'frisbee'], ['skis（滑雪板）', 'skis'], ['snowboard（單板滑雪板）', 'snowboard'], ['sports ball（球）', 'sports ball'], ['kite（風箏）', 'kite'], ['baseball bat（棒球棒）', 'baseball bat'], ['baseball glove（棒球手套）', 'baseball glove'], ['skateboard（滑板）', 'skateboard'], ['surfboard（衝浪板）', 'surfboard'], ['tennis racket（網球拍）', 'tennis racket'], ['bottle（瓶子）', 'bottle'], ['wine glass（酒杯）', 'wine glass'], ['cup（杯子）', 'cup'], ['fork（叉子）', 'fork'], ['knife（刀子）', 'knife'], ['spoon（湯匙）', 'spoon'], ['bowl（碗）', 'bowl'], ['banana（香蕉）', 'banana'], ['apple（蘋果）', 'apple'], ['sandwich（三明治）', 'sandwich'], ['orange（柳橙）', 'orange'], ['broccoli（花椰菜）', 'broccoli'], ['carrot（紅蘿蔔）', 'carrot'], ['hot dog（熱狗）', 'hot dog'], ['pizza（披薩）', 'pizza'], ['donut（甜甜圈）', 'donut'], ['cake（蛋糕）', 'cake'], ['chair（椅子）', 'chair'], ['couch（沙發）', 'couch'], ['potted plant（盆栽）', 'potted plant'], ['bed（床）', 'bed'], ['dining table（餐桌）', 'dining table'], ['toilet（馬桶）', 'toilet'], ['tv（電視）', 'tv'], ['laptop（筆電）', 'laptop'], ['mouse（滑鼠）', 'mouse'], ['remote（遙控器）', 'remote'], ['keyboard（鍵盤）', 'keyboard'], ['cell phone（手機）', 'cell phone'], ['microwave（微波爐）', 'microwave'], ['oven（烤箱）', 'oven'], ['toaster（烤麵包機）', 'toaster'], ['sink（水槽）', 'sink'], ['refrigerator（冰箱）', 'refrigerator'], ['book（書）', 'book'], ['clock（時鐘）', 'clock'], ['vase（花瓶）', 'vase'], ['scissors（剪刀）', 'scissors'], ['teddy bear（泰迪熊）', 'teddy bear'], ['hair drier（吹風機）', 'hair drier'], ['toothbrush（牙刷）', 'toothbrush']];
 const C_SSD = '#ea580c';
+const C_FLEET = '#0d9488';
 const C_FLY = '#ec4899', C_MOVE = '#8b5cf6', C_STICK = '#0ea5e9', C_SENSE = '#14b8a6', C_SET = '#f59e0b', C_COLL = '#e11d48', C_AI = '#6366f1', C_YOLO = '#0891b2', C_OBJ = '#a16207';
 const DIRS_H = [['前', 'F'], ['後', 'B'], ['左', 'L'], ['右', 'R'], ['上', 'U'], ['下', 'D']];
 
@@ -4180,7 +4396,12 @@ function defineBlocks() {
         { type: 'screen_full', message0: '🖥 球場畫面 %1', args0: [{ type: 'field_dropdown', name: 'MODE', options: [['全螢幕', 'on'], ['還原', 'off']] }], previousStatement: null, nextStatement: null, colour: '#64748b', tooltip: '把 3D 球場畫面切換成全螢幕或還原（隨時可按 Esc 還原）。瀏覽器只允許「剛按下執行」的幾秒內進入真正全螢幕，所以建議放在程式最前面；太晚呼叫時會改成鋪滿瀏覽器視窗' },
         { type: 'manual_ctrl', message0: '🎮 手動操控 %1', args0: [{ type: 'field_dropdown', name: 'MODE', options: [['開放（可隨時用鍵盤／控制板介入）', 'open'], ['鎖定（只由程式控制）', 'lock']] }], previousStatement: null, nextStatement: null, colour: '#e11d74', tooltip: '開放後，程式執行中也能用鍵盤或控制板飛：一按就「手動介入」，正在執行的飛行積木結束、之後的飛行積木先等待（非飛行積木照常執行）；放開按鍵 1.5 秒後自動交還程式，從下一個飛行積木繼續。適合自主飛行時人工救援，或寫鍵盤闖關遊戲（遊戲規則用迴圈一直檢查）' },
         { type: 'manual_is', message0: '正在手動介入？', output: 'Boolean', colour: '#e11d74', tooltip: '手動操控開放時，有人正在用鍵盤或控制板飛（還沒交還程式）就是「真」' },
-        { type: 'program_start', message0: '▶ 按下「執行程式」時', nextStatement: null, colour: '#e11d74', extensions: ['hat_cap'], tooltip: '程式從這裡開始往下執行。可以放好幾個，每個都是一個獨立的腳本，按下執行後同時開始（例如一個讓人物移動、一個讓無人機追蹤）。變數各腳本共用；兩個腳本都下飛行指令時，以後下的為準' },
+        { type: 'fleet_place', message0: '🛸 放置 %1 位置 X %2 Y %3 機頭朝向 %4 度 顏色 %5', args0: [{ type: 'field_dropdown', name: 'UNIT', options: Array.from({ length: 6 }, (_, i) => ['副機' + (i + 1), 's' + (i + 1)]) }, { type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'HDG', check: 'Number' }, { type: 'field_dropdown', name: 'COLOR', options: [['紅色', 'red'], ['橘色', 'orange'], ['黃色', 'yellow'], ['綠色', 'green'], ['青色', 'cyan'], ['紫色', 'purple']] }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_FLEET, tooltip: '把副機放到場上（地面）。副機只能用積木控制：在「▶ 按下執行程式時」的下拉選「控制副機 N」，那個腳本裡的飛行積木就會控制這台。每次執行程式前會清空所有副機' },
+        { type: 'fleet_value', message0: '%1 的 %2', args0: [{ type: 'field_dropdown', name: 'UNIT', options: [['主機', 'main']].concat(Array.from({ length: 6 }, (_, i) => ['副機' + (i + 1), 's' + (i + 1)])) }, { type: 'field_dropdown', name: 'K', options: [['位置 X', 'FX'], ['位置 Y', 'FY'], ['高度', 'ALT'], ['航向', 'HEADING'], ['速度', 'SPEED']] }], output: 'Number', colour: C_FLEET, tooltip: '讀任何一台無人機的位置、高度、航向或速度（還沒放置的副機回傳 -1）。常用來跟隨或保持隊形' },
+        { type: 'fleet_dist', message0: '%1 與 %2 的距離', args0: [{ type: 'field_dropdown', name: 'A', options: [['主機', 'main']].concat(Array.from({ length: 6 }, (_, i) => ['副機' + (i + 1), 's' + (i + 1)])) }, { type: 'field_dropdown', name: 'B', options: [['副機1', 's1'], ['主機', 'main']].concat(Array.from({ length: 5 }, (_, i) => ['副機' + (i + 2), 's' + (i + 2)])) }], output: 'Number', colour: C_FLEET, tooltip: '兩台無人機中心的直線距離（公尺）。兩台的護籠都是直徑 0.2 公尺，距離小於 0.2 就會相撞' },
+        { type: 'fleet_out', message0: '%1 已出局？', args0: [{ type: 'field_dropdown', name: 'UNIT', options: Array.from({ length: 6 }, (_, i) => ['副機' + (i + 1), 's' + (i + 1)]) }], output: 'Boolean', colour: C_FLEET, tooltip: '副機撞到網子就出局（自動降落，之後的飛行積木都略過）' },
+        { type: 'fleet_hit', message0: '碰撞到其他無人機？', output: 'Boolean', colour: C_FLEET, tooltip: '這個腳本控制的無人機，有沒有和其他無人機相撞（「清除碰撞紀錄」會重設）' },
+        { type: 'program_start', message0: '▶ 按下「執行程式」時 %1', args0: [{ type: 'field_dropdown', name: 'UNIT', options: [['控制主機', 'main']].concat(Array.from({ length: 6 }, (_, i) => ['控制副機' + (i + 1), 's' + (i + 1)])) }], nextStatement: null, colour: '#e11d74', extensions: ['hat_cap'], tooltip: '程式從這裡開始往下執行。可以放好幾個，每個都是一個獨立的腳本，按下執行後同時開始（例如一個讓人物移動、一個讓無人機追蹤）。變數各腳本共用；兩個腳本都下飛行指令時，以後下的為準' },
         // 起降
         { type: 'set_start', message0: '設定起飛位置 X %1 Y %2 機頭航向 %3 度', args0: [{ type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'H', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_FLY, tooltip: '放在程式最前面：按下執行時無人機會放到這個位置的地面上。沒有這個積木時，預設從場地中央 (0, 0)、機頭朝北開始。這裡也是「回到起飛位置」的目的地。場地 X：-1.5（西）～1.5（東），Y：-3（南）～3（北）' },
         { type: 'go_home', message0: '回到起飛位置 速度 %1 m/s 然後 %2', args0: [{ type: 'input_value', name: 'SPEED', check: 'Number' }, { type: 'field_dropdown', name: 'MODE', options: [['降落', 'land'], ['懸停', 'hover']] }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_FLY, tooltip: '直線飛回起飛位置上空（預判慣性煞停），轉回起飛時的機頭方向，再降落或懸停' },
@@ -4449,6 +4670,11 @@ function defineGenerators() {
     const q = s => JSON.stringify(s);
     const F = JS.forBlock;
     F.program_start = () => '';
+    F.fleet_place = b => `api.fleetPlace('${b.getFieldValue('UNIT')}', ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'HDG', 0)}, '${b.getFieldValue('COLOR')}');\n`;
+    F.fleet_value = b => [`api.fleetValue('${b.getFieldValue('UNIT')}', '${b.getFieldValue('K')}')`, O.FUNCTION_CALL];
+    F.fleet_dist = b => [`api.fleetDist('${b.getFieldValue('A')}', '${b.getFieldValue('B')}')`, O.FUNCTION_CALL];
+    F.fleet_out = b => [`api.fleetOut('${b.getFieldValue('UNIT')}')`, O.FUNCTION_CALL];
+    F.fleet_hit = () => ['api.fleetHit()', O.FUNCTION_CALL];
     F.event_takeoff = () => '';
     F.event_landed = () => '';
     F.trace_mark = b => `api.traceMark(${tv(b, 'TEXT', "''")});\n`;
@@ -4708,6 +4934,13 @@ const TOOLBOX = {
             { kind: 'block', type: 'screen_full', fields: { MODE: 'on' } },
             { kind: 'block', type: 'screen_full', fields: { MODE: 'off' } },
             { kind: 'block', type: 'trace_mark', inputs: { TEXT: TXT('開始衝刺') } }
+        ] },
+        { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_FLEET}', categorystyle: 'drone_fleet_category', contents: [
+            { kind: 'block', type: 'fleet_place', fields: { UNIT: 's1', COLOR: 'red' }, inputs: { X: NUM(-1), Y: NUM(-2), HDG: NUM(0) } },
+            { kind: 'block', type: 'fleet_value', fields: { UNIT: 's1', K: 'FX' } },
+            { kind: 'block', type: 'fleet_dist', fields: { A: 'main', B: 's1' } },
+            { kind: 'block', type: 'fleet_out', fields: { UNIT: 's1' } },
+            { kind: 'block', type: 'fleet_hit' }
         ] },
         { kind: 'CATEGORY', name: '%{BKY_CATLOGIC}', categorystyle: 'logic_category', contents: [
             { kind: 'block', type: 'controls_if' }, { kind: 'block', type: 'logic_compare' }, { kind: 'block', type: 'logic_operation' },
@@ -5454,6 +5687,51 @@ const EXAMPLES = {
             ] })
         ], 24, 560);
         return { blocks: { languageVersion: 0, blocks: [main, watch, crash] } };
+    } },
+    fleet: { name: '26. 多機群控：主機帶隊、副機1 同步航點、副機2 跟隨主機（三角形編隊）', indoor: 'basic', prog: () => {
+        // 三個腳本同時開始：每個「▶ 按下執行程式時」用下拉選單選擇控制哪一台
+        const FV = (u, k) => B('fleet_value', { UNIT: u, K: k });
+        const ADD = (a, b) => B('math_arithmetic', { OP: 'ADD' }, { A: a, B: b });
+        const SUB = (a, b) => B('math_arithmetic', { OP: 'MINUS' }, { A: a, B: b });
+        const ABS = x => B('math_single', { OP: 'ABS' }, { NUM: x });
+        const top = (unit, list, x, y) => { const f = chain([B('program_start', { UNIT: unit })].concat(list)); f.x = x; f.y = y; return f; };
+        const main = top('main', [
+            B('set_start', {}, { X: 0, Y: -1.4, H: 0 }),
+            B('fleet_place', { UNIT: 's1', COLOR: 'red' }, { X: -0.6, Y: -2.0, HDG: 0 }),
+            B('fleet_place', { UNIT: 's2', COLOR: 'green' }, { X: 0.6, Y: -2.0, HDG: 0 }),
+            B('drone_takeoff', {}, { H: 1.2 }),
+            B('drone_hover', {}, { SEC: 1 }),
+            B('move_to_xy', {}, { X: 0, Y: 0.2, SPEED: 0.3 }),
+            B('move_to_xy', {}, { X: 0, Y: 1.4, SPEED: 0.3 }),
+            B('drone_hover', {}, { SEC: 1 }),
+            B('drone_land'),
+            B('drone_say', {}, { TEXT: '主機降落：編隊飛行完成' })
+        ], 24, 24);
+        // 副機1：和主機用同一組航點，只是 X、Y 各偏移 -0.6（左後方）
+        const s1 = top('s1', [
+            B('drone_takeoff', {}, { H: 1.0 }),
+            B('drone_hover', {}, { SEC: 1 }),
+            B('move_to_xy', {}, { X: -0.6, Y: -0.4, SPEED: 0.3 }),
+            B('move_to_xy', {}, { X: -0.6, Y: 0.8, SPEED: 0.3 }),
+            B('drone_hover', {}, { SEC: 1 }),
+            B('drone_land')
+        ], 24, 470);
+        // 副機2：不知道航點，一直讀主機的位置，飛到主機右後方 (＋0.6, －0.6)
+        const s2 = top('s2', [
+            B('drone_takeoff', {}, { H: 1.0 }),
+            B('wait_until', {}, { COND: CMP('GT', FV('main', 'ALT'), 1.0) }),
+            B('controls_whileUntil', { MODE: 'UNTIL' }, {
+                BOOL: CMP('LT', FV('main', 'ALT'), 0.5),
+                DO: [B('controls_if', {}, {
+                    // 離目標點（主機右後方）超過 0.2 公尺才飛過去，否則懸停一下再看
+                    IF0: CMP('GT', ADD(ABS(SUB(ADD(FV('main', 'FX'), 0.6), FV('s2', 'FX'))), ABS(SUB(SUB(FV('main', 'FY'), 0.6), FV('s2', 'FY')))), 0.2),
+                    DO0: [B('move_to_xy', {}, { X: ADD(FV('main', 'FX'), 0.6), Y: SUB(FV('main', 'FY'), 0.6), SPEED: 0.5 })],
+                    ELSE: [B('drone_hover', {}, { SEC: 0.3 })]
+                })]
+            }),
+            B('drone_land')
+        ], 24, 760);
+        return { blocks: { languageVersion: 0, blocks: [main, s1, s2] } };
     } }
 };
 // text_join 的輸入數量要寫在 extraState（依 ADD0、ADD1… 的個數）
@@ -5480,13 +5758,13 @@ const STORE_KEY = 'droneSoccerBlockly.v1';
 // 工具箱分類名稱：連續工具箱用訊息代號對應分類與捲動位置
 const CATEGORY_MSG = {
     CAT_DRONE_FLY: '起降與姿態', CAT_DRONE_MOVE: '移動', CAT_DRONE_STICK: '搖桿', CAT_DRONE_SENSE: '感測',
-    CAT_DRONE_YOLO: 'AI YOLO', CAT_DRONE_SSD: 'AI SSD', CAT_DRONE_TM: 'AI TM', CAT_DRONE_OBJECT: '圖片物件', CAT_DRONE_COLL: '碰撞', CAT_DRONE_SET: '設定',
+    CAT_DRONE_YOLO: 'AI YOLO', CAT_DRONE_SSD: 'AI SSD', CAT_DRONE_TM: 'AI TM', CAT_DRONE_OBJECT: '圖片物件', CAT_DRONE_COLL: '碰撞', CAT_DRONE_SET: '設定', CAT_DRONE_FLEET: '群控',
     CATLOGIC: '邏輯', CATLOOPS: '迴圈', CATMATH: '數學', CATTEXT: '文字', CATLISTS: '清單', CATVARIABLES: '變數', CATFUNCTIONS: '函式', CATAUTOCLOSE: '自動關閉'
 };
 const CATEGORY_STYLES = {
     drone_fly_category: { colour: C_FLY }, drone_move_category: { colour: C_MOVE }, drone_stick_category: { colour: C_STICK },
     drone_sense_category: { colour: C_SENSE }, drone_yolo_category: { colour: C_YOLO }, drone_ssd_category: { colour: C_SSD }, drone_tm_category: { colour: C_AI },
-    drone_object_category: { colour: C_OBJ }, drone_coll_category: { colour: C_COLL }, drone_set_category: { colour: C_SET },
+    drone_object_category: { colour: C_OBJ }, drone_coll_category: { colour: C_COLL }, drone_set_category: { colour: C_SET }, drone_fleet_category: { colour: C_FLEET },
     element_category: { colour: '#94a3b8' }
 };
 function initBlockly() {
@@ -5656,7 +5934,8 @@ function generateCode() {
     starts.forEach(st => {
         let c = JS.blockToCode(st);
         if (Array.isArray(c)) c = c[0];
-        body += '__scripts.push(async (api) => {\n' + c + '});\n';
+        const unit = st.getFieldValue('UNIT') || 'main';
+        body += '__scripts.push({ unit: ' + JSON.stringify(unit) + ', fn: async (api) => {\n' + c + '} });\n';
     });
     body += 'const __events = [];\n';
     evts.forEach(st => {
@@ -5668,8 +5947,11 @@ function generateCode() {
     return JS.finish(body);
 }
 // 每個腳本有自己的 api 代理：記錄自己正在執行的積木（各自高亮），呼叫任何指令時標記是哪個腳本下的
-function makeScriptApi(idx, label) {
-    const ctx = { idx, cur: null, label: label || ('腳本 ' + (idx + 1)), gen: Prog.gen };
+// 只有主機有鏡頭與 AI：副機的腳本用到這些積木就提示
+const MASTER_ONLY_API = new Set(['tmClassify', 'yoloDetect', 'ssdDetect', 'snapshot', 'manualCtrl']);
+function makeScriptApi(idx, label, unitId) {
+    const ctx = { idx, cur: null, label: label || ('腳本 ' + (idx + 1)), gen: Prog.gen, unitId: unitId || 'main' };
+    const unitOf = () => ctx.unitId === 'main' ? MASTER_UNIT : Units.byId(ctx.unitId);
     return new Proxy(api, {
         get(t, k) {
             if (k === 'hl') return async (id) => {
@@ -5681,7 +5963,18 @@ function makeScriptApi(idx, label) {
                 Prog.cur = ctx;
             };
             const v = t[k];
-            if (typeof v === 'function') return function (...a) { Prog.cur = ctx; return v.apply(t, a); };
+            if (typeof v === 'function') return function (...a) {
+                Prog.cur = ctx;
+                if (ctx.unitId === 'main') return v.apply(this, a);
+                const u = unitOf();
+                if (!u) throw new UserError(`${Units.label(ctx.unitId)} 還沒放置：請先用「放置副機」積木把它放到場上`);
+                if (MASTER_ONLY_API.has(k)) throw new UserError(`${u.name} 沒有鏡頭與 AI 辨識，「${k}」只能在控制主機的腳本使用`);
+                // 在這台副機的狀態下執行（飛行指令、感測值都是這一台的）
+                try {
+                    const r = withUnit(u, () => v.apply(this, a));
+                    return r && typeof r.then === 'function' ? r.catch(e => { if (e && e.isUnitOut) return; throw e; }) : r;
+                } catch (e) { if (e && e.isUnitOut) return; throw e; }
+            };
             return v;
         }
     });
@@ -5719,8 +6012,10 @@ async function runProgram() {
     const t0 = Prog.simTime;
     try {
         const AsyncFunction = Object.getPrototypeOf(async function () { }).constructor;
+        Units.clear();   // 副機由程式放置：每次執行前清空
         const built = await new AsyncFunction('api', code)(api);
-        const scripts = built.scripts;
+        const scripts = built.scripts.map(s => s.fn);
+        const scriptUnits = built.scripts.map(s => s.unit);
         const H = { takeoff: [], landed: [] };
         built.events.forEach((e, i) => H[e.kind].push({ fn: e.fn, idx: scripts.length + i, label: (e.kind === 'takeoff' ? '「當無人機起飛時」' : '「當無人機降落停機後」') + (built.events.filter(x => x.kind === e.kind).length > 1 ? '（' + (H[e.kind].length + 1) + '）' : '') }));
         Prog.evtErr = null;
@@ -5730,7 +6025,17 @@ async function runProgram() {
         if (EVT.has()) log(`▶ 起降事件已啟用：${H.takeoff.length ? '🛫 起飛時' : ''}${H.takeoff.length && H.landed.length ? '、' : ''}${H.landed.length ? '🛬 降落停機後' : ''}`, 'info');
         // 所有腳本同時開始；任一腳本出錯或被停止，其他腳本也一起停止
         let firstErr = null;
-        await Promise.all(scripts.map((fn, i) => fn(makeScriptApi(i)).catch(e => {
+        // 控制副機的腳本：等那台副機被「放置副機」放到場上再開始（最多等 3 秒模擬時間）
+        const waitUnit = async (id) => {
+            if (id === 'main') return;
+            const t0 = Prog.simTime;
+            while (!Units.byId(id)) {
+                if (Prog.abort) throw new StopSignal();
+                if (Prog.simTime - t0 > 3) throw new UserError(`${Units.label(id)} 還沒放置：請先用「放置副機」積木把它放到場上`);
+                await api.frame();
+            }
+        };
+        await Promise.all(scripts.map((fn, i) => waitUnit(scriptUnits[i]).then(() => fn(makeScriptApi(i, scriptUnits[i] === 'main' ? null : `腳本 ${i + 1}（${Units.label(scriptUnits[i])}）`, scriptUnits[i]))).catch(e => {
             if (!firstErr) { firstErr = e; if (!Prog.abort) { Prog.abort = true; cancelAllTasks(); } }
         })));
         if (firstErr) throw firstErr;
@@ -5783,6 +6088,7 @@ function stopProgram(reason) {
     Prog.abort = true;
     cancelAllTasks();
     if (!isGrounded()) fcHold();
+    Units.holdAll();
     if (reason) log(reason, 'err');
 }
 function setRunUI(on) {
@@ -5802,6 +6108,7 @@ function setRunUI(on) {
 
 const logBox = document.getElementById('logBox');
 function log(msg, kind) {
+    if (!isMasterCtx() && !/^\[副機/.test(msg) && !/^[💥🚫]/.test(msg)) msg = `[${curUnit().name}] ` + msg;
     const d = document.createElement('div');
     const t = Prog.simTime.toFixed(1).padStart(6, ' ');
     d.textContent = `[${t}s] ${msg}`;
@@ -6642,7 +6949,8 @@ function showFailDialog(f) {
 function hideFailDialog() { const d = $('failDialog'); if (d) d.hidden = true; }
 
 let notifyTimer = null;
-function showSystemNotification(text) {
+function showSystemNotification(text, force) {
+    if (!force && !isMasterCtx()) return;   // 副機的一般提示不搶主畫面（只寫在訊息區）
     const n = $('notify');
     n.textContent = text;
     n.classList.add('show');
@@ -6941,6 +7249,7 @@ function placeDrone(fx, fy, hdg) {
 }
 function resetGame() {
     stopProgram();
+    Units.clear();
     placeDrone(HOME_DEFAULT.x, HOME_DEFAULT.y, HOME_DEFAULT.h);
     showSystemNotification('已重置：無人機停在場地中央，機頭朝北');
     log('↺ 重置無人機', 'dim');
@@ -6963,7 +7272,7 @@ const TRACE = (function () {
     function begin(type, label) {
         if (S.cur) end();
         S.seq++;
-        S.cur = { id: S.seq, type, label: label || (type === 'program' ? '程式' : '手飛'), scene: sceneName(), started: new Date(), t0: Prog.simTime, samples: [], events: [], pendingEv: [] };
+        S.cur = { id: S.seq, type, label: label || (type === 'program' ? '程式' : '手飛'), scene: sceneName(), started: new Date(), t0: Prog.simTime, samples: [], events: [], pendingEv: [], unitRows: [], unitPending: {} };
         S.acc = 1 / HZ;   // 立刻記第一筆
         S.runs.push(S.cur); while (S.runs.length > MAX_RUNS) { const old = S.runs.shift(); removeLine(old.id); if (S.A === old.id) S.A = null; if (S.B === old.id) S.B = null; }
         S.A = S.cur.id;
@@ -6983,6 +7292,22 @@ const TRACE = (function () {
         const r = S.cur; if (!r) return;
         const e = { t: r3(Prog.simTime - r.t0), kind, text: String(text || '') };
         r.events.push(e); r.pendingEv.push(kind + (text ? ':' + text : ''));
+    }
+    // 副機的事件（碰撞、出局）：記在那台副機的下一筆資料
+    function unitEvent(U, text) { const r = S.cur; if (!r) return; (r.unitPending[U.id] = r.unitPending[U.id] || []).push(text); }
+    // 副機也一起取樣（分析面板只看主機；CSV 的 drone_id 欄分辨是哪一台）
+    function sampleUnits(r) {
+        for (const u of Units.list) withUnit(u, () => {
+            const f = toField(drone.position.x, drone.position.z);
+            let hd = (-drone.rotation.y * 180 / Math.PI) % 360; if (hd < 0) hd += 360;
+            const vx = -drone.velocity.x, vy = drone.velocity.z, vz = drone.velocity.y, task = droneTask();
+            r.unitRows.push({ uid: u.id, t: r3(Prog.simTime - r.t0), x: r3(f.x), y: r3(f.y), alt: r3(drone.position.y), hd: Math.round(hd * 10) / 10,
+                vx: r3(vx), vy: r3(vy), vz: r3(vz), sp: r3(Math.hypot(vx, vy, vz)),
+                pitch: Math.round(drone.currentPitch * 1800 / Math.PI) / 10, roll: Math.round(drone.currentRoll * 1800 / Math.PI) / 10,
+                thr: r3(drone.input.throttle || 0), sx: r3(FC.stickX || 0), sy: r3(FC.stickY || 0), syaw: r3(FC.stickYaw || 0), sz: r3(FC.stickZ || 0),
+                ctl: u.out ? 'out' : 'program', task: task ? String(task.name || '') : '', ev: (r.unitPending[u.id] || []).join('|') });
+            r.unitPending[u.id] = [];
+        });
     }
     function control() {
         if (!Prog.running) return 'manual';
@@ -7005,6 +7330,7 @@ const TRACE = (function () {
             ctl: control(), task: task ? String(task.name || '') : '', ev: r.pendingEv.join('|')
         });
         r.pendingEv = [];
+        if (Units.list.length && r.unitRows.length < MAX_SAMPLES * 3) sampleUnits(r);
         if (S.live) pushLive(r.samples[r.samples.length - 1]);
         void force;
     }
@@ -7156,11 +7482,13 @@ const TRACE = (function () {
         return out;
     }
     // ---------- CSV ----------
-    const COLS = ['run_id', 'run_type', 'scene', 't', 'x', 'y', 'alt', 'heading', 'vx', 'vy', 'vz', 'speed', 'pitch', 'roll', 'throttle', 'stick_roll', 'stick_pitch', 'stick_yaw', 'stick_throttle', 'control', 'task', 'event'];
+    const COLS = ['run_id', 'run_type', 'scene', 'drone_id', 't', 'x', 'y', 'alt', 'heading', 'vx', 'vy', 'vz', 'speed', 'pitch', 'roll', 'throttle', 'stick_roll', 'stick_pitch', 'stick_yaw', 'stick_throttle', 'control', 'task', 'event'];
     const esc = v => { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     function csvOf(runs) {
         const lines = [COLS.join(',')];
-        runs.forEach(r => r.samples.forEach(p => lines.push([r.id, r.type, r.scene, p.t, p.x, p.y, p.alt, p.hd, p.vx, p.vy, p.vz, p.sp, p.pitch, p.roll, p.thr, p.sx, p.sy, p.syaw, p.sz, p.ctl, p.task, p.ev].map(esc).join(','))));
+        const row = (r, uid, p) => [r.id, r.type, r.scene, uid, p.t, p.x, p.y, p.alt, p.hd, p.vx, p.vy, p.vz, p.sp, p.pitch, p.roll, p.thr, p.sx, p.sy, p.syaw, p.sz, p.ctl, p.task, p.ev].map(esc).join(',');
+        runs.forEach(r => { r.samples.forEach(p => lines.push(row(r, 'main', p))); (r.unitRows || []).forEach(p => lines.push(row(r, p.uid, p))); });
+        if (false) runs.forEach(r => r.samples.forEach(p => lines.push([r.id, r.type, r.scene, p.t, p.x, p.y, p.alt, p.hd, p.vx, p.vy, p.vz, p.sp, p.pitch, p.roll, p.thr, p.sx, p.sy, p.syaw, p.sz, p.ctl, p.task, p.ev].map(esc).join(','))));
         return '﻿' + lines.join('\n') + '\n';   // BOM：Excel 打開中文不會亂碼
     }
     function segCsv(run) {
@@ -7256,7 +7584,7 @@ const TRACE = (function () {
         $t('trClear').addEventListener('click', () => { if (!confirm('清除所有軌跡紀錄？')) return; Array.from(S.lines.keys()).forEach(removeLine); S.runs = S.runs.filter(r => r === S.cur); S.A = S.cur ? S.cur.id : null; S.B = null; renderPanel(); });
         setInterval(() => { if (S.cur && !$t('tracePanel').hidden) renderPanel(); }, 1500);
     }
-    return { begin, end, event, step, bind, renderPanel, redraw, get cur() { return S.cur; }, _s: S, summary, segmentsOf, csvOf };
+    return { begin, end, event, unitEvent, step, bind, renderPanel, redraw, get cur() { return S.cur; }, _s: S, summary, segmentsOf, csvOf };
 })();
 
 // ---- 球場畫面全螢幕：按鈕、積木都可以切換；按 Esc 還原 ----
@@ -7352,6 +7680,7 @@ function bindUIEvents() {
     $('btnCam').addEventListener('click', cycleCameraMode);
     $('btnFull').addEventListener('click', () => setFullscreen(!isFullscreen()));
     TRACE.bind();
+    setInterval(() => { if (Units.list.length) fleetPanelUpdate(); }, 300);
     $('btnFsRun').addEventListener('click', () => $('btnRun').click());
     $('btnFsStop').addEventListener('click', () => $('btnStop').click());
     document.addEventListener('fullscreenchange', fullscreenUI);

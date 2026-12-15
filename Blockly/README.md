@@ -329,5 +329,17 @@ DroneScenes.registerIndoor({
 - **自動記錄**：每次「執行程式」一筆；沒有執行程式時，手飛從起飛（離地 0.15 m）到停機（停穩 0.5 秒）一筆。每秒 20 筆，保留最近 12 筆（只在記憶體，重新整理就清空，請匯出保存）。
 - **「〰 軌跡」面板**：紀錄清單（選 A 分析、勾 B 比較）、速度曲線、總計（總時間、距離、最高速度、停頓、手動時間、碰撞）、分段比較（起飛→每次穿越→停機）、自動改進建議（最慢的分段與原因：停頓、繞路、速度、碰撞）。
 - **3D 軌跡**：顏色＝速度（藍慢→紅快）或控制來源（藍程式／橘手動）；綠點穿越、紅點碰撞、紫點標記；B 畫成紫色。
-- **匯出 CSV**（UTF-8 含 BOM）：逐筆資料 `run_id, run_type, scene, t, x, y, alt, heading, vx, vy, vz, speed, pitch, roll, throttle, stick_roll, stick_pitch, stick_yaw, stick_throttle, control, task, event`；分段統計 `segment, name, time_s, path_m, straight_m, avg_speed, max_speed, pause_s, manual_s, collisions`；或全部紀錄合併。狀態＋操作的欄位可直接當模仿學習的訓練資料。
+- **匯出 CSV**（UTF-8 含 BOM）：逐筆資料 `run_id, run_type, scene, drone_id, t, x, y, alt, heading, vx, vy, vz, speed, pitch, roll, throttle, stick_roll, stick_pitch, stick_yaw, stick_throttle, control, task, event`；分段統計 `segment, name, time_s, path_m, straight_m, avg_speed, max_speed, pause_s, manual_s, collisions`；或全部紀錄合併。狀態＋操作的欄位可直接當模仿學習的訓練資料。`drone_id` 為 `main`（主機）或 `s1`～`s6`（副機）；副機也會記錄在逐筆資料中，但面板的分析、分段與建議只針對主機。
 - 積木「📈 軌跡標記 (文字)」（設定類）：在紀錄中加上標記，CSV 的 event 欄為 `mark:文字`。
+
+## 多機群控
+
+- **一台主機＋最多 6 台副機**。主機可用鍵盤、PS2 控制板、手動介入，也有軌跡分析；副機只能用積木控制。
+- 「▶ 按下執行程式時」有下拉選單：**控制主機**／**控制副機1～6**。那個腳本裡的飛行、搖桿、感測、碰撞積木都作用在選定的無人機。
+- 「群控」分類積木：`🛸 放置 副機N 位置 X Y 機頭朝向 顏色`、`(無人機) 的 位置X／位置Y／高度／航向／速度`、`A 與 B 的距離`、`副機N 已出局？`、`碰撞到其他無人機？`。
+- 每次執行程式前會清空副機；控制副機的腳本會等 3 秒（模擬時間）讓副機被放置，逾時報錯。
+- 只有主機能用：AI（YOLO、SSD、Teachable Machine）、拍照、手動操控、設定起飛位置。副機的「回到起飛位置」回到它被放置的位置。
+- **出局**：主機撞網＝任務失敗（所有腳本停止，同以前）；副機撞網＝這台出局，自動降落，之後這台的飛行積木都略過，其他無人機繼續。
+- **機與機碰撞**：護籠互相彈開（不算失敗），雙方都記錄碰撞，「碰撞到其他無人機？」為真。
+- 訊息區中副機的訊息前面加上 `[副機N]`；3D 畫面左下「🛸 群控」面板列出每台的高度、位置與狀態。
+- 範例 26：主機帶隊、副機1 同步航點、副機2 跟隨主機右後方（三角形編隊）。
