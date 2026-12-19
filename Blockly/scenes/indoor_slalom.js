@@ -6,12 +6,12 @@
 // ============================================================
 DroneScenes.registerIndoor({
  "id": "slalom",
- "name": "繞樁練習（場景編輯器範例）",
+ "name": L("繞樁練習（場景編輯器範例）"),
  "editor": 1,
  "items": [
   {
    "type": "builtin",
-   "name": "起點",
+   "name": L("起點"),
    "x": 0,
    "y": -2.5,
    "z": 0,
@@ -26,7 +26,7 @@ DroneScenes.registerIndoor({
   },
   {
    "type": "builtin",
-   "name": "箭頭1",
+   "name": L("箭頭1"),
    "x": 0,
    "y": -1.95,
    "z": 0,
@@ -41,7 +41,7 @@ DroneScenes.registerIndoor({
   },
   {
    "type": "cone",
-   "name": "錐1",
+   "name": L("錐1"),
    "x": 0,
    "y": -1.5,
    "z": 0,
@@ -55,7 +55,7 @@ DroneScenes.registerIndoor({
   },
   {
    "type": "builtin",
-   "name": "箭頭2",
+   "name": L("箭頭2"),
    "x": -0.5,
    "y": -1.0,
    "z": 0,
@@ -70,7 +70,7 @@ DroneScenes.registerIndoor({
   },
   {
    "type": "cone",
-   "name": "錐2",
+   "name": L("錐2"),
    "x": 0,
    "y": -0.5,
    "z": 0,
@@ -84,7 +84,7 @@ DroneScenes.registerIndoor({
   },
   {
    "type": "builtin",
-   "name": "箭頭3",
+   "name": L("箭頭3"),
    "x": 0.5,
    "y": 0.0,
    "z": 0,
@@ -99,7 +99,7 @@ DroneScenes.registerIndoor({
   },
   {
    "type": "cone",
-   "name": "錐3",
+   "name": L("錐3"),
    "x": 0,
    "y": 0.5,
    "z": 0,
@@ -113,7 +113,7 @@ DroneScenes.registerIndoor({
   },
   {
    "type": "builtin",
-   "name": "箭頭4",
+   "name": L("箭頭4"),
    "x": -0.5,
    "y": 1.0,
    "z": 0,
@@ -128,7 +128,7 @@ DroneScenes.registerIndoor({
   },
   {
    "type": "cylinder",
-   "name": "左柱",
+   "name": L("左柱"),
    "x": -0.6,
    "y": 1.75,
    "z": 0,
@@ -142,7 +142,7 @@ DroneScenes.registerIndoor({
   },
   {
    "type": "cylinder",
-   "name": "右柱",
+   "name": L("右柱"),
    "x": 0.6,
    "y": 1.75,
    "z": 0,
@@ -156,7 +156,7 @@ DroneScenes.registerIndoor({
   },
   {
    "type": "ring",
-   "name": "圓環",
+   "name": L("圓環"),
    "x": 0,
    "y": 1.75,
    "z": 0.5,
@@ -171,7 +171,7 @@ DroneScenes.registerIndoor({
   },
   {
    "type": "builtin",
-   "name": "終點",
+   "name": L("終點"),
    "x": 0,
    "y": 2.6,
    "z": 0,

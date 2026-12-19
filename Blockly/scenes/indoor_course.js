@@ -21,7 +21,7 @@ const COL = { 1: 0xef4444, 2: 0xf97316, 3: 0x22c55e, 4: 0x3b82f6, 5: 0xa855f7 };
 
 DroneScenes.registerIndoor({
     id: 'course',
-    name: '穿越賽道（關卡 1～5）',
+    name: L('穿越賽道（關卡 1～5）'),
     build(ctx) {
         const T = THREE, U = ctx.util, G = ctx.group;
         const W = (x, y) => ctx.toWorld(x, y);
@@ -85,14 +85,14 @@ DroneScenes.registerIndoor({
         // ============================================================
         {
             const c = COL[1], x = 0, y = -1.6;
-            box({ x: x - 0.5, y, w: 0.1, d: 0.1, h: 1.3, color: c, name: '關卡1 門框' });
-            box({ x: x + 0.5, y, w: 0.1, d: 0.1, h: 1.3, color: c, name: '關卡1 門框' });
-            box({ x, y, w: 1.1, d: 0.1, h: 0.1, z: 1.2, color: c, name: '關卡1 門框' });
-            box({ x, y, w: 0.9, d: 0.1, h: 0.08, z: 0.32, color: 0xffffff, name: '關卡1 門框' });
+            box({ x: x - 0.5, y, w: 0.1, d: 0.1, h: 1.3, color: c, name: L('關卡1 門框') });
+            box({ x: x + 0.5, y, w: 0.1, d: 0.1, h: 1.3, color: c, name: L('關卡1 門框') });
+            box({ x, y, w: 1.1, d: 0.1, h: 0.1, z: 1.2, color: c, name: L('關卡1 門框') });
+            box({ x, y, w: 0.9, d: 0.1, h: 0.08, z: 0.32, color: 0xffffff, name: L('關卡1 門框') });
             box({ x: x - 0.5, y, w: 0.3, d: 0.3, h: 0.04, color: 0x374151, collide: false });
             box({ x: x + 0.5, y, w: 0.3, d: 0.3, h: 0.04, color: 0x374151, collide: false });
             numberPlate(1, x, y, 1.5);
-            ctx.addGate({ name: '關卡1', x, y, z: 0.4, w: 0.9, h: 0.8, heading: 180 });
+            ctx.addGate({ name: L('關卡1'), x, y, z: 0.4, w: 0.9, h: 0.8, heading: 180 });
             arrow(-0.45, -1.0, -45, '#f97316');
         }
         // ============================================================
@@ -100,12 +100,12 @@ DroneScenes.registerIndoor({
         // ============================================================
         {
             const c = COL[2], x = -0.85, y = -0.3;
-            box({ x: x - 0.55, y, w: 0.08, d: 0.08, h: 1.45, color: 0x9ca3af, name: '關卡2 柱子' });
-            box({ x: x + 0.55, y, w: 0.08, d: 0.08, h: 1.45, color: 0x9ca3af, name: '關卡2 柱子' });
-            for (let k = 0; k < 5; k++) box({ x: x - 0.4 + k * 0.2, y, w: 0.2, d: 0.06, h: 0.07, z: 0.55, color: k % 2 ? 0xffffff : c, name: '關卡2 欄杆' });   // 紅白相間橫杆
-            box({ x, y, w: 1.02, d: 0.04, h: 0.78, z: 0.67, color: c, opacity: 0.55, name: '關卡2 擋板' });
+            box({ x: x - 0.55, y, w: 0.08, d: 0.08, h: 1.45, color: 0x9ca3af, name: L('關卡2 柱子') });
+            box({ x: x + 0.55, y, w: 0.08, d: 0.08, h: 1.45, color: 0x9ca3af, name: L('關卡2 柱子') });
+            for (let k = 0; k < 5; k++) box({ x: x - 0.4 + k * 0.2, y, w: 0.2, d: 0.06, h: 0.07, z: 0.55, color: k % 2 ? 0xffffff : c, name: L('關卡2 欄杆') });   // 紅白相間橫杆
+            box({ x, y, w: 1.02, d: 0.04, h: 0.78, z: 0.67, color: c, opacity: 0.55, name: L('關卡2 擋板') });
             numberPlate(2, x, y, 1.06, 0.36, 0.035);   // 貼在半透明擋板的前後兩面
-            ctx.addGate({ name: '關卡2', x, y, z: 0, w: 1.0, h: 0.55, heading: 180 });
+            ctx.addGate({ name: L('關卡2'), x, y, z: 0, w: 1.0, h: 0.55, heading: 180 });
             arrow(0.1, 0.2, 45, '#22c55e');
         }
         // ============================================================
@@ -117,12 +117,12 @@ DroneScenes.registerIndoor({
             void ring;
             for (let k = 0; k < 16; k++) {
                 const a = k / 16 * Math.PI * 2, px = x + Math.cos(a) * R, pz = cz + Math.sin(a) * R;
-                ctx.addCollider({ x: px, y, w: 0.15, d: 0.12, h: 0.15, z: pz - 0.075, name: '關卡3 圓環' });
+                ctx.addCollider({ x: px, y, w: 0.15, d: 0.12, h: 0.15, z: pz - 0.075, name: L('關卡3 圓環') });
             }
-            box({ x, y, w: 0.06, d: 0.06, h: cz - R - tube, color: 0x9ca3af, name: '關卡3 支架' });
+            box({ x, y, w: 0.06, d: 0.06, h: cz - R - tube, color: 0x9ca3af, name: L('關卡3 支架') });
             box({ x, y, w: 0.4, d: 0.4, h: 0.05, color: 0x374151, collide: false });
             numberPlate(3, x, y, cz + R + 0.25);
-            ctx.addGate({ name: '關卡3', x, y, z: cz - 0.33, w: 0.66, h: 0.66, heading: 180 });
+            ctx.addGate({ name: L('關卡3'), x, y, z: cz - 0.33, w: 0.66, h: 0.66, heading: 180 });
             arrow(0.2, 1.15, -45, '#3b82f6');
         }
         // ============================================================
@@ -130,17 +130,17 @@ DroneScenes.registerIndoor({
         // ============================================================
         {
             const c = COL[4], y = 1.5, x0 = -0.9, x1 = -0.1, z0 = 0.8, z1 = 1.5, H = 3, op = 0.5;
-            box({ x: (-1.5 + x0) / 2, y, w: x0 + 1.5, d: 0.08, h: H, color: c, opacity: op, name: '關卡4 牆' });          // 窗口左邊
-            box({ x: (x1 + 1.5) / 2, y, w: 1.5 - x1, d: 0.08, h: H, color: c, opacity: op, name: '關卡4 牆' });            // 窗口右邊
-            box({ x: (x0 + x1) / 2, y, w: x1 - x0, d: 0.08, h: z0, color: c, opacity: op, name: '關卡4 牆' });            // 窗口下方
-            box({ x: (x0 + x1) / 2, y, w: x1 - x0, d: 0.08, h: H - z1, z: z1, color: c, opacity: op, name: '關卡4 牆' });  // 窗口上方
+            box({ x: (-1.5 + x0) / 2, y, w: x0 + 1.5, d: 0.08, h: H, color: c, opacity: op, name: L('關卡4 牆') });          // 窗口左邊
+            box({ x: (x1 + 1.5) / 2, y, w: 1.5 - x1, d: 0.08, h: H, color: c, opacity: op, name: L('關卡4 牆') });            // 窗口右邊
+            box({ x: (x0 + x1) / 2, y, w: x1 - x0, d: 0.08, h: z0, color: c, opacity: op, name: L('關卡4 牆') });            // 窗口下方
+            box({ x: (x0 + x1) / 2, y, w: x1 - x0, d: 0.08, h: H - z1, z: z1, color: c, opacity: op, name: L('關卡4 牆') });  // 窗口上方
             // 窗框（不透明白邊）
-            box({ x: (x0 + x1) / 2, y, w: x1 - x0 + 0.08, d: 0.1, h: 0.04, z: z0 - 0.04, color: 0xffffff, name: '關卡4 窗框' });
-            box({ x: (x0 + x1) / 2, y, w: x1 - x0 + 0.08, d: 0.1, h: 0.04, z: z1, color: 0xffffff, name: '關卡4 窗框' });
-            box({ x: x0 - 0.02, y, w: 0.04, d: 0.1, h: z1 - z0, z: z0, color: 0xffffff, name: '關卡4 窗框' });
-            box({ x: x1 + 0.02, y, w: 0.04, d: 0.1, h: z1 - z0, z: z0, color: 0xffffff, name: '關卡4 窗框' });
+            box({ x: (x0 + x1) / 2, y, w: x1 - x0 + 0.08, d: 0.1, h: 0.04, z: z0 - 0.04, color: 0xffffff, name: L('關卡4 窗框') });
+            box({ x: (x0 + x1) / 2, y, w: x1 - x0 + 0.08, d: 0.1, h: 0.04, z: z1, color: 0xffffff, name: L('關卡4 窗框') });
+            box({ x: x0 - 0.02, y, w: 0.04, d: 0.1, h: z1 - z0, z: z0, color: 0xffffff, name: L('關卡4 窗框') });
+            box({ x: x1 + 0.02, y, w: 0.04, d: 0.1, h: z1 - z0, z: z0, color: 0xffffff, name: L('關卡4 窗框') });
             numberPlate(4, (x0 + x1) / 2, y, z1 + 0.28, 0.34, 0.055);   // 貼在牆的前後兩面
-            ctx.addGate({ name: '關卡4', x: (x0 + x1) / 2, y, z: z0, w: x1 - x0, h: z1 - z0, heading: 180 });
+            ctx.addGate({ name: L('關卡4'), x: (x0 + x1) / 2, y, z: z0, w: x1 - x0, h: z1 - z0, heading: 180 });
             arrow(0.05, 1.85, 60, '#a855f7');
         }
         // ============================================================
@@ -148,9 +148,9 @@ DroneScenes.registerIndoor({
         // ============================================================
         {
             const c = COL[5], x = 0.5, y = 2.1;
-            box({ x: x - 0.5, y, w: 0.1, d: 0.1, h: 1.4, color: c, name: '關卡5 拱門' });
-            box({ x: x + 0.5, y, w: 0.1, d: 0.1, h: 1.4, color: c, name: '關卡5 拱門' });
-            box({ x, y, w: 1.1, d: 0.1, h: 0.1, z: 1.3, color: c, name: '關卡5 拱門' });
+            box({ x: x - 0.5, y, w: 0.1, d: 0.1, h: 1.4, color: c, name: L('關卡5 拱門') });
+            box({ x: x + 0.5, y, w: 0.1, d: 0.1, h: 1.4, color: c, name: L('關卡5 拱門') });
+            box({ x, y, w: 1.1, d: 0.1, h: 0.1, z: 1.3, color: c, name: L('關卡5 拱門') });
             const ban = U.canvasTex(512, 96, (g, w, h) => {
                 const s = 24; for (let i = 0; i < w / s; i++) for (let j = 0; j < h / s; j++) { g.fillStyle = (i + j) % 2 ? '#111827' : '#ffffff'; g.fillRect(i * s, j * s, s, s); }
                 g.fillStyle = '#a855f7'; g.fillRect(70, 14, w - 140, h - 28);
@@ -160,9 +160,9 @@ DroneScenes.registerIndoor({
             const b1 = mesh(new T.PlaneGeometry(1.1, 0.21), bm, x, y, 1.53); b1.castShadow = false;
             const b2 = b1.clone(); b2.rotation.y = Math.PI; G.add(b2);
             b1.position.z += 0.051; b2.position.z -= 0.051;   // 南北兩面
-            ctx.addCollider({ x, y, w: 1.1, d: 0.1, h: 0.22, z: 1.42, name: '關卡5 拱門' });
+            ctx.addCollider({ x, y, w: 1.1, d: 0.1, h: 0.22, z: 1.42, name: L('關卡5 拱門') });
             numberPlate(5, x, y, 1.82);
-            ctx.addGate({ name: '關卡5', x, y, z: 0, w: 0.9, h: 1.3, heading: 180 });
+            ctx.addGate({ name: L('關卡5'), x, y, z: 0, w: 0.9, h: 1.3, heading: 180 });
         }
 
         // ============================================================
@@ -174,12 +174,12 @@ DroneScenes.registerIndoor({
             mesh(new T.ConeGeometry(0.13, 0.45, 16), coneMat, x, y, 0.245);
             mesh(new T.CylinderGeometry(0.075, 0.095, 0.08, 16), whiteMat, x, y, 0.27);
             mesh(new T.BoxGeometry(0.3, 0.03, 0.3), new T.MeshStandardMaterial({ color: 0x1f2937 }), x, y, 0.015);
-            ctx.addCollider({ x, y, w: 0.24, d: 0.24, h: 0.47, name: '角錐' });
+            ctx.addCollider({ x, y, w: 0.24, d: 0.24, h: 0.47, name: L('角錐') });
         }
         function barrel(x, y, color) {
             mesh(new T.CylinderGeometry(0.16, 0.16, 0.48, 18), new T.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.3 }), x, y, 0.24);
             [0.12, 0.36].forEach(z => mesh(new T.TorusGeometry(0.162, 0.012, 6, 24).rotateX(Math.PI / 2), new T.MeshStandardMaterial({ color: 0x374151 }), x, y, z));
-            ctx.addCollider({ x, y, w: 0.32, d: 0.32, h: 0.48, name: '油桶' });
+            ctx.addCollider({ x, y, w: 0.32, d: 0.32, h: 0.48, name: L('油桶') });
         }
         function crate(x, y, z, s) {
             const tex = U.canvasTex(64, 64, (g) => {
@@ -189,17 +189,17 @@ DroneScenes.registerIndoor({
                 g.strokeStyle = 'rgba(124,79,34,.35)'; g.lineWidth = 1; for (let k = 12; k < 64; k += 12) { g.beginPath(); g.moveTo(0, k); g.lineTo(64, k); g.stroke(); }
             });
             mesh(new T.BoxGeometry(s, s, s), new T.MeshStandardMaterial({ map: tex, roughness: 0.8 }), x, y, z + s / 2);
-            ctx.addCollider({ x, y, w: s, d: s, h: s, z, name: '木箱' });
+            ctx.addCollider({ x, y, w: s, d: s, h: s, z, name: L('木箱') });
         }
         function tires(x, y, n) {
             for (let k = 0; k < n; k++) mesh(new T.TorusGeometry(0.16, 0.07, 10, 24).rotateX(Math.PI / 2), new T.MeshStandardMaterial({ color: k % 2 ? 0x111827 : 0x1f2937, roughness: 0.9 }), x, y, 0.07 + k * 0.13);
-            ctx.addCollider({ x, y, w: 0.46, d: 0.46, h: 0.13 * n + 0.02, name: '輪胎' });
+            ctx.addCollider({ x, y, w: 0.46, d: 0.46, h: 0.13 * n + 0.02, name: L('輪胎') });
         }
         function flagPole(x, y, color) {
             mesh(new T.CylinderGeometry(0.02, 0.02, 1.8, 8), new T.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.6, roughness: 0.3 }), x, y, 0.9);
             const f = mesh(new T.PlaneGeometry(0.4, 0.26), new T.MeshStandardMaterial({ color, side: T.DoubleSide, roughness: 0.7 }), x, y, 1.65);
             f.rotation.y = Math.PI / 2; f.position.x = W(x + 0.2, y).x;
-            ctx.addCollider({ x, y, w: 0.06, d: 0.06, h: 1.8, name: '旗桿' });
+            ctx.addCollider({ x, y, w: 0.06, d: 0.06, h: 1.8, name: L('旗桿') });
         }
         // 起點兩側的角錐
         cone(-0.55, -2.5); cone(0.55, -2.5); cone(-1.2, -2.0); cone(1.2, -2.0);

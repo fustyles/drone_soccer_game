@@ -527,7 +527,7 @@ function createClouds() {
 
 DroneScenes.registerOutdoor({
     id: 'city',
-    name: '城市街區（白天）',
+    name: L('城市街區（白天）'),
     // 天空、霧、光線（主程式套用）
     environment: {
         background: 0xcfe4f6,

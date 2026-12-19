@@ -53,7 +53,7 @@ window.DroneScenes = (function () {
 
     function check(def, kind) {
         // 場內布置可以是程式（build）或場景編輯器匯出的資料（items 物件清單）
-        if (!def || !def.id || (typeof def.build !== 'function' && !(kind === 'indoor' && Array.isArray(def.items)))) { console.warn(`[DroneScenes] ${kind} 場景需要 id 與 build()（場內布置也可以是 items 物件清單）`, def); return false; }
+        if (!def || !def.id || (typeof def.build !== 'function' && !(kind === 'indoor' && Array.isArray(def.items)))) { console.warn(LT`[DroneScenes] ${kind} 場景需要 id 與 build()（場內布置也可以是 items 物件清單）`, def); return false; }
         return true;
     }
     return {

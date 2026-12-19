@@ -1,24 +1,35 @@
 # 無人機積木飛控（Blockly）
 
-用 Blockly 積木程式控制無人機的單機任務模擬器（three.js）。
+用 Blockly 積木程式控制無人機的單機任務模擬器（three.js）。[English README_en.md](README_en.md)
 
 ## 開始玩
 
 * 線上：開啟遊戲https://fustyles.github.io/drone_soccer_game/Blockly/index.html
 * 離線：下載整個資料夾，用瀏覽器開啟 `index.html`。每個版本資料夾內附 `lib/three`（3D 引擎），沒有網路也能玩；只拿單一 html 檔時會自動改從網路載入 3D 引擎
 
+## 多語系（繁體中文／English）
+
+* 網頁左上的語言選單可切換「繁體中文」與「English」：會先存好工作區，再以新語言重新載入。
+* 語言判斷順序：網址 `?lang=zh` 或 `?lang=en` ＞ 上次選的語言（瀏覽器儲存）＞ 瀏覽器語言（中文 → 繁體中文，其他 → English）。
+* 存檔與專案檔中英文通用：積木存的是內部值（例如 `front`、`s1`、`hold`），不是顯示文字。使用者自己打的文字（廣播訊息、語音關鍵字、圖片物件名稱、變數名稱）不會被翻譯。
+* 跟著介面語言改變的預設值：語音辨識語言（zh-TW／en-US）、工具箱中 Gemini 助手行為的預設文字、32 個範例裡的文字。
+* 運作方式：`lang/i18n.js` 決定語言並提供 `L('中文')`、`LT`（樣板字串）、`LX('中文', 'English')`；`lang/en.js` 是以中文原文為鍵的英文對照表。靜態 HTML 文字在網頁載入時替換。
+* 在 `index.html` 新增訊息時：中文字串用 `L('…')` 包起來（含 `${…}` 的樣板字串用 `LT`，鍵是把每個 `${…}` 換成 `{0}`、`{1}`…），並在 `lang/en.js` 加一行 `"中文": "English"`。沒有對照的會顯示中文；瀏覽器主控台輸入 `Object.keys(I18N_MISSING)` 可列出缺少英文的字串。
+* `tools/i18n/` 是自動包字串（`transform.js`，需 `npm install acorn acorn-walk magic-string`）與檢查缺少英文（`check.py`）的建置工具。
+
 ## 資料夾結構
 
 ```
 Blockly/
 ├── index.html           主網頁
-├── README.md
+├── README.md／README_en.md
+├── lang/                       i18n.js（語言切換、L／LT／LX）、en.js（英文對照表）
 ├── lib/                        離線函式庫（不連網也能執行）
 │   ├── three/                  three.min.js、OrbitControls.js、BufferGeometryUtils.js（r128）
 │   ├── tfjs/                   tf-4.20.0.min.js（AI 積木用）
 │   ├── cocossd/                coco-ssd-2.1.0.min.js＋model/cocossd_model.js（AI SSD 物件偵測）
 │   ├── tmpose/                 teachablemachine-pose-0.8.6.min.js（Teachable Machine 姿態分類）
-│   └── blockly/                Blockly 12.3.1（Apache-2.0 授權）
+│   └── blockly/                Blockly 12.3.1（Apache-2.0 授權），msg/zh-hant.js 與 msg/en.js
 ├── plugin/ContinuousToolbox/   連續工具箱外掛（法蘭斯 開發，需 Blockly 12.3.1）
 ├── png/                        工具箱目錄圖示（檔名＝categorystyle 名稱，192×192）
 └── scenes/                     場景模組（可替換）
@@ -26,7 +37,9 @@ Blockly/
     ├── outdoor_city.js         場外場景：城市街區（白天）
     ├── outdoor_beach.js        場外場景：海灘度假（白天）
     ├── indoor_course.js        場內布置：穿越賽道（關卡 1～5）
+    ├── indoor_slalom.js        場內布置：繞樁練習（場景編輯器範例）
     └── indoor_basic.js         場內布置：基本場地（無布置）
+tools/i18n/                     多語系建置工具（執行網頁不需要）
 ```
 
 ## 多腳本同時執行（非同步）
@@ -77,7 +90,7 @@ Blockly/
 | 函式庫 | 本機路徑 | 網路備援 |
 |---|---|---|
 | three.js r128（含 OrbitControls、BufferGeometryUtils） | `lib/three/` | cdnjs／jsDelivr |
-| Blockly 12.3.1 | `lib/blockly/`（`blockly_compressed.js`、`blocks_compressed.js`、`javascript_compressed.js`、`msg/zh-hant.js`、`media/`） | jsDelivr |
+| Blockly 12.3.1 | `lib/blockly/`（`blockly_compressed.js`、`blocks_compressed.js`、`javascript_compressed.js`、`msg/zh-hant.js`、`msg/en.js`、`media/`） | jsDelivr |
 | 連續工具箱外掛、目錄圖示、場景 | `plugin/ContinuousToolbox/`、`png/`、`scenes/` | 線上遊戲網址（https://fustyles.github.io/drone_soccer_game/Blockly/） |
 | TensorFlow.js 4.20.0（AI 積木第一次使用時才載入） | `lib/tfjs/tf-4.20.0.min.js` | jsDelivr |
 | COCO-SSD 2.1.0 函式庫與模型（AI SSD 積木第一次使用時才載入，Apache-2.0） | `lib/cocossd/coco-ssd-2.1.0.min.js`、`lib/cocossd/model/cocossd_model.js`（約 24 MB，模型權重內嵌在 js 檔，file:// 也能讀） | https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.1.0 |
@@ -338,7 +351,7 @@ DroneScenes.registerIndoor({
 - 「▶ 按下執行程式時」有下拉選單：**控制主機**／**控制副機1～6**。那個腳本裡的飛行、搖桿、感測、碰撞積木都作用在選定的無人機。
 - 「群控」分類積木：`🛸 放置 副機N 位置 X Y 機頭朝向 顏色`、`(無人機) 的 位置X／位置Y／高度／航向／速度`、`A 與 B 的距離`、`副機N 已出局？`、`碰撞到其他無人機？`。
 - 每次執行程式前會清空副機；控制副機的腳本會等 3 秒（模擬時間）讓副機被放置，逾時報錯。
-- 只有主機能用：AI（YOLO、SSD、Teachable Machine）、拍照、手動操控、設定起飛位置。副機的「回到起飛位置」回到它被放置的位置。
+- 只有主機能用：手動操控（鍵盤、控制板、手動操控積木）、設定起飛位置。副機的「回到起飛位置」回到它被放置的位置。AI 與截圖積木任何腳本都能用（見「切換鏡頭」）。
 - **出局**：主機撞網＝任務失敗（所有腳本停止，同以前）；副機撞網＝這台出局，自動降落，之後這台的飛行積木都略過，其他無人機繼續。
 - **機與機碰撞**：護籠互相彈開（不算失敗），雙方都記錄碰撞，「碰撞到其他無人機？」為真。
 - 訊息區中副機的訊息前面加上 `[副機N]`；3D 畫面左下「🛸 群控」面板列出每台的高度、位置與狀態。
@@ -377,7 +390,7 @@ DroneScenes.registerIndoor({
 
 ## Gemini
 
-- 「Gemini」分類：`✨ Gemini 設定`（金鑰、模型、最大輸出字數、溫度、助手行為）、`✨ 問 Gemini`（對話，會記住上下文）、`✨ Gemini 視覺分析 （哪一台）的（前／下）畫面 提示`、`Gemini 回應`、`✨ 清除 Gemini 對話紀錄`。
+- 「AI Gemini」分類（排在 AI TM 之後）：`✨ Gemini 設定`（金鑰、模型、最大輸出字數、溫度、助手行為）、`✨ 問 Gemini`（對話，會記住上下文）、`✨ Gemini 視覺分析 （哪一台）的（前／下）畫面 提示`、`Gemini 回應`、`✨ 清除 Gemini 對話紀錄`。
 - 參考原本的 Gemini 積木改寫：改成「等回覆後才往下」，回覆放在「Gemini 回應」，不需要回呼帽子積木。直接從瀏覽器呼叫 `generativelanguage.googleapis.com`。
 - 金鑰等同密碼；存檔分享時預設移除。出錯時「Gemini 回應」以「（錯誤）」開頭，訊息區有原因。
 - 範例 32：視覺分析數人數，再接著問位置。

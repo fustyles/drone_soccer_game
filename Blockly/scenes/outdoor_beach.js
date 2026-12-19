@@ -489,7 +489,7 @@ function createBeach() {
 
 DroneScenes.registerOutdoor({
     id: 'beach',
-    name: '海灘度假（白天）',
+    name: L('海灘度假（白天）'),
     environment: {
         background: 0xbfe6fb,
         fog: { color: 0xd6eef9, near: 60, far: 320 },
