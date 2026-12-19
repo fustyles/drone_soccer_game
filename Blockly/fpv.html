@@ -150,7 +150,7 @@
             <div class="pbtns"><button id="serialConnect" class="btn pri">連接（選擇 COM 埠）</button><button id="serialDisconnect" class="btn" hidden>中斷連線</button></div>
             <div id="serialStatus" style="margin-top:8px;font-size:13px"></div>
             <div id="serialRaw" class="muted"></div>
-            <div class="muted" style="margin-top:6px">資料格式與模擬器相同：每行「左X,左Y,右X,右Y」（0～255）。左搖桿上下＝升降、左右＝轉向；右搖桿上下＝前後、左右＝平移。鍵盤與控制板可以同時使用。</div>
+            <div class="muted" style="margin-top:6px">資料格式與模擬器相同：每行「左X,左Y,右X,右Y」（0～255），後面可以再加「,R1,R2」（可省略；true／1＝按下、false／0＝放開）：R1＝起飛、R2＝降落。左搖桿上下＝升降、左右＝轉向；右搖桿上下＝前後、左右＝平移。鍵盤與控制板可以同時使用。</div>
         </div>
 
         <div id="tracePanel" class="panel dlg" hidden>
@@ -175,7 +175,7 @@
             <b>飛行</b>
             <ul>
                 <li>按「🚁 開始飛行」，無人機停在起飛地標上。<kbd>T</kbd> 起飛（或直接按 <kbd>W</kbd> 推油門），<kbd>L</kbd> 自動降落。</li>
-                <li><b>一離地就開始計時，降落在降落地標上才停止計時</b>；降落在別的地方（包括水池）計時繼續，可以再起飛飛到降落地標。依序通過所有關卡、降落在降落地標上＝完賽，會記錄最佳成績。</li>
+                <li><b>一離地就開始計時，一降落就結束</b>：降落在降落地標上、而且依序通過所有關卡＝完賽，會記錄最佳成績；降落在別的地方（包括水池）＝遊戲失敗。不論成功或失敗都會留下軌跡紀錄，成績視窗的「查看這次軌跡」或「〰 軌跡」都能查看。</li>
                 <li>無人機足球的設定整套沿用：有刷／無刷馬達（<kbd>B</kbd>）、低／中／高速檔（<kbd>G</kbd>）、慣性、空氣阻力、定高。</li>
                 <li><kbd>C</kbd> 切換視角（跟隨、FPV 第一人稱、高空、自由），<kbd>V</kbd> 開關右上角的前鏡頭小畫面。</li>
                 <li>場地沒有籠子，但有限高與限遠（⚙ 設定）；撞到物件會反彈並記錄碰撞。</li>
@@ -1355,12 +1355,12 @@ function closestLocal(pr, x, y, z) {
 // ============================================================
 const SERIAL_BAUD_KEY = 'droneBlocklySerialBaud1';
 const SERIAL_TIMEOUT_MS = 500;
-const SERIAL_LINE_RE = /^\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,[^,\r\n]*)*$/;
+const SERIAL_LINE_RE = /^\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*(true|false|1|0)\s*)?(?:,\s*(true|false|1|0)\s*)?(?:,[^,\r\n]*)*$/i;   // 第 5、6 個值（可省略）＝R1 起飛、R2 降落：true／1＝按下，false／0＝放開；之後的欄位略過
 const SERIAL_DZ = 0.05, SERIAL_EXPO = 0.3;
 const serialPad = {
     supported: typeof navigator !== 'undefined' && 'serial' in navigator,
     port: null, reader: null, loop: null, connecting: false, closing: false,
-    baud: 115200, label: '', raw: [127, 128, 127, 128], axes: [0, 0, 0, 0],
+    baud: 115200, label: '', raw: [127, 128, 127, 128], axes: [0, 0, 0, 0], btn: [false, false], hasBtn: false,
     lastAt: 0, rate: 0, rateAt: 0, rateCount: 0, badLines: 0, error: ''
 };
 try { const b = parseInt(localStorage.getItem(SERIAL_BAUD_KEY), 10); if (b > 0) serialPad.baud = b; } catch (e) { }
@@ -1372,6 +1372,10 @@ function serialParseLine(line) {
     const v = [+m[1], +m[2], +m[3], +m[4]];
     if (v.some(n => n > 255)) { serialPad.badLines++; return; }
     serialPad.raw = v;
+    // R1／R2 按鈕（可省略）：從放開變成按下的那一刻觸發一次
+    const b1 = m[5] != null ? /^(true|1)$/i.test(m[5]) : null, b2 = m[6] != null ? /^(true|1)$/i.test(m[6]) : null;
+    if (b1 !== null) { if (b1 && !serialPad.btn[0]) serialButton('takeoff'); serialPad.btn[0] = b1; serialPad.hasBtn = true; }
+    if (b2 !== null) { if (b2 && !serialPad.btn[1]) serialButton('land'); serialPad.btn[1] = b2; serialPad.hasBtn = true; }
     const a = serialPad.axes; a[0] = ps2X(v[0]); a[1] = ps2Y(v[1]); a[2] = ps2X(v[2]); a[3] = ps2Y(v[3]);
     const now = performance.now();
     serialPad.lastAt = now; serialPad.rateCount++;
@@ -1454,9 +1458,14 @@ function updateSerialUI() {
     baud.disabled = open || serialPad.connecting; baud.value = String(serialPad.baud);
     const st = $('serialStatus'), t = serialStatusText(); if (st.textContent !== t) st.textContent = t;
     st.className = serialFresh() ? 'ok' : (serialPad.error || !serialPad.supported ? 'err' : '');
-    const raw = serialPad.port && serialPad.lastAt ? LT`左 ${serialPad.raw[0]},${serialPad.raw[1]}　右 ${serialPad.raw[2]},${serialPad.raw[3]}　約 ${Math.round(serialPad.rate)} 筆/秒` : '';
+    const raw = serialPad.port && serialPad.lastAt ? LT`左 ${serialPad.raw[0]},${serialPad.raw[1]}　右 ${serialPad.raw[2]},${serialPad.raw[3]}　約 ${Math.round(serialPad.rate)} 筆/秒` + (serialPad.hasBtn ? `　R1 ${serialPad.btn[0] ? '●' : '○'}　R2 ${serialPad.btn[1] ? '●' : '○'}` : '') : '';
     if ($('serialRaw').textContent !== raw) $('serialRaw').textContent = raw;
     $('btnSerial').classList.toggle('on', serialFresh());
+}
+// 控制板 R1＝起飛、R2＝降落（與鍵盤 T／L 相同，只在飛行模式有效）
+function serialButton(kind) {
+    if (MODE !== 'fly') return;
+    if (kind === 'takeoff') takeoff(); else land();
 }
 function serialSticks() {
     if (!serialFresh()) return null;
@@ -1718,26 +1727,14 @@ function runStep(dt) {
         if (!drone.support && agl > 0.06) { RUN.airT += dt; if (RUN.airT > 0.08) startRun(); } else RUN.airT = 0;
     } else if (RUN.phase === 'air') {
         RUN.elapsed = RUN.simTime - RUN.t0;
-        // 降落在降落地標上才停止計時；降落在別的地方：記錄「中途落地」，計時繼續，可以再起飛
-        if (grounded) {
-            RUN.groundT += dt; RUN.reairT = 0;
-            if (RUN.groundT > 0.35 && !RUN.down) {
-                if (onFinishPad()) { endRun(); return; }
-                RUN.down = true; RUN.touchdowns++;
-                const pond = inPondNow();
-                RUN.event('touchdown', pond ? L('水池') : '');
-                toast(pond ? L('💦 掉進水池！計時繼續：請再起飛，降落在降落地標上') : L('⚠ 不在降落地標上，計時繼續：請再起飛，降落在降落地標上'));
-            }
-        } else {
-            RUN.groundT = 0;
-            if (RUN.down && !drone.support && agl > 0.06) { RUN.reairT += dt; if (RUN.reairT > 0.08) { RUN.down = false; RUN.event('retakeoff', ''); } }
-        }
+        // 一降落就結束：停在降落地標上＝成功，降落在別的地方（包括水池）＝遊戲失敗；兩種都留下軌跡紀錄可以查看
+        if (grounded) { RUN.groundT += dt; if (RUN.groundT > 0.35) { endRun(); return; } } else RUN.groundT = 0;
         gateStep();
         TRACE.tick(dt);
     }
 }
 function startRun() {
-    RUN.phase = 'air'; RUN.t0 = RUN.simTime; RUN.elapsed = 0; RUN.groundT = 0; RUN.down = false; RUN.touchdowns = 0; RUN.reairT = 0;
+    RUN.phase = 'air'; RUN.t0 = RUN.simTime; RUN.elapsed = 0; RUN.groundT = 0;
     RUN.nextGate = 1; RUN.passed = []; RUN.wrong = 0; RUN.collisions0 = COLL.count;
     gatePrev.clear();
     RUN.cur = TRACE.begin();
@@ -1755,11 +1752,13 @@ function inPondNow() { const fp = toField(drone.position.x, drone.position.z); r
 function endRun(aborted) {
     if (!RUN.cur) { RUN.phase = 'ground'; return; }
     RUN.elapsed = RUN.simTime - RUN.t0;
-    const onPad = !aborted && onFinishPad(), inPond = false;
+    const onPad = !aborted && onFinishPad(), inPond = !aborted && !onPad && inPondNow();
     const total = totalGates(), inOrder = RUN.nextGate - 1;
-    const res = { time: r2(RUN.elapsed), gates: inOrder, total, wrong: RUN.wrong, collisions: COLL.count - RUN.collisions0, touchdowns: RUN.touchdowns || 0, onPad, inPond, aborted: !!aborted };
+    const res = { time: r2(RUN.elapsed), gates: inOrder, total, wrong: RUN.wrong, collisions: COLL.count - RUN.collisions0, onPad, inPond, aborted: !!aborted };
+    res.failed = !aborted && !onPad;            // 沒有降落在降落地標上：遊戲失敗
     res.finished = !aborted && onPad && inOrder === total;
-    RUN.event(aborted ? 'reset' : 'landing', aborted ? '' : onPad ? L('降落地標') : inPond ? L('水池') : '');
+    RUN.event(aborted ? 'reset' : res.failed ? 'fail' : 'landing', aborted ? '' : onPad ? L('降落地標') : inPond ? L('水池') : L('不在降落地標上'));
+    if (res.failed) SOUND.thud();
     TRACE.end(res);
     RUN.phase = 'done';
     if (!aborted) showResult(res);
@@ -1774,17 +1773,18 @@ function showResult(res) {
     let newBest = false;
     if (res.finished && (!best || res.time < best)) { newBest = true; try { localStorage.setItem(bestKey(), JSON.stringify(res.time)); } catch (e) { } best = res.time; }
     const yes = t => `<span class="ok">✔ ${t}</span>`, no = t => `<span class="err">✘ ${t}</span>`;
-    $('result').innerHTML = `<h2>${res.finished ? (newBest ? L('🏆 完賽！新紀錄') : L('🏁 完賽！')) : L('🛬 已降落')}</h2>
+    $('result').innerHTML = `<h2>${res.finished ? (newBest ? L('🏆 完賽！新紀錄') : L('🏁 完賽！')) : res.failed ? (res.inPond ? L('💦 失敗：掉進水池') : L('✘ 失敗：沒有降落在降落地標上')) : L('🛬 已降落')}</h2>
         <div class="big">${fmtTime(res.time)}</div>
         <table>
         <tr><td>${LX('關卡', 'Gates')}</td><td>${res.total ? (res.gates === res.total ? yes(LT`依序通過 ${res.gates}／${res.total}`) : no(LT`依序通過 ${res.gates}／${res.total}`)) : L('（這個場景沒有關卡門）')}${res.wrong ? LT`，順序錯 ${res.wrong} 次` : ''}</td></tr>
         <tr><td>${LX('降落', 'Landing')}</td><td>${res.onPad ? yes(L('在降落地標上')) : res.inPond ? no(L('掉進水池')) : no(L('不在降落地標上'))}</td></tr>
-        <tr><td>${L('中途落地')}</td><td>${res.touchdowns ? `<span class="err">${res.touchdowns}</span>` : '<span class="ok">0</span>'}</td></tr>
         <tr><td>${LX('碰撞', 'Collisions')}</td><td>${res.collisions ? `<span class="err">${res.collisions}</span>` : '<span class="ok">0</span>'}</td></tr>
         <tr><td>${L('最佳完賽')}</td><td>${best != null ? fmtTime(best) : '—'}</td></tr>
         </table>
-        <div class="muted">${L('按 T 或推油門再飛一次；按 R 回到起飛地標')}</div>`;
+        <div class="pbtns" style="justify-content:center"><button id="resTrace" class="btn">${L('〰 查看這次軌跡')}</button></div>
+        <div class="muted">${res.failed ? L('按 R 回到起飛地標重新開始') : L('按 T 或推油門再飛一次；按 R 回到起飛地標')}</div>`;
     $('result').hidden = false;
+    $('resTrace').addEventListener('click', () => { $('result').hidden = true; TRACE.show(TRACE._s.runs.length ? TRACE._s.runs[TRACE._s.runs.length - 1].id : null); });
 }
 // 關卡門：中心從門的一側穿到另一側，且穿越點在開口內
 const gatePrev = new Map();
@@ -1874,7 +1874,8 @@ const TRACE = (function () {
     function resultText(res) {
         if (!res) return '';
         if (res.aborted) return L('中途重置');
-        return res.finished ? `<span class="ok">${L('完賽')}</span>` : res.onPad ? L('未依序過關') : L('降落點不對');
+        if (res.failed) return `<span class="err">${res.inPond ? L('失敗：掉進水池') : L('失敗：降落點不對')}</span>`;
+        return res.finished ? `<span class="ok">${L('完賽')}</span>` : L('未依序過關');
     }
     function renderPanel() {
         const tb = $('runs').querySelector('tbody'); tb.innerHTML = '';
@@ -1901,7 +1902,13 @@ const TRACE = (function () {
         download(name, csv(list), 'text/csv');
     }
     function clear() { S.runs = []; S.sel = null; redraw(); renderPanel(); }
-    return { begin, tick, end, renderPanel, redraw, exportCsv, clear, _s: S };
+    // 打開軌跡面板、選取這一筆並畫出軌跡線（看失敗或完賽的路線）
+    function show(id) {
+        if (id != null) S.sel = id;
+        $('traceShow').checked = true; redraw(); renderPanel();
+        ['settings', 'serialPanel', 'help'].forEach(x => { $(x).hidden = true; }); $('tracePanel').hidden = false;
+    }
+    return { begin, tick, end, renderPanel, redraw, exportCsv, clear, show, _s: S };
 })();
 function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function download(name, text, type) {
@@ -2578,7 +2585,7 @@ function updateHUD(dt) {
     hudAcc += dt; if (hudAcc < 0.08) return; hudAcc = 0;
     const set = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t; };
     set('timer', fmtTime(RUN.phase === 'air' ? RUN.elapsed : RUN.phase === 'done' ? RUN.elapsed : 0));
-    set('timerState', RUN.phase === 'air' ? (RUN.down ? L('⏱ 計時繼續：不在降落地標上，請再起飛') : L('⏱ 計時中：降落在降落地標上才停止')) : RUN.phase === 'done' ? L('已降落：再起飛會重新計時') : L('待命：按 T 起飛，一離地就開始計時'));
+    set('timerState', RUN.phase === 'air' ? L('⏱ 計時中：降落在降落地標上才算完成，降落在別處＝失敗') : RUN.phase === 'done' ? L('已結束：再起飛會重新計時') : L('待命：按 T 起飛，一離地就開始計時'));
     const tg = totalGates();
     set('gateInfo', !tg ? L('這個場景沒有關卡門：起飛後直接降落在降落地標') : RUN.nextGate > tg ? L('✅ 關卡全部完成 → 降落在降落地標') : LT`關卡 ${RUN.nextGate - 1}／${tg}　下一個：${RUN.nextGate} 號門`);
     const p = drone.position, sp = drone.velocity.length(), agl = p.y - DRONE_R - groundW(p.x, p.z), dist = Math.hypot(p.x, p.z);

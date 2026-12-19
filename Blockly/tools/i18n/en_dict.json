@@ -1675,5 +1675,20 @@
  "選取的物件有粉紅色外框和三個控制點（與積木平台的場景編輯器相同）：拖": "The selected object has a pink outline and three handles (the same as the block simulator's scene editor): drag the",
  "（指向物件正面）旋轉，每 15° 貼齊；拖": "(pointing to the object's front) to rotate, snapping every 15°; drag the",
  "往外拉放大、往內推縮小；拖": "outward to enlarge or inward to shrink; drag the",
- "上下移動＝升降（或按住 Shift 拖曳物件），懸空時有綠色虛線連到地面。按住 Alt 拖曳＝不貼齊。": "up or down to raise or lower it (or Shift-drag the object); a floating object shows a green dashed line to the ground. Hold Alt while dragging = no snapping."
+ "上下移動＝升降（或按住 Shift 拖曳物件），懸空時有綠色虛線連到地面。按住 Alt 拖曳＝不貼齊。": "up or down to raise or lower it (or Shift-drag the object); a floating object shows a green dashed line to the ground. Hold Alt while dragging = no snapping.",
+ "🎮 控制板 R1：起飛": "🎮 Controller R1: take off",
+ "🎮 控制板 R2：降落": "🎮 Controller R2: land",
+ "資料格式：每行「左X,左Y,右X,右Y」（X 0～127～255、Y 0～128～255），": "Data format: one line \"LX,LY,RX,RY\" per reading (X 0–127–255, Y 0–128–255),",
+ "後面可以再加「,R1,R2」（可省略；true／1＝按下、false／0＝放開）：R1＝起飛、R2＝降落。": "optionally followed by \",R1,R2\" (true / 1 = pressed, false / 0 = released): R1 = take off, R2 = land.",
+ "💦 失敗：掉進水池": "💦 Failed: splashdown in the pond",
+ "✘ 失敗：沒有降落在降落地標上": "✘ Failed: did not land on the landing pad",
+ "〰 查看這次軌跡": "〰 View this trace",
+ "按 R 回到起飛地標重新開始": "Press R to return to the takeoff pad and start again",
+ "失敗：掉進水池": "Failed: pond",
+ "失敗：降落點不對": "Failed: wrong landing spot",
+ "⏱ 計時中：降落在降落地標上才算完成，降落在別處＝失敗": "⏱ Timing: land on the landing pad to finish; landing anywhere else = fail",
+ "已結束：再起飛會重新計時": "Over: taking off again restarts the timer",
+ "資料格式與模擬器相同：每行「左X,左Y,右X,右Y」（0～255），後面可以再加「,R1,R2」（可省略；true／1＝按下、false／0＝放開）：R1＝起飛、R2＝降落。左搖桿上下＝升降、左右＝轉向；右搖桿上下＝前後、左右＝平移。鍵盤與控制板可以同時使用。": "Same data format as the simulator: one line \"LX,LY,RX,RY\" (0–255), optionally followed by \",R1,R2\" (true / 1 = pressed, false / 0 = released): R1 = take off, R2 = land. Left stick up/down = climb/descend, left/right = turn; right stick up/down = forward/back, left/right = strafe. Keyboard and controller can be used together.",
+ "一離地就開始計時，一降落就結束": "The timer starts as soon as you leave the ground, and the game ends as soon as you land",
+ "：降落在降落地標上、而且依序通過所有關卡＝完賽，會記錄最佳成績；降落在別的地方（包括水池）＝遊戲失敗。不論成功或失敗都會留下軌跡紀錄，成績視窗的「查看這次軌跡」或「〰 軌跡」都能查看。": ": landing on the landing pad after passing every gate in order = finish, and the best time is saved; landing anywhere else (including a pond) = game over (failed). Every flight, finished or failed, leaves a trace record you can view with \"View this trace\" in the result window or in \"〰 Trace\"."
 }

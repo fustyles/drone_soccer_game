@@ -607,7 +607,8 @@
             </div>
             <div id="serialStatus">尚未連接</div>
             <div id="serialRaw"></div>
-            <div class="sp-note">資料格式：每行「左X,左Y,右X,右Y」（X 0～127～255、Y 0～128～255）。<br>
+            <div class="sp-note">資料格式：每行「左X,左Y,右X,右Y」（X 0～127～255、Y 0～128～255），<br>
+                後面可以再加「,R1,R2」（可省略；true／1＝按下、false／0＝放開）：R1＝起飛、R2＝降落。<br>
                 左搖桿：上下＝升降、左右＝左轉／右轉；右搖桿：上下＝前進／後退、左右＝左右平移。<br>
                 可與鍵盤同時使用；執行積木程式時鎖定。只能連接一個 COM 埠，需用桌面版 Chrome 或 Edge。</div>
         </div>
@@ -7973,20 +7974,20 @@ function setupKeyboard() {
 function releaseKeys() { Object.keys(KEYS).forEach(k => { KEYS[k] = false; }); }
 
 // ============================================================
-// Web Serial 控制板：控制板讀取雙搖桿，每行送出「左X,左Y,右X,右Y」（0～255），經 USB 序列埠由網頁接收
+// Web Serial 控制板：控制板讀取雙搖桿，每行送出「左X,左Y,右X,右Y」（0～255），可再加「,R1,R2」（true／1／false／0），經 USB 序列埠由網頁接收
 //   X：0(左)～127(中)～255(右)；Y：0(上)～128(中)～255(下)
 //   左搖桿：上下＝升降、左右＝偏航；右搖桿：上下＝前後、左右＝平移（與鍵盤同時有效，執行程式時鎖定）
 //   不做校正：固定 5% 中央死區＋輕微指數曲線；只能連接一個 COM 埠
 // ============================================================
 const SERIAL_BAUD_KEY = 'droneBlocklySerialBaud1';
 const SERIAL_TIMEOUT_MS = 500;   // 超過 0.5 秒沒收到資料：搖桿歸零（定高懸停）
-const SERIAL_LINE_RE = /^\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,[^,\r\n]*)*$/;   // 第 5 個值之後的擴充欄位略過
+const SERIAL_LINE_RE = /^\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*(true|false|1|0)\s*)?(?:,\s*(true|false|1|0)\s*)?(?:,[^,\r\n]*)*$/i;   // 第 5、6 個值（可省略）＝R1 起飛、R2 降落：true／1＝按下，false／0＝放開；之後的欄位略過
 const SERIAL_DZ = 0.05, SERIAL_EXPO = 0.3;
 const USB_CHIPS = { 0x10c4: 'CP210x', 0x1a86: 'CH340', 0x0403: 'FTDI', 0x303a: 'Espressif USB', 0x2341: 'Arduino' };
 const serialPad = {
     supported: typeof navigator !== 'undefined' && 'serial' in navigator,
     port: null, reader: null, loop: null, connecting: false, closing: false,
-    baud: 115200, label: '', raw: [127, 128, 127, 128], axes: [0, 0, 0, 0],
+    baud: 115200, label: '', raw: [127, 128, 127, 128], axes: [0, 0, 0, 0], btn: [false, false], hasBtn: false,
     lastAt: 0, rate: 0, rateAt: 0, rateCount: 0, badLines: 0, error: '', lockHintAt: 0
 };
 try { const b = parseInt(localStorage.getItem(SERIAL_BAUD_KEY), 10); if (b > 0) serialPad.baud = b; } catch (e) { }
@@ -7998,6 +7999,10 @@ function serialParseLine(line) {
     const v = [+m[1], +m[2], +m[3], +m[4]];
     if (v.some(n => n > 255)) { serialPad.badLines++; return; }
     serialPad.raw = v;
+    // R1／R2 按鈕（可省略）：從放開變成按下的那一刻觸發一次
+    const b1 = m[5] != null ? /^(true|1)$/i.test(m[5]) : null, b2 = m[6] != null ? /^(true|1)$/i.test(m[6]) : null;
+    if (b1 !== null) { if (b1 && !serialPad.btn[0]) serialButton('takeoff'); serialPad.btn[0] = b1; serialPad.hasBtn = true; }
+    if (b2 !== null) { if (b2 && !serialPad.btn[1]) serialButton('land'); serialPad.btn[1] = b2; serialPad.hasBtn = true; }
     const a = serialPad.axes;
     a[0] = ps2X(v[0]); a[1] = ps2Y(v[1]); a[2] = ps2X(v[2]); a[3] = ps2Y(v[3]);
     const now = performance.now();
@@ -8119,7 +8124,7 @@ function updateSerialUI() {
     setText(st, serialStatusText());
     setClass(st, serialFresh() ? 'ok' : (serialPad.error || !serialPad.supported ? 'err' : ''));
     setText($('serialRaw'), serialPad.port && serialPad.lastAt
-        ? LT`左 ${serialPad.raw[0]},${serialPad.raw[1]}　右 ${serialPad.raw[2]},${serialPad.raw[3]}　約 ${Math.round(serialPad.rate)} 筆/秒` + (serialPad.badLines ? LT`　略過 ${serialPad.badLines} 行` : '') : '');
+        ? LT`左 ${serialPad.raw[0]},${serialPad.raw[1]}　右 ${serialPad.raw[2]},${serialPad.raw[3]}　約 ${Math.round(serialPad.rate)} 筆/秒` + (serialPad.hasBtn ? `　R1 ${serialPad.btn[0] ? '●' : '○'}　R2 ${serialPad.btn[1] ? '●' : '○'}` : '') + (serialPad.badLines ? LT`　略過 ${serialPad.badLines} 行` : '') : '');
     $('btnSerial').classList.toggle('on', serialFresh());
     const ss = $('serialState');
     setText(ss, L('🎮 控制板：') + (serialFresh() ? (Prog.running && !EVT.manual && !MANUAL.open ? L('已鎖定（程式執行中）') : L('可用')) : open ? L('等待資料') : L('未連接')));
@@ -8136,6 +8141,19 @@ function setupSerial() {
     serialAutoConnect();
 }
 // 讀出兩支搖桿（-1～+1，上／右為正，已套用死區與曲線）；沒有新資料時回傳 null
+// 控制板 R1＝起飛、R2＝降落（與鍵盤 T／L 相同：程式執行中鎖定，手動飛行模式與「允許手動控制」時可用）
+function serialButton(kind) {
+    if (SceneEditor.active) return;
+    if (Prog.running && !(EVT.manual || MANUAL.open)) {
+        if (performance.now() - serialPad.lockHintAt > 3000) { serialPad.lockHintAt = performance.now(); showSystemNotification(L('🔒 程式執行中，控制板飛行控制已鎖定（按「停止」後可再使用）')); }
+        return;
+    }
+    if (EVT.manual || MANUAL.open) Prog.cur = null;
+    if (MANUAL.open && !EVT.manual && Prog.running) { MANUAL.lastInput = Prog.simTime; MANUAL.begin(); }
+    log(kind === 'takeoff' ? L('🎮 控制板 R1：起飛') : L('🎮 控制板 R2：降落'), 'info');
+    if (kind === 'takeoff') api.takeoff(1.5).catch(err => log('✖ ' + err.message, 'err'));
+    else api.land().catch(err => log('✖ ' + err.message, 'err'));
+}
 function serialSticks() {
     if (!serialFresh()) return null;
     const f = v => { const m = Math.abs(v); if (m < SERIAL_DZ) return 0; const o = Math.sign(v) * (m - SERIAL_DZ) / (1 - SERIAL_DZ); return o * (1 - SERIAL_EXPO) + o * o * o * SERIAL_EXPO; };
