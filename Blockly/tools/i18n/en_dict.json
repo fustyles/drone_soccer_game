@@ -1665,5 +1665,15 @@
  "⏱ 計時繼續：不在降落地標上，請再起飛": "⏱ Timer running: not on the landing pad, take off again",
  "⏱ 計時中：降落在降落地標上才停止": "⏱ Timing: stops when you land on the landing pad",
  "一離地就開始計時，降落在降落地標上才停止計時": "The timer starts as soon as you leave the ground and stops only when you land on the landing pad",
- "；降落在別的地方（包括水池）計時繼續，可以再起飛飛到降落地標。依序通過所有關卡、降落在降落地標上＝完賽，會記錄最佳成績。": "; landing anywhere else (including a pond) keeps the timer running, so take off again and fly to the landing pad. Passing every gate in order and landing on the landing pad = finish, and the best time is saved."
+ "；降落在別的地方（包括水池）計時繼續，可以再起飛飛到降落地標。依序通過所有關卡、降落在降落地標上＝完賽，會記錄最佳成績。": "; landing anywhere else (including a pond) keeps the timer running, so take off again and fly to the landing pad. Passing every gate in order and landing on the landing pad = finish, and the best time is saved.",
+ "選取後拖曳控制點：": "Drag the handles of the selected object:",
+ "● 橘色": "● orange",
+ "■ 藍色": "■ blue",
+ "放大縮小": "resize",
+ "▲ 綠色": "▲ green",
+ "升降（或 Shift＋拖曳物件） Alt＝不貼齊 拖曳物件移動 方向鍵微調": "raise / lower (or Shift + drag the object)   Alt = no snapping   Drag objects to move; arrow keys nudge",
+ "選取的物件有粉紅色外框和三個控制點（與積木平台的場景編輯器相同）：拖": "The selected object has a pink outline and three handles (the same as the block simulator's scene editor): drag the",
+ "（指向物件正面）旋轉，每 15° 貼齊；拖": "(pointing to the object's front) to rotate, snapping every 15°; drag the",
+ "往外拉放大、往內推縮小；拖": "outward to enlarge or inward to shrink; drag the",
+ "上下移動＝升降（或按住 Shift 拖曳物件），懸空時有綠色虛線連到地面。按住 Alt 拖曳＝不貼齊。": "up or down to raise or lower it (or Shift-drag the object); a floating object shows a green dashed line to the ground. Hold Alt while dragging = no snapping."
 }
