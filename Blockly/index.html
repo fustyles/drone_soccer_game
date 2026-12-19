@@ -191,12 +191,16 @@
         .tr-tb small.good { color: #15803d; font-weight: 700; } .tr-tb small.bad { color: #b91c1c; font-weight: 700; }
         .tr-hint { background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 4px 8px; }
         .tr-hint ul { margin: 3px 0 0 16px; padding: 0; }
-        #fleetPanel { position: absolute; left: 10px; bottom: 170px; z-index: 6; padding: 6px 9px; font-size: 11.5px; min-width: 230px; }
+        #fleetPanel { position: absolute; left: 10px; bottom: 170px; z-index: 6; padding: 6px 9px; font-size: 11.5px; min-width: 246px; }
         #fleetPanel[hidden] { display: none; }
         .fl-h { font-weight: 700; color: #0f766e; margin-bottom: 2px; }
-        .fl-row { display: grid; grid-template-columns: 12px 44px 52px 1fr 32px; gap: 5px; align-items: center; }
+        .fl-row { display: grid; grid-template-columns: 12px 60px 52px 1fr 32px; gap: 5px; align-items: center; }
         .fl-row i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
         .fl-row.out { color: #9ca3af; text-decoration: line-through; }
+        .fl-row { cursor: pointer; border-radius: 4px; }
+        .fl-row:hover { background: rgba(13,148,136,.12); }
+        .fl-row.cam { background: rgba(13,148,136,.2); }
+        .feed.slave-view { outline: 2px solid #0d9488; }
         .fs-only, #fsLog { display: none !important; }
         #simPane:fullscreen .fs-only, #simPane.pseudo-full .fs-only { display: inline-flex !important; }
         #simPane:fullscreen #fsLog, #simPane.pseudo-full #fsLog { display: flex !important; }
@@ -343,6 +347,13 @@
         #notify.show { opacity: 1; transform: translate(-50%, 0); }
         #imgDialog { position: fixed; inset: 0; z-index: 9100; display: flex; align-items: center; justify-content: center; background: rgba(45, 15, 34, .45); }
         #imgDialog[hidden] { display: none; }
+        #projDialog { position: fixed; inset: 0; z-index: 9100; display: flex; align-items: center; justify-content: center; background: rgba(15, 23, 42, .45); }
+        #projDialog[hidden] { display: none; }
+        .pj-row { display: flex; align-items: center; gap: 6px; margin: 7px 0; font-size: 13px; }
+        .pj-row[hidden] { display: none; }
+        #pjName { width: 220px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; }
+        .pj-tip { font-size: 11.5px; color: #6b7280; margin: 6px 0; line-height: 1.5; }
+        #pjLinkText { width: 100%; height: 54px; box-sizing: border-box; font: 10px/1.3 ui-monospace, Consolas, monospace; border: 1px solid var(--line); border-radius: 6px; }
         .img-box { width: min(560px, calc(100% - 32px)); }
         #imgText { width: 100%; height: 110px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; padding: 8px; font: 11px/1.4 ui-monospace, Consolas, monospace; resize: vertical; user-select: text; word-break: break-all; }
         .img-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
@@ -408,8 +419,8 @@
             <select id="selExample" class="tbtn" title="載入範例程式" style="max-width:170px">
                 <option value="">載入範例…</option>
             </select>
-            <button id="btnExport" class="tbtn" title="把積木程式存成檔案"><i class="ic ic-floppy-disk"></i>存檔</button>
-            <button id="btnImport" class="tbtn" title="開啟積木程式檔"><i class="ic ic-folder-open"></i>開啟</button>
+            <button id="btnExport" class="tbtn" title="存成專案檔（積木程式＋場景＋鬼影紀錄），或複製分享連結"><i class="ic ic-floppy-disk"></i>存檔</button>
+            <button id="btnImport" class="tbtn" title="開啟專案檔或積木程式檔（.json）"><i class="ic ic-folder-open"></i>開啟</button>
             <input id="fileImport" type="file" accept=".json,application/json" hidden>
             <button id="btnTM" class="tbtn" title="AI 模型：YOLO、SSD 物件偵測與 Teachable Machine" style="color:#4f46e5"><i class="ic ic-microchip"></i>AI 模型</button>
         </div>
@@ -553,6 +564,7 @@
             <canvas id="trChart"></canvas>
             <div id="trAnalysis"></div>
             <div class="sp-row sp-btns"><button id="trCsvA" class="tbtn">⬇ 匯出 A（CSV）</button><button id="trCsvSeg" class="tbtn">⬇ A 分段統計</button><button id="trCsvAll" class="tbtn">⬇ 全部紀錄</button><button id="trClear" class="tbtn">清除</button></div>
+            <div class="sp-row sp-btns"><button id="trGhost" class="tbtn" title="把選取的紀錄 A 重播成半透明的鬼影無人機：下次執行程式或起飛時同時出發，結束時比較時間">👻 鬼影（A）</button><button id="trGhostStop" class="tbtn">停止鬼影</button></div>
         </div>
         <div id="scenePanel" class="glass" hidden>
             <div class="sp-row"><span>場外場景</span><select id="selOutdoor" class="tbtn"></select></div>
@@ -607,6 +619,7 @@
                 <b>B G</b><span>馬達／檔位</span><b>C M</b><span>視角／聲音</span>
                 <b>1 2</b><span>前／下鏡頭截圖</span>
                 <b>V</b><span>鏡頭畫面顯示切換</span>
+                <b>N</b><span>切換鏡頭（主機／副機）</span>
             </div>
         </div>
         <div id="telemetry" class="glass">
@@ -639,6 +652,23 @@
             <button id="imgClear" class="tbtn" style="margin-right:auto">清除</button>
             <button id="imgCancel" class="tbtn">取消</button>
             <button id="imgOk" class="tbtn fd-ok">確定</button>
+        </div>
+    </div>
+</div>
+<div id="projDialog" hidden>
+    <div class="fd-box img-box">
+        <div class="fd-title" style="color:#1d4ed8">💾 存檔／分享專案</div>
+        <div class="pj-row"><label>專案名稱 <input id="pjName" type="text" value="無人機專案" maxlength="40"></label></div>
+        <label class="pj-row"><input id="pjScene" type="checkbox" checked> <span id="pjSceneLb">包含場景設定</span></label>
+        <label class="pj-row"><input id="pjGhost" type="checkbox"> <span id="pjGhostLb">包含鬼影紀錄</span></label>
+        <label class="pj-row" id="pjKeyRow"><input id="pjNoKey" type="checkbox" checked> 移除 Gemini 金鑰（建議：金鑰不要分享給別人）</label>
+        <div class="pj-tip">專案檔（.json）用「開啟」就能還原積木程式、場景與鬼影紀錄。分享連結把專案壓縮放在網址裡，不會上傳到任何伺服器；自訂圖片很多時連結會很長，建議用專案檔。</div>
+        <textarea id="pjLinkText" hidden readonly></textarea>
+        <div id="pjMsg" class="pj-tip" style="color:#1d4ed8"></div>
+        <div class="fd-btns">
+            <button id="pjCancel" class="tbtn" style="margin-right:auto">關閉</button>
+            <button id="pjLink" class="tbtn">🔗 複製分享連結</button>
+            <button id="pjDownload" class="tbtn fd-ok">⬇ 下載專案檔</button>
         </div>
     </div>
 </div>
@@ -3073,7 +3103,8 @@ function buildDrone() {
     scene.add(droneGroup);
     drone.mesh = droneGroup;
 }
-function setDroneVisualsVisible(v) { drone.visualParts.forEach(o => { o.visible = v; }); }
+// 隱藏／顯示「目前鏡頭」那一台的機身（機上鏡頭不要拍到自己）
+function setDroneVisualsVisible(v, u) { u = u || VIEW.unit(); (u.d.visualParts || []).forEach(o => { o.visible = v; }); if (u.badge) u.badge.visible = v; }
 
 // ============================================================
 // 5. 自動駕駛層（FC）：積木指令 → 搖桿量
@@ -3446,6 +3477,11 @@ function buildSlaveMesh(u) {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false })); sp.scale.set(0.13, 0.13, 1); sp.renderOrder = 50;
     u.badge = sp; scene.add(sp);
     d.visualParts = [inner, cage];
+    // 副機也有前、下鏡頭（位置、角度和主機相同）；只有切換成「目前鏡頭」時才會繪製
+    const cf = new THREE.PerspectiveCamera(78, 4 / 3, 0.02, 400); cf.lookAt(0, 0, 1); cf.position.set(0, 0.0, 0.085); g.add(cf);
+    const fp = new THREE.PerspectiveCamera(78, 4 / 3, 0.02, 400); cf.add(fp);
+    const cd = new THREE.PerspectiveCamera(80, 4 / 3, 0.01, 50); cd.up.set(0, 0, 1); cd.lookAt(0, -1, 0); cd.position.set(0, -0.06, 0.0); g.add(cd);
+    u.cams = { front: cf, down: cd, fpv: fp };
     g.position.copy(d.position); scene.add(g); d.mesh = g;
 }
 const Units = {
@@ -3479,6 +3515,7 @@ const Units = {
         [u.d.mesh, u.badge].forEach(o => { if (!o) return; scene.remove(o); o.traverse(n => { if (n.geometry) n.geometry.dispose(); if (n.material) { if (n.material.map) n.material.map.dispose(); n.material.dispose(); } }); });
         const E = MOTOR.entities, j = E.indexOf(u.d); if (j >= 0) E.splice(j, 1);
         this.list.splice(k, 1);
+        if (VIEW.id === id) VIEW.set('main', { quiet: true });
         fleetPanelUpdate();
     },
     clear() { Array.from(this.list).forEach(u => this.remove(u.id)); },
@@ -3500,6 +3537,53 @@ const Units = {
     // 程式停止：每台副機原地懸停（在地面的不動）
     holdAll() { for (const u of this.list) withUnit(u, () => { if (!isGrounded()) fcHold(); }); }
 };
+// ---------------- 目前鏡頭（看哪一台的機上鏡頭）----------------
+//   鏡頭小畫面、FPV／跟隨／自由視角、截圖與 AI 擷取都用「目前鏡頭」那一台；鍵盤與控制板仍只操控主機
+const VIEW = {
+    id: 'main',
+    unit() { return Units.byId(this.id) || MASTER_UNIT; },
+    d() { return this.unit().d; },
+    cam(k) { return unitCam(this.unit(), k); },
+    label() { return this.unit().name; },
+    set(id, opt) {
+        opt = opt || {};
+        id = id || 'main';
+        if (id !== 'main' && !Units.byId(id)) throw new UserError(`${Units.label(id)} 還沒放置，無法切換鏡頭：請先用「放置副機」積木把它放到場上`);
+        const changed = id !== this.id;
+        this.id = id;
+        if (changed) {
+            // 舊的偵測方框屬於上一台的畫面：全部隱藏（偵測結果資料仍保留）
+            [YOLO.byCam, SSD.byCam, TM.poseByCam].forEach(m => { if (m) Object.values(m).forEach(L => { if (L) L.stale = true; }); });
+            if (cameraMode === 2) enterFreeCam();
+            updateFeedLabels(); drawYoloOverlay('front'); drawYoloOverlay('down');
+            TRACE.event('cam', id);
+        }
+        fleetPanelUpdate();
+        if (!opt.quiet && changed) showSystemNotification('📷 鏡頭：' + this.label() + (id === 'main' ? '' : '（鍵盤／控制板仍操控主機）'));
+        return changed;
+    },
+    cycle() {
+        const ids = Units.all().map(u => u.id), k = ids.indexOf(this.id);
+        this.set(ids[(k + 1) % ids.length]);
+    }
+};
+function unitCam(u, k) { if (u.master || !u.cams) return k === 'down' ? camDown : k === 'fpv' ? fpvCam : camFront; return u.cams[k]; }
+// 影像辨識積木選的無人機：'view'（目前鏡頭）、'main'、's1'～'s6'
+function camUnit(id) {
+    if (!id || id === 'view') return VIEW.unit();
+    if (id === 'main') return MASTER_UNIT;
+    const u = Units.byId(id);
+    if (!u) throw new UserError(`${Units.label(id)} 還沒放置，無法使用它的鏡頭：請先用「放置副機」積木把它放到場上`);
+    return u;
+}
+// 鏡頭小畫面左上角的標籤：看副機時加上「副機N」
+function updateFeedLabels() {
+    const pre = VIEW.id === 'main' ? '' : VIEW.label() + ' ';
+    const lf = $('feedFront').querySelector('.feed-label'), ld = $('feedDown').querySelector('.feed-label');
+    if (lf) lf.textContent = cameraMode === CAM_FPV ? pre + '跟隨 CHASE' : pre + '前鏡頭 FRONT';
+    if (ld) ld.textContent = pre + '下鏡頭 DOWN';
+    $('feedFront').classList.toggle('slave-view', VIEW.id !== 'main'); $('feedDown').classList.toggle('slave-view', VIEW.id !== 'main');
+}
 // 無人機互撞：兩個球型護籠重疊就推開，沿連線方向的速度互相交換並衰減（e＝0.4）
 function collideUnits() {
     const U = Units.all(), r2 = DRONE_CAGE_RADIUS * 2;
@@ -3547,13 +3631,29 @@ function fleetPanelUpdate() {
     const P = document.getElementById('fleetPanel'); if (!P) return;
     if (!Units.list.length) { P.hidden = true; return; }
     P.hidden = false;
-    const rows = Units.all().map(u => {
-        const d = u.d, f = toField(d.position.x, d.position.z);
+    // 每列重複使用（不重建 DOM），點擊切換鏡頭才不會因為畫面更新而失效
+    if (!P._click) {
+        P._click = true; P.innerHTML = '<div class="fl-h">🛸 群控</div>';
+        P.addEventListener('click', e => { const r = e.target.closest('.fl-row'); if (r && r.dataset.id) { try { VIEW.set(r.dataset.id); } catch (err) { showSystemNotification(err.message); } } });
+    }
+    const all = Units.all(), ids = all.map(u => u.id);
+    P.querySelectorAll('.fl-row').forEach(r => { if (!ids.includes(r.dataset.id)) r.remove(); });
+    all.forEach((u, i) => {
+        let r = P.querySelector(`.fl-row[data-id="${u.id}"]`);
+        if (!r) {
+            r = document.createElement('div'); r.className = 'fl-row'; r.dataset.id = u.id; r.title = '點一下切換到這台的鏡頭（鍵盤 N）';
+            r.innerHTML = '<i></i><b></b><span></span><span></span><span></span>';
+        }
+        if (P.children[i + 1] !== r) P.insertBefore(r, P.children[i + 1] || null);
+        const d = u.d, f = toField(d.position.x, d.position.z), c = r.children;
         const st = u.out ? '出局' : d.position.y > 0.15 ? '飛行' : '地面';
-        const col = '#' + (u.color || 0x3b82f6).toString(16).padStart(6, '0');
-        return `<div class="fl-row${u.out ? ' out' : ''}"><i style="background:${col}"></i><b>${u.name}</b><span>${d.position.y.toFixed(2)} m</span><span>(${f.x.toFixed(1)}, ${f.y.toFixed(1)})</span><span>${st}</span></div>`;
+        c[0].style.background = '#' + (u.color || 0x3b82f6).toString(16).padStart(6, '0');
+        c[1].textContent = (VIEW.id === u.id ? '📷' : '') + u.name;
+        c[2].textContent = d.position.y.toFixed(2) + ' m';
+        c[3].textContent = `(${f.x.toFixed(1)}, ${f.y.toFixed(1)})`;
+        c[4].textContent = st;
+        r.classList.toggle('out', !!u.out); r.classList.toggle('cam', VIEW.id === u.id);
     });
-    P.innerHTML = '<div class="fl-h">🛸 群控</div>' + rows.join('');
 }
 
 
@@ -3600,6 +3700,7 @@ function simStep(delta) {
         ImageObjects.update(h);
         ImageObjects.checkPass(drone.position);
         EVT.step(h);
+        KEYEVT.step(h);
         TRACE.step(h);
         taskStep(h);
         if (Units.list.length) Units.step(h);
@@ -4035,7 +4136,7 @@ const api = {
         if (k === 'OFFX') return Math.round(kp.x - YOLO_IMG_W / 2);
         return k === 'Y' ? kp.y : kp.x;
     },
-    async tmClassify(cam) { if (Prog.abort) throw new StopSignal(); await tmClassify(cam); },
+    async tmClassify(cam, unit) { if (Prog.abort) throw new StopSignal(); await tmClassify(cam, unit); },
     tmTop(k) { const L = TM.last; if (!L) return k === 'LABEL' ? '' : 0; return k === 'LABEL' ? L.top.label : L.top.conf; },
     tmConf(name) {
         const L = TM.last; if (!L) return 0;
@@ -4053,7 +4154,7 @@ const api = {
         return k === 'LABEL' ? r.label : r.conf;
     },
     tmText() { const L = TM.last; if (!L) return '（尚未辨識）'; return L.results.map(r => `${r.label} ${r.conf.toFixed(1)}%`).join('、'); },
-    snapshot(cam, prefix) { if (Prog.abort) throw new StopSignal(); saveSnapshot(cam, prefix); },
+    snapshot(cam, prefix, unit) { if (Prog.abort) throw new StopSignal(); saveSnapshot(cam, prefix, unit); },
 
     // ---------- YOLO 物件偵測 ----------
     yoloBuiltin(thr) { if (Prog.abort) throw new StopSignal(); return yoloLoadModel({ name: YOLO_BUILTIN.name, url: YOLO_BUILTIN.url, classes: COCO_CLASSES, threshold: thr }); },
@@ -4064,7 +4165,7 @@ const api = {
         if (!/\.json(\?.*)?$/i.test(url)) url = url.replace(/\/?$/, '/') + 'model.json';
         return yoloLoadModel({ name: `自訂 ${ver}`, url, classes, threshold: thr });
     },
-    async yoloDetect(cam) { if (Prog.abort) throw new StopSignal(); await yoloDetect(cam, true); },
+    async yoloDetect(cam, unit) { if (Prog.abort) throw new StopSignal(); await yoloDetect(cam, true, unit); },
     yoloCount(cls) { return yoloFilter(cls).length; },
     yoloHas(cls) { return yoloFilter(cls).length > 0; },
     yoloGet(n, cls, key) { return yoloValue(yoloFilter(cls)[Math.round(num(n, 1)) - 1], key); },
@@ -4079,7 +4180,7 @@ const api = {
     // ---------- AI SSD（COCO-SSD）----------
     ssdLoad(thr) { if (Prog.abort) throw new StopSignal(); return ssdLoad(thr); },
     ssdLoadCustom(url, classes, thr) { if (Prog.abort) throw new StopSignal(); return ssdLoadCustom(url, classes, thr); },
-    async ssdDetect(cam) { if (Prog.abort) throw new StopSignal(); await ssdDetect(cam, true); },
+    async ssdDetect(cam, unit) { if (Prog.abort) throw new StopSignal(); await ssdDetect(cam, true, unit); },
     ssdCount(cls) { return ssdFilter(cls).length; },
     ssdHas(cls) { return ssdFilter(cls).length > 0; },
     ssdGet(n, cls, key) { return yoloValue(ssdFilter(cls)[Math.round(num(n, 1)) - 1], key); },
@@ -4186,6 +4287,10 @@ const api = {
     },
     fleetOut(id) { const u = Units.byId(id); return !!(u && u.out); },
     fleetHit() { return !!COLL.droneHit; },
+    camView(id) { if (Prog.abort) throw new StopSignal(); if (VIEW.set(id, { quiet: true })) log('📷 鏡頭切換到 ' + VIEW.label(), 'info'); },
+    camViewIs(id) { return VIEW.id === id; },
+    keyDown(k) { return KEYEVT.isDown(k); },
+    keyHeld(k) { return Math.round(KEYEVT.heldSec(k) * 100) / 100; },
     manualCtrl(mode) {
         if (Prog.abort) throw new StopSignal();
         if (mode === 'open') {
@@ -4197,6 +4302,20 @@ const api = {
         setRunUI(true);
     },
     manualActive() { return MANUAL.active; },
+    ghostPlay(which) { if (Prog.abort) throw new StopSignal(); const r = GHOST.pick(which, true); if (r) GHOST.play(r); else log('👻 還沒有完成的紀錄可以當鬼影：這次飛完後，下次執行就有鬼影了', 'info'); },
+    ghostStop() { GHOST.stop(); },
+    bcSend(m) { if (Prog.abort) throw new StopSignal(); BCAST.send(m); },
+    async bcSendWait(m) { if (Prog.abort) throw new StopSignal(); await BCAST.send(m); if (Prog.abort) throw new StopSignal(); },
+    bcLast() { return BCAST.last; },
+    voiceLang(l) { SPEECH.setLang(l); log('🎤 語音辨識語言：' + l, 'dim'); },
+    async voiceListen(sec) { if (Prog.abort) throw new StopSignal(); log('🎤 請說話…', 'info'); const t = await SPEECH.listen(clamp(num(sec, 5), 1, 60)); if (Prog.abort) throw new StopSignal(); if (!t) log('🎤 沒有聽到', 'dim'); return t; },
+    voiceResult() { return SPEECH.last; },
+    voiceHas(t) { const w = SPEECH.norm(t); return !!w && SPEECH.norm(SPEECH.last).includes(w); },
+    geminiSetup(key, model, tokens, temp, role) { GEMINI.setup(key, model, tokens, temp, role); log(`✨ Gemini 設定：${GEMINI.model}，最多 ${GEMINI.cfg.maxOutputTokens} 字，溫度 ${GEMINI.cfg.temperature}` + (GEMINI.key ? '' : '（⚠ 沒有金鑰）'), 'info'); },
+    async geminiChat(t) { if (Prog.abort) throw new StopSignal(); return GEMINI.chat(t); },
+    async geminiVision(unit, cam, t) { if (Prog.abort) throw new StopSignal(); return GEMINI.vision(t, cam, unit); },
+    geminiReply() { return GEMINI.last; },
+    geminiClear() { GEMINI.clear(); log('✨ 已清除 Gemini 對話紀錄', 'dim'); },
     traceShow(on) { if (Prog.abort) throw new StopSignal(); TRACE.setShow(!!on); log(on ? '〰 3D 軌跡線：顯示' : '〰 3D 軌跡線：隱藏', 'info'); },
     traceMark(text) { if (Prog.abort) throw new StopSignal(); TRACE.event('mark', String(text)); },
     async screenFull(mode) {
@@ -4382,6 +4501,32 @@ let ws = null;
 const COCO_OPTS = [['person（人）', 'person'], ['bicycle（腳踏車）', 'bicycle'], ['car（汽車）', 'car'], ['motorcycle（機車）', 'motorcycle'], ['airplane（飛機）', 'airplane'], ['bus（公車）', 'bus'], ['train（火車）', 'train'], ['truck（卡車）', 'truck'], ['boat（船）', 'boat'], ['traffic light（紅綠燈）', 'traffic light'], ['fire hydrant（消防栓）', 'fire hydrant'], ['stop sign（停車標誌）', 'stop sign'], ['parking meter（停車計費器）', 'parking meter'], ['bench（長椅）', 'bench'], ['bird（鳥）', 'bird'], ['cat（貓）', 'cat'], ['dog（狗）', 'dog'], ['horse（馬）', 'horse'], ['sheep（羊）', 'sheep'], ['cow（牛）', 'cow'], ['elephant（大象）', 'elephant'], ['bear（熊）', 'bear'], ['zebra（斑馬）', 'zebra'], ['giraffe（長頸鹿）', 'giraffe'], ['backpack（背包）', 'backpack'], ['umbrella（雨傘）', 'umbrella'], ['handbag（手提包）', 'handbag'], ['tie（領帶）', 'tie'], ['suitcase（行李箱）', 'suitcase'], ['frisbee（飛盤）', 'frisbee'], ['skis（滑雪板）', 'skis'], ['snowboard（單板滑雪板）', 'snowboard'], ['sports ball（球）', 'sports ball'], ['kite（風箏）', 'kite'], ['baseball bat（棒球棒）', 'baseball bat'], ['baseball glove（棒球手套）', 'baseball glove'], ['skateboard（滑板）', 'skateboard'], ['surfboard（衝浪板）', 'surfboard'], ['tennis racket（網球拍）', 'tennis racket'], ['bottle（瓶子）', 'bottle'], ['wine glass（酒杯）', 'wine glass'], ['cup（杯子）', 'cup'], ['fork（叉子）', 'fork'], ['knife（刀子）', 'knife'], ['spoon（湯匙）', 'spoon'], ['bowl（碗）', 'bowl'], ['banana（香蕉）', 'banana'], ['apple（蘋果）', 'apple'], ['sandwich（三明治）', 'sandwich'], ['orange（柳橙）', 'orange'], ['broccoli（花椰菜）', 'broccoli'], ['carrot（紅蘿蔔）', 'carrot'], ['hot dog（熱狗）', 'hot dog'], ['pizza（披薩）', 'pizza'], ['donut（甜甜圈）', 'donut'], ['cake（蛋糕）', 'cake'], ['chair（椅子）', 'chair'], ['couch（沙發）', 'couch'], ['potted plant（盆栽）', 'potted plant'], ['bed（床）', 'bed'], ['dining table（餐桌）', 'dining table'], ['toilet（馬桶）', 'toilet'], ['tv（電視）', 'tv'], ['laptop（筆電）', 'laptop'], ['mouse（滑鼠）', 'mouse'], ['remote（遙控器）', 'remote'], ['keyboard（鍵盤）', 'keyboard'], ['cell phone（手機）', 'cell phone'], ['microwave（微波爐）', 'microwave'], ['oven（烤箱）', 'oven'], ['toaster（烤麵包機）', 'toaster'], ['sink（水槽）', 'sink'], ['refrigerator（冰箱）', 'refrigerator'], ['book（書）', 'book'], ['clock（時鐘）', 'clock'], ['vase（花瓶）', 'vase'], ['scissors（剪刀）', 'scissors'], ['teddy bear（泰迪熊）', 'teddy bear'], ['hair drier（吹風機）', 'hair drier'], ['toothbrush（牙刷）', 'toothbrush']];
 const C_SSD = '#ea580c';
 const C_FLEET = '#0d9488';
+const C_KEY = '#4d7c0f';
+const C_BC = '#b45309', C_VOICE = '#0369a1', C_GEM = '#1d4ed8';
+const GEMINI_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-pro', 'gemini-3-flash-preview'];
+// 影像辨識積木的「哪一台的鏡頭」選單
+const CAM_UNIT_OPTS = [['目前鏡頭', 'view'], ['主機', 'main']].concat(Array.from({ length: 6 }, (_, i) => ['副機' + (i + 1), 's' + (i + 1)]));
+// 鍵盤事件積木的按鍵選單（標出預設功能）
+const KEY_DEFAULT_USE = {
+    arrowup: '前進', arrowdown: '後退', arrowleft: '左平移', arrowright: '右平移',
+    w: '上升', s: '下降', a: '左轉', d: '右轉', space: '上升',
+    t: '起飛', l: '降落', r: '重置', b: '馬達類型', g: '檔位',
+    c: '切換視角', m: '聲音開關', v: '鏡頭畫面顯示', n: '切換鏡頭', '1': '前鏡頭截圖', '2': '下鏡頭截圖'
+};
+const KEY_NAMES = { arrowup: '↑ 方向鍵上', arrowdown: '↓ 方向鍵下', arrowleft: '← 方向鍵左', arrowright: '→ 方向鍵右', space: '空白鍵', enter: 'Enter', shift: 'Shift' };
+const KEY_LIST = 'abcdefghijklmnopqrstuvwxyz'.split('').concat('0123456789'.split(''), ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'space', 'enter', 'shift']);
+const keyLabel = k => KEY_NAMES[k] || k.toUpperCase();
+const KEY_OPTIONS = KEY_LIST.map(k => [keyLabel(k) + (KEY_DEFAULT_USE[k] ? `（預設：${KEY_DEFAULT_USE[k]}）` : ''), k]);
+function keyFromEvent(e) {
+    const c = e.code || '';
+    if (/^Key[A-Z]$/.test(c)) return c.slice(3).toLowerCase();
+    if (/^(Digit|Numpad)[0-9]$/.test(c)) return c.slice(-1);
+    if (/^Arrow(Up|Down|Left|Right)$/.test(c)) return c.toLowerCase();
+    if (c === 'Space') return 'space';
+    if (c === 'Enter' || c === 'NumpadEnter') return 'enter';
+    if (c === 'ShiftLeft' || c === 'ShiftRight') return 'shift';
+    return null;
+}
 const C_FLY = '#ec4899', C_MOVE = '#8b5cf6', C_STICK = '#0ea5e9', C_SENSE = '#14b8a6', C_SET = '#f59e0b', C_COLL = '#e11d48', C_AI = '#6366f1', C_YOLO = '#0891b2', C_OBJ = '#a16207';
 const DIRS_H = [['前', 'F'], ['後', 'B'], ['左', 'L'], ['右', 'R'], ['上', 'U'], ['下', 'D']];
 
@@ -4390,9 +4535,28 @@ function defineBlocks() {
     if (!Blockly.Extensions.isRegistered('hat_cap')) Blockly.Extensions.register('hat_cap', function () { this.hat = 'cap'; });
     Blockly.defineBlocksWithJsonArray([
         { type: 'event_takeoff', message0: '🛫 當無人機起飛時', nextStatement: null, colour: '#e11d74', extensions: ['hat_cap'], tooltip: '無人機離開地面時，自動執行下面的積木。用起飛積木、鍵盤或控制板起飛都算；每次起飛都會執行一次。常用來開始計時、重設關卡紀錄、顯示提示' },
+        { type: 'event_key', message0: '⌨ 當按鍵 %1 %2 時 %3', args0: [{ type: 'field_dropdown', name: 'KEY', options: KEY_OPTIONS }, { type: 'field_dropdown', name: 'MODE', options: [['剛按下', 'down'], ['剛放開', 'up'], ['按著不放', 'hold']] }, { type: 'field_dropdown', name: 'UNIT', options: [['控制主機', 'main']].concat(Array.from({ length: 6 }, (_, i) => ['控制副機' + (i + 1), 's' + (i + 1)])) }], nextStatement: null, colour: C_KEY, extensions: ['hat_cap'], tooltip: '執行程式後，按下（或放開、按住）這個鍵就執行下面的積木。剛按下／剛放開：每按一次執行一次；按著不放：按下時一次，之後每 0.1 秒一次（上一次還沒跑完就略過）。選單中標「預設：…」的鍵原本有功能：程式有這個鍵的事件積木時，執行期間原本的功能停用，按「停止」後恢復。不受「按下執行程式時」的鍵盤鎖定影響；主程式跑完後仍會繼續監聽，直到按「停止」' },
+        { type: 'key_is_down', message0: '按鍵 %1 按著？', args0: [{ type: 'field_dropdown', name: 'KEY', options: KEY_OPTIONS }], output: 'Boolean', colour: C_KEY, tooltip: '這個鍵現在是不是按著（放開時不成立）。可以放在「重複直到」「如果」裡' },
+        { type: 'key_held_sec', message0: '按鍵 %1 已按住秒數', args0: [{ type: 'field_dropdown', name: 'KEY', options: KEY_OPTIONS }], output: 'Number', colour: C_KEY, tooltip: '這個鍵從按下到現在經過幾秒（模擬時間）；沒按著時是 0。可以做「按越久衝越快」之類的玩法' },
         { type: 'event_landed', message0: '🛬 當無人機降落停機後', nextStatement: null, colour: '#e11d74', extensions: ['hat_cap'], tooltip: '無人機著地並停穩後，自動執行下面的積木（正常降落或重落地墜落都會執行，可用「無人機狀態是…？」分辨）。常用來停止計時、計算降落精準度、顯示成績' },
         { type: 'flight_state_is', message0: '無人機狀態是 %1 ？', args0: [{ type: 'field_dropdown', name: 'S', options: [['飛行中', 'air'], ['已正常降落停機', 'landed'], ['已墜落停機（重落地）', 'crashed'], ['在地面還沒起飛', 'ground']] }], output: 'Boolean', colour: '#e11d74', tooltip: '墜落＝著地時往下的速度大於 0.35 m/s（重落地）。程式剛開始、還沒起飛時是「在地面還沒起飛」' },
         { type: 'flight_info', message0: '起降紀錄：%1', args0: [{ type: 'field_dropdown', name: 'K', options: [['本次飛行時間（秒）', 'TIME'], ['停機位置 X', 'X'], ['停機位置 Y', 'Y'], ['著地速度（m/s）', 'SPEED'], ['起飛次數', 'TAKEOFFS'], ['停機次數', 'LANDINGS']] }], output: 'Number', colour: '#e11d74', tooltip: '本次飛行時間：飛行中是從起飛到現在，停機後是上一次從起飛到停機的時間。停機位置與著地速度是上一次停機的紀錄，還沒停機過時為 -1。次數從按下執行程式開始算' },
+        { type: 'ghost_play', message0: '👻 鬼影重播 %1', args0: [{ type: 'field_dropdown', name: 'WHICH', options: [['最快的紀錄', 'best'], ['上一次紀錄', 'last'], ['軌跡面板選取的紀錄（A）', 'sel']] }], previousStatement: null, nextStatement: null, colour: '#7c3aed', tooltip: '把一筆軌跡紀錄重播成半透明的鬼影無人機，和這一次飛行同場比較。鬼影和這次紀錄同一個時間軸（從執行程式開始算），放在程式最前面就是同時出發；這次結束時會比較兩者的總時間。「最快的紀錄」「上一次紀錄」只找從同一個起飛位置出發的紀錄（不含這一次）；第一次執行還沒有紀錄時只會提示' },
+        { type: 'ghost_stop', message0: '👻 停止鬼影', previousStatement: null, nextStatement: null, colour: '#7c3aed', tooltip: '隱藏鬼影、停止重播' },
+        { type: 'event_broadcast', message0: '📣 當收到廣播 %1 時 %2', args0: [{ type: 'field_input', name: 'MSG', text: '開始' }, { type: 'field_dropdown', name: 'UNIT', options: [['控制主機', 'main']].concat(Array.from({ length: 6 }, (_, i) => ['控制副機' + (i + 1), 's' + (i + 1)])) }], nextStatement: null, colour: C_BC, extensions: ['hat_cap'], tooltip: '有腳本「廣播」這個訊息時，執行下面的積木（訊息要完全相同）。收到時如果上一次還沒跑完，會在跑完後再執行一次。可以選擇控制主機或副機' },
+        { type: 'bc_send', message0: '📣 廣播 %1', args0: [{ type: 'input_value', name: 'MSG' }], previousStatement: null, nextStatement: null, colour: C_BC, tooltip: '送出訊息：所有「當收到廣播」同名的腳本開始執行；這個腳本不等它們，馬上往下' },
+        { type: 'bc_send_wait', message0: '📣 廣播 %1 並等待', args0: [{ type: 'input_value', name: 'MSG' }], previousStatement: null, nextStatement: null, colour: C_BC, tooltip: '送出訊息，並等所有收到的腳本都執行完才往下' },
+        { type: 'bc_last', message0: '最後一次廣播的訊息', output: 'String', colour: C_BC, tooltip: '最近一次廣播的訊息文字' },
+        { type: 'voice_lang', message0: '🎤 語音辨識語言 %1', args0: [{ type: 'field_dropdown', name: 'LANG', options: [['中文（台灣）', 'zh-TW'], ['English', 'en-US'], ['日本語', 'ja-JP']] }], previousStatement: null, nextStatement: null, colour: C_VOICE, tooltip: '設定語音辨識的語言（預設中文）' },
+        { type: 'voice_listen', message0: '🎤 聆聽一句話 最多 %1 秒', args0: [{ type: 'input_value', name: 'SEC', check: 'Number' }], previousStatement: null, nextStatement: null, colour: C_VOICE, tooltip: '打開麥克風等待一句話，聽完（或超過秒數）才往下，結果放在「語音辨識結果」；沒聽到時是空白。使用瀏覽器內建的語音辨識（Chrome、Edge），需要麥克風權限與網路；秒數是真實時間' },
+        { type: 'voice_result', message0: '語音辨識結果', output: 'String', colour: C_VOICE, tooltip: '最近一次聽到的一句話' },
+        { type: 'voice_has', message0: '語音辨識結果包含 %1 ？', args0: [{ type: 'input_value', name: 'TEXT' }], output: 'Boolean', colour: C_VOICE, tooltip: '最近一次聽到的話有沒有包含這些字（不分大小寫、忽略空白與標點）' },
+        { type: 'event_voice', message0: '🎤 當聽到 %1 時 %2', args0: [{ type: 'field_input', name: 'TEXT', text: '起飛' }, { type: 'field_dropdown', name: 'UNIT', options: [['控制主機', 'main']].concat(Array.from({ length: 6 }, (_, i) => ['控制副機' + (i + 1), 's' + (i + 1)])) }], nextStatement: null, colour: C_VOICE, extensions: ['hat_cap'], tooltip: '執行程式期間持續聆聽，聽到的話包含這些字就執行下面的積木（上一次還沒跑完就略過）。主程式跑完後仍繼續聆聽，直到按「停止」。需要麥克風權限與網路（Chrome、Edge）' },
+        { type: 'gemini_setup', message0: '✨ Gemini 設定 %1 金鑰 %2 模型 %3 %4 最大輸出字數 %5 溫度 %6 %7 助手行為 %8', args0: [{ type: 'input_dummy' }, { type: 'input_value', name: 'KEY', check: 'String', align: 'RIGHT' }, { type: 'field_dropdown', name: 'MODEL', options: GEMINI_MODELS.map(m => [m, m]) }, { type: 'input_dummy', align: 'RIGHT' }, { type: 'input_value', name: 'TOKENS', check: 'Number', align: 'RIGHT' }, { type: 'field_dropdown', name: 'TEMP', options: ['2.0', '1.8', '1.6', '1.4', '1.2', '1.0', '0.8', '0.6', '0.4', '0.2', '0'].map(v => [v, v]) }, { type: 'input_dummy', align: 'RIGHT' }, { type: 'input_value', name: 'ROLE', check: 'String', align: 'RIGHT' }], inputsInline: false, previousStatement: null, nextStatement: null, colour: C_GEM, tooltip: '設定 Gemini：API 金鑰（到 Google AI Studio 免費申請）、模型、回覆最多幾個字、溫度（越高越有創意）與助手行為（例如「你是無人機教練，請用一句話回答」）。設定後會清除對話紀錄。⚠ 金鑰不要分享給別人：存檔分享時預設會移除金鑰' },
+        { type: 'gemini_chat', message0: '✨ 問 Gemini %1', args0: [{ type: 'input_value', name: 'TEXT' }], previousStatement: null, nextStatement: null, colour: C_GEM, tooltip: '把文字傳給 Gemini，等回覆後才往下（需要網路，通常 1～5 秒），回覆放在「Gemini 回應」。會記住先前的對話內容' },
+        { type: 'gemini_vision', message0: '✨ Gemini 視覺分析 %1 的 %2 畫面 %3', args0: [{ type: 'field_dropdown', name: 'UNIT', options: CAM_UNIT_OPTS }, { type: 'field_dropdown', name: 'CAM', options: [['前鏡頭', 'front'], ['下鏡頭', 'down']] }, { type: 'input_value', name: 'TEXT' }], previousStatement: null, nextStatement: null, colour: C_GEM, tooltip: '拍下鏡頭畫面（640×480）連同提示文字傳給 Gemini 分析，等回覆後才往下，回覆放在「Gemini 回應」。例如「畫面中有幾個人？只回答數字」' },
+        { type: 'gemini_reply', message0: 'Gemini 回應', output: 'String', colour: C_GEM, tooltip: '最近一次 Gemini 的回覆；出錯時以「（錯誤）」開頭' },
+        { type: 'gemini_clear', message0: '✨ 清除 Gemini 對話紀錄', previousStatement: null, nextStatement: null, colour: C_GEM, tooltip: '忘記先前的對話（助手行為也會清除，需要時再用「Gemini 設定」）' },
         { type: 'trace_show', message0: '〰 3D 軌跡線 %1', args0: [{ type: 'field_dropdown', name: 'MODE', options: [['顯示', 'on'], ['隱藏', 'off']] }], previousStatement: null, nextStatement: null, colour: '#64748b', tooltip: '在 3D 球場中顯示或隱藏飛行軌跡線（預設隱藏）。只影響畫面，軌跡紀錄、分析與匯出 CSV 照常進行；和「〰 軌跡」面板的「顯示軌跡」勾選是同一個設定' },
         { type: 'trace_mark', message0: '📈 軌跡標記 %1', args0: [{ type: 'input_value', name: 'TEXT' }], previousStatement: null, nextStatement: null, colour: '#64748b', tooltip: '在飛行軌跡紀錄的這個時間點加上一個標記（例如「開始衝刺」「第 2 圈」），會出現在分析圖表、3D 軌跡（紫色點）與匯出 CSV 的 event 欄' },
         { type: 'screen_full', message0: '🖥 球場畫面 %1', args0: [{ type: 'field_dropdown', name: 'MODE', options: [['全螢幕', 'on'], ['還原', 'off']] }], previousStatement: null, nextStatement: null, colour: '#64748b', tooltip: '把 3D 球場畫面切換成全螢幕或還原（隨時可按 Esc 還原）。瀏覽器只允許「剛按下執行」的幾秒內進入真正全螢幕，所以建議放在程式最前面；太晚呼叫時會改成鋪滿瀏覽器視窗' },
@@ -4402,6 +4566,8 @@ function defineBlocks() {
         { type: 'fleet_value', message0: '%1 的 %2', args0: [{ type: 'field_dropdown', name: 'UNIT', options: [['主機', 'main']].concat(Array.from({ length: 6 }, (_, i) => ['副機' + (i + 1), 's' + (i + 1)])) }, { type: 'field_dropdown', name: 'K', options: [['位置 X', 'FX'], ['位置 Y', 'FY'], ['高度', 'ALT'], ['航向', 'HEADING'], ['速度', 'SPEED']] }], output: 'Number', colour: C_FLEET, tooltip: '讀任何一台無人機的位置、高度、航向或速度（還沒放置的副機回傳 -1）。常用來跟隨或保持隊形' },
         { type: 'fleet_dist', message0: '%1 與 %2 的距離', args0: [{ type: 'field_dropdown', name: 'A', options: [['主機', 'main']].concat(Array.from({ length: 6 }, (_, i) => ['副機' + (i + 1), 's' + (i + 1)])) }, { type: 'field_dropdown', name: 'B', options: [['副機1', 's1'], ['主機', 'main']].concat(Array.from({ length: 5 }, (_, i) => ['副機' + (i + 2), 's' + (i + 2)])) }], output: 'Number', colour: C_FLEET, tooltip: '兩台無人機中心的直線距離（公尺）。兩台的護籠都是直徑 0.2 公尺，距離小於 0.2 就會相撞' },
         { type: 'fleet_out', message0: '%1 已出局？', args0: [{ type: 'field_dropdown', name: 'UNIT', options: Array.from({ length: 6 }, (_, i) => ['副機' + (i + 1), 's' + (i + 1)]) }], output: 'Boolean', colour: C_FLEET, tooltip: '副機撞到網子就出局（自動降落，之後的飛行積木都略過）' },
+        { type: 'cam_view', message0: '📷 鏡頭切換到 %1', args0: [{ type: 'field_dropdown', name: 'UNIT', options: [['主機', 'main']].concat(Array.from({ length: 6 }, (_, i) => ['副機' + (i + 1), 's' + (i + 1)])) }], previousStatement: null, nextStatement: null, colour: C_FLEET, tooltip: '切換「目前鏡頭」：前／下鏡頭小畫面、FPV／跟隨／自由視角、截圖，以及 AI 影像辨識（YOLO、SSD、Teachable Machine）都改用這一台的機上鏡頭。鍵盤與控制板仍只操控主機。也可以按鍵盤 N 或點群控面板切換。副機要先放置才能切換' },
+        { type: 'cam_view_is', message0: '目前鏡頭是 %1 ？', args0: [{ type: 'field_dropdown', name: 'UNIT', options: [['主機', 'main']].concat(Array.from({ length: 6 }, (_, i) => ['副機' + (i + 1), 's' + (i + 1)])) }], output: 'Boolean', colour: C_FLEET, tooltip: '目前鏡頭（影像辨識用的畫面）是不是這一台' },
         { type: 'fleet_hit', message0: '碰撞到其他無人機？', output: 'Boolean', colour: C_FLEET, tooltip: '這個腳本控制的無人機，有沒有和其他無人機相撞（「清除碰撞紀錄」會重設）' },
         { type: 'program_start', message0: '▶ 按下「執行程式」時 %1', args0: [{ type: 'field_dropdown', name: 'UNIT', options: [['控制主機', 'main']].concat(Array.from({ length: 6 }, (_, i) => ['控制副機' + (i + 1), 's' + (i + 1)])) }], nextStatement: null, colour: '#e11d74', extensions: ['hat_cap'], tooltip: '程式從這裡開始往下執行。可以放好幾個，每個都是一個獨立的腳本，按下執行後同時開始（例如一個讓人物移動、一個讓無人機追蹤）。變數各腳本共用；兩個腳本都下飛行指令時，以後下的為準' },
         // 起降
@@ -4430,7 +4596,7 @@ function defineBlocks() {
         { type: 'sensor_inertia', message0: '%1', args0: [{ type: 'field_dropdown', name: 'S', options: [['放開搖桿的滑行距離 m', 'COAST'], ['主動煞停距離 m', 'BRAKE'], ['目前檔位極速 m/s', 'VMAX']] }], output: 'Number', colour: C_SENSE, tooltip: '依目前速度、馬達與檔位即時推算的慣性距離' },
         // Teachable Machine
         { type: 'tm_load', message0: '載入 Teachable Machine %1 模型 %2 模型網址 %3', args0: [{ type: 'field_dropdown', name: 'KIND', options: [['圖像', 'image'], ['姿態', 'pose']] }, { type: 'input_dummy' }, { type: 'input_value', name: 'URL' }], inputsInline: false, previousStatement: null, nextStatement: null, colour: C_AI, tooltip: '填入 Teachable Machine「匯出模型 → 上傳」後的共用連結（https://teachablemachine.withgoogle.com/models/…/）。圖像專案選「圖像」、姿勢專案選「姿態」（選錯會依模型自動更正）。同一個網址只會下載一次' },
-        { type: 'tm_classify', message0: '用模型辨識 %1 畫面', args0: [{ type: 'field_dropdown', name: 'CAM', options: [['前鏡頭', 'front'], ['下鏡頭', 'down']] }], previousStatement: null, nextStatement: null, colour: C_AI, tooltip: '擷取一張鏡頭畫面辨識，結果保留到下一次辨識，用下面的積木讀取。圖像模型：整張畫面分類；姿態模型：用 Teachable Machine 姿態分類判斷人物姿勢，鏡頭畫面上會畫出人體骨架' },
+        { type: 'tm_classify', message0: '用模型辨識 %1 的 %2 畫面', args0: [{ type: 'field_dropdown', name: 'UNIT', options: CAM_UNIT_OPTS }, { type: 'field_dropdown', name: 'CAM', options: [['前鏡頭', 'front'], ['下鏡頭', 'down']] }], previousStatement: null, nextStatement: null, colour: C_AI, tooltip: '擷取一張鏡頭畫面辨識，結果保留到下一次辨識，用下面的積木讀取。圖像模型：整張畫面分類；姿態模型：用 Teachable Machine 姿態分類判斷人物姿勢，鏡頭畫面上會畫出人體骨架。第一個選單選哪一台的鏡頭：「目前鏡頭」跟著鏡頭切換，也可以直接指定主機或副機（副機要先放置）' },
         { type: 'tm_pose_found', message0: '有偵測到人體姿態？', output: 'Boolean', colour: C_AI, tooltip: '姿態模型最近一次辨識時，畫面中是否找到人（姿勢信心度 ≥ 30%）' },
         { type: 'tm_pose_kp', message0: '姿態關鍵點 %1 的 %2', args0: [{ type: 'field_dropdown', name: 'PART', options: POSE_PARTS.map((p, i) => [p[1], String(i)]) }, { type: 'field_dropdown', name: 'K', options: [['X（像素）', 'X'], ['Y（像素）', 'Y'], ['偏離畫面中央 X（右為正）', 'OFFX'], ['信心度 %', 'SCORE']] }], output: 'Number', colour: C_AI, tooltip: '姿態模型最近一次辨識時，人體關鍵點的位置。座標以 640×480 鏡頭畫面為準（左上角為 0,0，和 YOLO 相同）；「左」「右」是畫面中那個人自己的左右。沒有辨識結果時回傳 -1' },
         { type: 'tm_top', message0: '辨識結果的 %1', args0: [{ type: 'field_dropdown', name: 'K', options: [['最高信心分類名稱', 'LABEL'], ['最高信心度 %', 'CONF']] }], output: null, colour: C_AI, tooltip: '最近一次辨識中，信心度最高的分類' },
@@ -4439,11 +4605,11 @@ function defineBlocks() {
         { type: 'tm_count', message0: '模型分類數量', output: 'Number', colour: C_AI, tooltip: '模型有幾個類別' },
         { type: 'tm_nth', message0: '第 %1 個分類的 %2', args0: [{ type: 'input_value', name: 'N', check: 'Number' }, { type: 'field_dropdown', name: 'K', options: [['名稱', 'LABEL'], ['信心度 %', 'CONF']] }], inputsInline: true, output: null, colour: C_AI, tooltip: '依 Teachable Machine 裡的類別順序（從 1 開始），可搭配「計數迴圈」逐一列出每個分類' },
         { type: 'tm_text', message0: '全部辨識結果（文字）', output: 'String', colour: C_AI, tooltip: '例：紅門 87.2%、藍門 10.1%、背景 2.7%' },
-        { type: 'tm_snapshot', message0: '拍下 %1 畫面存檔 檔名 %2', args0: [{ type: 'field_dropdown', name: 'CAM', options: [['前鏡頭', 'front'], ['下鏡頭', 'down']] }, { type: 'input_value', name: 'PREFIX' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_AI, tooltip: '下載一張 320×240 的 PNG，可上傳到 Teachable Machine 當訓練圖片（瀏覽器第一次可能詢問是否允許下載多個檔案）' },
+        { type: 'tm_snapshot', message0: '拍下 %1 的 %2 畫面存檔 檔名 %3', args0: [{ type: 'field_dropdown', name: 'UNIT', options: CAM_UNIT_OPTS }, { type: 'field_dropdown', name: 'CAM', options: [['前鏡頭', 'front'], ['下鏡頭', 'down']] }, { type: 'input_value', name: 'PREFIX' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_AI, tooltip: '下載一張 320×240 的 PNG，可上傳到 Teachable Machine 當訓練圖片（瀏覽器第一次可能詢問是否允許下載多個檔案）。第一個選單選哪一台的鏡頭：「目前鏡頭」跟著鏡頭切換，也可以直接指定主機或副機（副機要先放置）' },
         // YOLO 物件偵測
         { type: 'yolo_builtin', message0: '載入內建 YOLOv8n 模型（COCO 80 類）信心門檻 %1 %%', args0: [{ type: 'input_value', name: 'THR', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_YOLO, tooltip: '可偵測人、車、球、椅子等 80 種常見物件（約 13 MB，第一次下載較久）。同一個模型只會下載一次' },
         { type: 'yolo_custom', message0: '載入自訂 YOLO 模型 %1 %2 model.json 網址 %3 物件名稱（逗號分隔，可留空）%4 信心門檻（%%）%5', args0: [{ type: 'field_dropdown', name: 'VER', options: [['YOLOv8n', 'YOLOv8n'], ['YOLOv9n', 'YOLOv9n'], ['YOLOv11n', 'YOLOv11n']] }, { type: 'input_dummy' }, { type: 'input_value', name: 'URL' }, { type: 'input_value', name: 'CLASSES' }, { type: 'input_value', name: 'THR', check: 'Number' }], inputsInline: false, previousStatement: null, nextStatement: null, colour: C_YOLO, tooltip: '用 Ultralytics 訓練後以 format=tfjs 匯出，把整個 *_web_model 資料夾放到網路上，填入 model.json 的網址。物件名稱留空時，會自動讀取同資料夾的 metadata.yaml' },
-        { type: 'yolo_detect', message0: '用 YOLO 偵測 %1 畫面', args0: [{ type: 'field_dropdown', name: 'CAM', options: [['前鏡頭', 'front'], ['下鏡頭', 'down']] }], previousStatement: null, nextStatement: null, colour: C_YOLO, tooltip: '擷取一張 640×480 的鏡頭畫面做物件偵測，結果依信心分數由高到低排列，保留到下一次偵測' },
+        { type: 'yolo_detect', message0: '用 YOLO 偵測 %1 的 %2 畫面', args0: [{ type: 'field_dropdown', name: 'UNIT', options: CAM_UNIT_OPTS }, { type: 'field_dropdown', name: 'CAM', options: [['前鏡頭', 'front'], ['下鏡頭', 'down']] }], previousStatement: null, nextStatement: null, colour: C_YOLO, tooltip: '擷取一張 640×480 的鏡頭畫面做物件偵測，結果依信心分數由高到低排列，保留到下一次偵測。第一個選單選哪一台的鏡頭：「目前鏡頭」跟著鏡頭切換，也可以直接指定主機或副機（副機要先放置）' },
         { type: 'yolo_coco', message0: '內建模型物件 %1', args0: [{ type: 'field_dropdown', name: 'NAME', options: COCO_OPTS }], output: 'String', colour: C_YOLO, tooltip: '內建 YOLOv8n（COCO 80 類）的物件名稱，可直接放進「物件名稱」的空格。實際代入的是英文名稱（模型輸出的名稱）' },
         { type: 'yolo_count', message0: '偵測到 %1 的數目', args0: [{ type: 'input_value', name: 'CLASS' }], inputsInline: true, output: 'Number', colour: C_YOLO, tooltip: '物件名稱留空＝全部物件' },
         { type: 'yolo_has', message0: '有偵測到 %1 ？', args0: [{ type: 'input_value', name: 'CLASS' }], inputsInline: true, output: 'Boolean', colour: C_YOLO, tooltip: '物件名稱留空＝任何物件' },
@@ -4453,7 +4619,7 @@ function defineBlocks() {
         { type: 'yolo_clear', message0: '清除偵測結果', previousStatement: null, nextStatement: null, colour: C_YOLO, tooltip: '清掉結果與鏡頭框上的偵測框' },
         // ---- AI SSD：COCO-SSD（MobileNet-SSD）物件偵測，比 YOLO 快，文字都加上「SSD」以便區別 ----
         { type: 'ssd_load', message0: '載入 SSD 物件偵測模型（COCO-SSD 80 類）信心門檻 %1 %%', args0: [{ type: 'input_value', name: 'THR', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_SSD, tooltip: 'COCO-SSD（MobileNet-SSD）物件偵測：推論速度比 YOLO 快很多，適合要一直偵測、即時追蹤的程式。模型先讀本機 lib/cocossd/，讀不到才從網路下載；同一個模型只載入一次，門檻可隨時改' },
-        { type: 'ssd_detect', message0: '用 SSD 偵測 %1 畫面', args0: [{ type: 'field_dropdown', name: 'CAM', options: [['前鏡頭', 'front'], ['下鏡頭', 'down']] }], previousStatement: null, nextStatement: null, colour: C_SSD, tooltip: '擷取一張 640×480 的鏡頭畫面用 SSD 偵測（最多 20 個物件），結果依信心分數由高到低排列，保留到下一次 SSD 偵測。鏡頭畫面上的 SSD 方框是橘色（YOLO 是青色）' },
+        { type: 'ssd_detect', message0: '用 SSD 偵測 %1 的 %2 畫面', args0: [{ type: 'field_dropdown', name: 'UNIT', options: CAM_UNIT_OPTS }, { type: 'field_dropdown', name: 'CAM', options: [['前鏡頭', 'front'], ['下鏡頭', 'down']] }], previousStatement: null, nextStatement: null, colour: C_SSD, tooltip: '擷取一張 640×480 的鏡頭畫面用 SSD 偵測（最多 20 個物件），結果依信心分數由高到低排列，保留到下一次 SSD 偵測。鏡頭畫面上的 SSD 方框是橘色（YOLO 是青色）。第一個選單選哪一台的鏡頭：「目前鏡頭」跟著鏡頭切換，也可以直接指定主機或副機（副機要先放置）' },
         { type: 'ssd_custom', message0: '載入自訂 SSD 模型 %1 model.json 網址 %2 物件名稱（逗號分隔，可留空）%3 信心門檻（%%）%4', args0: [{ type: 'input_dummy' }, { type: 'input_value', name: 'URL' }, { type: 'input_value', name: 'CLASSES' }, { type: 'input_value', name: 'THR', check: 'Number' }], inputsInline: false, previousStatement: null, nextStatement: null, colour: C_SSD, tooltip: '載入自己訓練的 SSD 模型（TensorFlow Object Detection API 的 SSD MobileNet，用 tensorflowjs_converter 轉成 TF.js 圖模型）。把 model.json 與 .bin 權重檔放到網路上（GitHub Pages 等），填入 model.json 的網址。物件名稱依模型類別編號順序填寫；留空時自動讀取同資料夾的 labels.txt／labels.json／metadata.json' },
         { type: 'ssd_coco', message0: 'SSD 物件 %1', args0: [{ type: 'field_dropdown', name: 'NAME', options: COCO_OPTS }], output: 'String', colour: C_SSD, tooltip: 'COCO-SSD 可偵測的 80 類物件名稱' },
         { type: 'ssd_count', message0: 'SSD 偵測到 %1 的數目', args0: [{ type: 'input_value', name: 'CLASS' }], inputsInline: true, output: 'Number', colour: C_SSD, tooltip: '物件名稱留空＝全部物件' },
@@ -4677,8 +4843,29 @@ function defineGenerators() {
     F.fleet_dist = b => [`api.fleetDist('${b.getFieldValue('A')}', '${b.getFieldValue('B')}')`, O.FUNCTION_CALL];
     F.fleet_out = b => [`api.fleetOut('${b.getFieldValue('UNIT')}')`, O.FUNCTION_CALL];
     F.fleet_hit = () => ['api.fleetHit()', O.FUNCTION_CALL];
+    F.cam_view = b => `api.camView(${JSON.stringify(b.getFieldValue('UNIT'))});\n`;
+    F.cam_view_is = b => [`api.camViewIs(${JSON.stringify(b.getFieldValue('UNIT'))})`, O.FUNCTION_CALL];
     F.event_takeoff = () => '';
     F.event_landed = () => '';
+    F.event_key = () => '';
+    F.key_is_down = b => [`api.keyDown(${JSON.stringify(b.getFieldValue('KEY'))})`, O.FUNCTION_CALL];
+    F.key_held_sec = b => [`api.keyHeld(${JSON.stringify(b.getFieldValue('KEY'))})`, O.FUNCTION_CALL];
+    F.ghost_play = b => `api.ghostPlay(${q(b.getFieldValue('WHICH'))});\n`;
+    F.ghost_stop = () => 'api.ghostStop();\n';
+    F.event_broadcast = () => '';
+    F.event_voice = () => '';
+    F.bc_send = b => `api.bcSend(${JS.valueToCode(b, 'MSG', O.NONE) || "''"});\n`;
+    F.bc_send_wait = b => `await api.bcSendWait(${JS.valueToCode(b, 'MSG', O.NONE) || "''"});\n`;
+    F.bc_last = () => ['api.bcLast()', O.FUNCTION_CALL];
+    F.voice_lang = b => `api.voiceLang(${q(b.getFieldValue('LANG'))});\n`;
+    F.voice_listen = b => `await api.voiceListen(${JS.valueToCode(b, 'SEC', O.NONE) || 5});\n`;
+    F.voice_result = () => ['api.voiceResult()', O.FUNCTION_CALL];
+    F.voice_has = b => [`api.voiceHas(${JS.valueToCode(b, 'TEXT', O.NONE) || "''"})`, O.FUNCTION_CALL];
+    F.gemini_setup = b => `api.geminiSetup(${JS.valueToCode(b, 'KEY', O.NONE) || "''"}, ${q(b.getFieldValue('MODEL'))}, ${JS.valueToCode(b, 'TOKENS', O.NONE) || 1000}, ${Number(b.getFieldValue('TEMP'))}, ${JS.valueToCode(b, 'ROLE', O.NONE) || "''"});\n`;
+    F.gemini_chat = b => `await api.geminiChat(${JS.valueToCode(b, 'TEXT', O.NONE) || "''"});\n`;
+    F.gemini_vision = b => `await api.geminiVision(${q(b.getFieldValue('UNIT'))}, ${q(b.getFieldValue('CAM'))}, ${JS.valueToCode(b, 'TEXT', O.NONE) || "''"});\n`;
+    F.gemini_reply = () => ['api.geminiReply()', O.FUNCTION_CALL];
+    F.gemini_clear = () => 'api.geminiClear();\n';
     F.trace_show = b => `api.traceShow(${b.getFieldValue('MODE') === 'on'});\n`;
     F.trace_mark = b => `api.traceMark(${tv(b, 'TEXT', "''")});\n`;
     F.screen_full = b => `await api.screenFull('${b.getFieldValue('MODE')}');\n`;
@@ -4709,18 +4896,18 @@ function defineGenerators() {
     F.tm_load = b => `await api.tmLoad(${JS.valueToCode(b, 'URL', O.NONE) || "''"}, ${q(b.getFieldValue('KIND') || 'image')});\n`;
     F.tm_pose_found = () => ['api.tmPoseFound()', O.FUNCTION_CALL];
     F.tm_pose_kp = b => [`api.tmPoseKp(${Number(b.getFieldValue('PART')) || 0}, ${q(b.getFieldValue('K'))})`, O.FUNCTION_CALL];
-    F.tm_classify = b => `await api.tmClassify(${q(b.getFieldValue('CAM'))});\n`;
+    F.tm_classify = b => `await api.tmClassify(${q(b.getFieldValue('CAM'))}, ${q(b.getFieldValue('UNIT') || 'view')});\n`;
     F.tm_top = b => [`api.tmTop(${q(b.getFieldValue('K'))})`, O.FUNCTION_CALL];
     F.tm_conf = b => [`api.tmConf(${JS.valueToCode(b, 'NAME', O.NONE) || "''"})`, O.FUNCTION_CALL];
     F.tm_is = b => [`api.tmIs(${JS.valueToCode(b, 'NAME', O.NONE) || "''"}, ${v(b, 'MIN', 60)})`, O.FUNCTION_CALL];
     F.tm_count = () => ['api.tmCount()', O.FUNCTION_CALL];
     F.tm_nth = b => [`api.tmNth(${v(b, 'N', 1)}, ${q(b.getFieldValue('K'))})`, O.FUNCTION_CALL];
     F.tm_text = () => ['api.tmText()', O.FUNCTION_CALL];
-    F.tm_snapshot = b => `api.snapshot(${q(b.getFieldValue('CAM'))}, ${JS.valueToCode(b, 'PREFIX', O.NONE) || "'drone'"});\n`;
+    F.tm_snapshot = b => `api.snapshot(${q(b.getFieldValue('CAM'))}, ${JS.valueToCode(b, 'PREFIX', O.NONE) || "'drone'"}, ${q(b.getFieldValue('UNIT') || 'view')});\n`;
     const tv = (b, n, d) => JS.valueToCode(b, n, O.NONE) || d;
     F.yolo_builtin = b => `await api.yoloBuiltin(${v(b, 'THR', 50)});\n`;
     F.yolo_custom = b => `await api.yoloCustom(${q(b.getFieldValue('VER'))}, ${tv(b, 'URL', "''")}, ${tv(b, 'CLASSES', "''")}, ${v(b, 'THR', 50)});\n`;
-    F.yolo_detect = b => `await api.yoloDetect(${q(b.getFieldValue('CAM'))});\n`;
+    F.yolo_detect = b => `await api.yoloDetect(${q(b.getFieldValue('CAM'))}, ${q(b.getFieldValue('UNIT') || 'view')});\n`;
     F.yolo_count = b => [`api.yoloCount(${tv(b, 'CLASS', "''")})`, O.FUNCTION_CALL];
     F.yolo_has = b => [`api.yoloHas(${tv(b, 'CLASS', "''")})`, O.FUNCTION_CALL];
     F.yolo_get = b => [`api.yoloGet(${v(b, 'N', 1)}, ${tv(b, 'CLASS', "''")}, ${q(b.getFieldValue('K'))})`, O.FUNCTION_CALL];
@@ -4734,7 +4921,7 @@ function defineGenerators() {
         return `await api.placeImage(${JSON.stringify(it.data)}, ${tv(b, 'NAME', "'圖片物件'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'W', 0)}, ${v(b, 'H', 0)}, ${v(b, 'HDG', 180)}, ${q(b.getFieldValue('COLLIDE'))}, ${v(b, 'T', 0.2)}, ${it.size || 0}, ${it.flat ? 'true' : 'false'}, ${it.height || 0});\n`; };
     F.shape_number = b => `await api.placeNumber(${tv(b, 'NAME', "'數字'")}, ${tv(b, 'NUM', "'1'")}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'H', 0.5)}, ${v(b, 'TH', 0.1)}, ${q(b.getFieldValue('COLOR'))}, ${v(b, 'HDG', 180)}, ${q(b.getFieldValue('COLLIDE'))});\n`;
     F.ssd_load = b => `await api.ssdLoad(${v(b, 'THR', 50)});\n`;
-    F.ssd_detect = b => `await api.ssdDetect(${q(b.getFieldValue('CAM'))});\n`;
+    F.ssd_detect = b => `await api.ssdDetect(${q(b.getFieldValue('CAM'))}, ${q(b.getFieldValue('UNIT') || 'view')});\n`;
     F.ssd_custom = b => `await api.ssdLoadCustom(${tv(b, 'URL', "''")}, ${tv(b, 'CLASSES', "''")}, ${v(b, 'THR', 50)});\n`;
     F.ssd_coco = b => [q(b.getFieldValue('NAME')), O.ATOMIC];
     F.ssd_count = b => [`api.ssdCount(${JS.valueToCode(b, 'CLASS', O.NONE) || "''"})`, O.FUNCTION_CALL];
@@ -4937,14 +5124,45 @@ const TOOLBOX = {
             { kind: 'block', type: 'screen_full', fields: { MODE: 'on' } },
             { kind: 'block', type: 'screen_full', fields: { MODE: 'off' } },
             { kind: 'block', type: 'trace_mark', inputs: { TEXT: TXT('開始衝刺') } },
-            { kind: 'block', type: 'trace_show', fields: { MODE: 'on' } }
+            { kind: 'block', type: 'trace_show', fields: { MODE: 'on' } },
+            { kind: 'block', type: 'ghost_play', fields: { WHICH: 'best' } },
+            { kind: 'block', type: 'ghost_stop' }
         ] },
         { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_FLEET}', categorystyle: 'drone_fleet_category', contents: [
             { kind: 'block', type: 'fleet_place', fields: { UNIT: 's1', COLOR: 'red' }, inputs: { X: NUM(-1), Y: NUM(-2), HDG: NUM(0) } },
             { kind: 'block', type: 'fleet_value', fields: { UNIT: 's1', K: 'FX' } },
             { kind: 'block', type: 'fleet_dist', fields: { A: 'main', B: 's1' } },
             { kind: 'block', type: 'fleet_out', fields: { UNIT: 's1' } },
-            { kind: 'block', type: 'fleet_hit' }
+            { kind: 'block', type: 'fleet_hit' },
+            { kind: 'block', type: 'cam_view', fields: { UNIT: 's1' } },
+            { kind: 'block', type: 'cam_view_is', fields: { UNIT: 'main' } }
+        ] },
+        { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_KEY}', categorystyle: 'drone_key_category', contents: [
+            { kind: 'block', type: 'event_key', fields: { KEY: 'space', MODE: 'down', UNIT: 'main' } },
+            { kind: 'block', type: 'event_key', fields: { KEY: 'j', MODE: 'hold', UNIT: 'main' } },
+            { kind: 'block', type: 'event_key', fields: { KEY: 'j', MODE: 'up', UNIT: 'main' } },
+            { kind: 'block', type: 'key_is_down', fields: { KEY: 'j' } },
+            { kind: 'block', type: 'key_held_sec', fields: { KEY: 'j' } }
+        ] },
+        { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_BC}', categorystyle: 'drone_bc_category', contents: [
+            { kind: 'block', type: 'bc_send', inputs: { MSG: TXT('開始') } },
+            { kind: 'block', type: 'bc_send_wait', inputs: { MSG: TXT('開始') } },
+            { kind: 'block', type: 'event_broadcast', fields: { MSG: '開始', UNIT: 'main' } },
+            { kind: 'block', type: 'bc_last' }
+        ] },
+        { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_VOICE}', categorystyle: 'drone_voice_category', contents: [
+            { kind: 'block', type: 'voice_lang', fields: { LANG: 'zh-TW' } },
+            { kind: 'block', type: 'voice_listen', inputs: { SEC: NUM(5) } },
+            { kind: 'block', type: 'voice_result' },
+            { kind: 'block', type: 'voice_has', inputs: { TEXT: TXT('起飛') } },
+            { kind: 'block', type: 'event_voice', fields: { TEXT: '起飛', UNIT: 'main' } }
+        ] },
+        { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_GEMINI}', categorystyle: 'drone_gemini_category', contents: [
+            { kind: 'block', type: 'gemini_setup', fields: { MODEL: 'gemini-3.6-flash', TEMP: '1.0' }, inputs: { KEY: TXT(''), TOKENS: NUM(1000), ROLE: TXT('你是無人機教練，請用繁體中文簡短回答。') } },
+            { kind: 'block', type: 'gemini_chat', inputs: { TEXT: TXT('無人機為什麼要裝保護籠？') } },
+            { kind: 'block', type: 'gemini_vision', fields: { UNIT: 'view', CAM: 'front' }, inputs: { TEXT: TXT('畫面中有什麼？請用一句話描述') } },
+            { kind: 'block', type: 'gemini_reply' },
+            { kind: 'block', type: 'gemini_clear' }
         ] },
         { kind: 'CATEGORY', name: '%{BKY_CATLOGIC}', categorystyle: 'logic_category', contents: [
             { kind: 'block', type: 'controls_if' }, { kind: 'block', type: 'logic_compare' }, { kind: 'block', type: 'logic_operation' },
@@ -5721,21 +5939,187 @@ const EXAMPLES = {
             B('drone_land')
         ], 24, 470);
         // 副機2：不知道航點，一直讀主機的位置，飛到主機右後方 (＋0.6, －0.6)
+        //   先算出目標點與誤差放進變數，積木比較短、比較好讀
+        const V = { tx: 'v_tx', ty: 'v_ty', err: 'v_err' };
+        const get = k => B('variables_get', { VAR: { id: V[k] } });
+        const set = (k, val) => B('variables_set', { VAR: { id: V[k] } }, { VALUE: val });
         const s2 = top('s2', [
             B('drone_takeoff', {}, { H: 1.0 }),
             B('wait_until', {}, { COND: CMP('GT', FV('main', 'ALT'), 1.0) }),
             B('controls_whileUntil', { MODE: 'UNTIL' }, {
                 BOOL: CMP('LT', FV('main', 'ALT'), 0.5),
-                DO: [B('controls_if', {}, {
-                    // 離目標點（主機右後方）超過 0.2 公尺才飛過去，否則懸停一下再看
-                    IF0: CMP('GT', ADD(ABS(SUB(ADD(FV('main', 'FX'), 0.6), FV('s2', 'FX'))), ABS(SUB(SUB(FV('main', 'FY'), 0.6), FV('s2', 'FY')))), 0.2),
-                    DO0: [B('move_to_xy', {}, { X: ADD(FV('main', 'FX'), 0.6), Y: SUB(FV('main', 'FY'), 0.6), SPEED: 0.5 })],
-                    ELSE: [B('drone_hover', {}, { SEC: 0.3 })]
-                })]
+                DO: [
+                    set('tx', ADD(FV('main', 'FX'), 0.6)),
+                    set('ty', SUB(FV('main', 'FY'), 0.6)),
+                    // 誤差＝|目標X－副機2 X|＋|目標Y－副機2 Y|，分兩步算
+                    set('err', ABS(SUB(get('tx'), FV('s2', 'FX')))),
+                    B('math_change', { VAR: { id: V.err } }, { DELTA: ABS(SUB(get('ty'), FV('s2', 'FY'))) }),
+                    B('controls_if', {}, {
+                        // 離目標點超過 0.2 公尺才飛過去，否則懸停一下再看
+                        IF0: CMP('GT', get('err'), 0.2),
+                        DO0: [B('move_to_xy', {}, { X: get('tx'), Y: get('ty'), SPEED: 0.5 })],
+                        ELSE: [B('drone_hover', {}, { SEC: 0.3 })]
+                    })
+                ]
             }),
             B('drone_land')
         ], 24, 760);
-        return { blocks: { languageVersion: 0, blocks: [main, s1, s2] } };
+        return { blocks: { languageVersion: 0, blocks: [main, s1, s2] }, variables: [{ name: '目標X', id: V.tx }, { name: '目標Y', id: V.ty }, { name: '誤差', id: V.err }] };
+    } },
+    fleetCam: { name: '27. 切換鏡頭＋廣播：副機1 用自己的前鏡頭（AI SSD）找人並對準，廣播通知主機降落', outdoor: 'beach', indoor: 'basic', prog: () => {
+        const V = { off: 'v_off', ok: 'v_ok' };
+        const get = k => B('variables_get', { VAR: { id: V[k] } });
+        const set = (k, val) => B('variables_set', { VAR: { id: V[k] } }, { VALUE: val });
+        const chg = (k, d) => B('math_change', { VAR: { id: V[k] } }, { DELTA: d });
+        const PERSON = () => ({ shadow: TXT('').shadow, block: B('ssd_coco', { NAME: 'person' }) });
+        const SG = k => { const b = B('ssd_get', { K: k }, { N: 1 }); b.inputs.CLASS = PERSON(); return b; };
+        const HAS = () => { const b = B('ssd_has'); b.inputs.CLASS = PERSON(); return b; };
+        const top = (unit, list, x, y) => { const f = chain([B('program_start', { UNIT: unit })].concat(list)); f.x = x; f.y = y; return f; };
+        // 主機：布置場地、放置副機，起飛後就等副機1 的廣播
+        const main = top('main', [
+            B('set_start', {}, { X: 0, Y: -2, H: 0 }),
+            B('image_builtin', { PIC: 'frans', COLLIDE: 'no' }, { NAME: '男士', X: 1.2, Y: 1.0, Z: 0, W: 0, H: 1.75, T: 0.01, HDG: 270 }),
+            B('ssd_load', {}, { THR: 50 }),
+            B('fleet_place', { UNIT: 's1', COLOR: 'red' }, { X: -0.8, Y: 1.0, HDG: 0 }),
+            B('drone_takeoff', {}, { H: 1.2 })
+        ], 24, 24);
+        // 主機收到「找到了」：鏡頭切回主機、降落
+        const got = chain([B('event_broadcast', { MSG: '找到了', UNIT: 'main' }), B('cam_view', { UNIT: 'main' }), B('drone_say', {}, { TEXT: '主機：收到，副機1 已找到人物' }), B('drone_land')]);
+        got.x = 24; got.y = 330;
+        // 副機1：鏡頭切到自己（方便觀看），用「副機1 的前鏡頭」邊轉邊偵測；人物在畫面中央連續 3 次就算對準
+        const s1 = top('s1', [
+            B('drone_takeoff', {}, { H: 1.0 }),
+            B('cam_view', { UNIT: 's1' }),
+            set('ok', 0),
+            B('controls_whileUntil', { MODE: 'UNTIL' }, {
+                BOOL: CMP('GTE', get('ok'), 3),
+                DO: [
+                    B('ssd_detect', { UNIT: 's1', CAM: 'front' }),
+                    B('controls_if', {}, {
+                        IF0: HAS(),
+                        DO0: [
+                            set('off', SG('OFFX')),
+                            B('stick_set', {}, { X: 0, Y: 0, YAW: B('math_constrain', {}, { VALUE: B('math_arithmetic', { OP: 'MULTIPLY' }, { A: get('off'), B: 0.3 }), LOW: -45, HIGH: 45 }), Z: 0 }),
+                            B('controls_if', {}, { IF0: CMP('LT', B('math_single', { OP: 'ABS' }, { NUM: get('off') }), 20), DO0: [chg('ok', 1)], ELSE: [set('ok', 0)] })
+                        ],
+                        ELSE: [B('stick_set', {}, { X: 0, Y: 0, YAW: 30, Z: 0 }), set('ok', 0)]
+                    })
+                ]
+            }),
+            B('stick_release'),
+            B('drone_say', {}, { TEXT: '副機1：找到人物並對準' }),
+            B('bc_send', {}, { MSG: '找到了' }),
+            B('drone_hover', {}, { SEC: 2 }),
+            B('drone_land')
+        ], 24, 520);
+        return { blocks: { languageVersion: 0, blocks: [main, got, s1] }, variables: [['off', '偏移'], ['ok', '對準次數']].map(([k, name]) => ({ name, id: V[k] })) };
+    } },
+    keyCustom: { name: '28. 鍵盤事件：自訂操控（空白鍵起降、按住 I／K 前後、J／L 轉向，放開就懸停）', prog: () => {
+        const V = { fly: 'v_fly' };
+        const get = k => B('variables_get', { VAR: { id: V[k] } });
+        const set = (k, val) => B('variables_set', { VAR: { id: V[k] } }, { VALUE: val });
+        const T = (b, x, y) => { b.x = x; b.y = y; return b; };
+        const KEY = (key, mode, list, x, y) => T(chain([B('event_key', { KEY: key, MODE: mode, UNIT: 'main' })].concat(list)), x, y);
+        // 主程式只放說明：有「按下執行程式時」，鍵盤飛行鎖定，只剩下面自訂的按鍵有作用
+        const main = T(chain([B('program_start', { UNIT: 'main' }),
+            set('fly', B('logic_boolean', { BOOL: 'FALSE' })),
+            B('drone_say', {}, { TEXT: '空白鍵起飛／降落；按住 I／K 前進後退、J／L 轉向；按「停止」結束' })]), 24, 24);
+        const blocks = [main,
+            // 空白鍵：在地面就起飛，在空中就降落
+            KEY('space', 'down', [B('controls_if', {}, {
+                IF0: B('logic_negate', {}, { BOOL: get('fly') }),
+                DO0: [B('drone_takeoff', {}, { H: 1.0 }), set('fly', B('logic_boolean', { BOOL: 'TRUE' }))],
+                ELSE: [set('fly', B('logic_boolean', { BOOL: 'FALSE' })), B('drone_land')]
+            })], 24, 200),
+            // 按著不放：每 0.1 秒送一次搖桿（在空中才送）；放開：放桿懸停
+            KEY('i', 'hold', [B('controls_if', {}, { IF0: get('fly'), DO0: [B('stick_set', {}, { X: 0, Y: 50, YAW: 0, Z: 0 })] })], 24, 400),
+            KEY('i', 'up', [B('stick_release')], 24, 520),
+            KEY('k', 'hold', [B('controls_if', {}, { IF0: get('fly'), DO0: [B('stick_set', {}, { X: 0, Y: -50, YAW: 0, Z: 0 })] })], 520, 400),
+            KEY('k', 'up', [B('stick_release')], 520, 520),
+            KEY('j', 'down', [B('controls_if', {}, { IF0: get('fly'), DO0: [B('stick_set', {}, { X: 0, Y: 0, YAW: -45, Z: 0 })] })], 24, 620),
+            KEY('j', 'up', [B('stick_release')], 24, 740),
+            KEY('l', 'down', [B('controls_if', {}, { IF0: get('fly'), DO0: [B('stick_set', {}, { X: 0, Y: 0, YAW: 45, Z: 0 })] })], 520, 620),
+            KEY('l', 'up', [B('stick_release')], 520, 740)
+        ];
+        return { blocks: { languageVersion: 0, blocks }, variables: [{ name: '飛行中', id: V.fly }] };
+    } },
+    keyDuel: { name: '29. 鍵盤事件＋群控：雙人操控（玩家一 Q＋WASD 飛主機、玩家二 U＋IJKL 飛副機1）', prog: () => {
+        const V = { p1: 'v_p1', p2: 'v_p2' };
+        const get = k => B('variables_get', { VAR: { id: V[k] } });
+        const set = (k, val) => B('variables_set', { VAR: { id: V[k] } }, { VALUE: val });
+        const BOOL = v => B('logic_boolean', { BOOL: v ? 'TRUE' : 'FALSE' });
+        const KD = k => B('key_is_down', { KEY: k });
+        const TER = (k, n) => B('logic_ternary', {}, { IF: KD(k), THEN: n, ELSE: 0 });
+        const SUB = (a, b) => B('math_arithmetic', { OP: 'MINUS' }, { A: a, B: b });
+        // 每位玩家一個迴圈：讀按鍵 → 換成搖桿量（前後鍵相減、左右轉鍵相減）
+        const loop = (fly, f, b, l, r) => B('controls_whileUntil', { MODE: 'WHILE' }, {
+            BOOL: BOOL(true),
+            DO: [B('controls_if', {}, { IF0: get(fly), DO0: [B('stick_set', {}, { X: 0, Y: SUB(TER(f, 60), TER(b, 60)), YAW: SUB(TER(r, 60), TER(l, 60)), Z: 0 })] }),
+                B('wait_sec', {}, { SEC: 0.05 })]
+        });
+        const top = (hat, list, x, y) => { const f0 = chain([hat].concat(list)); f0.x = x; f0.y = y; return f0; };
+        // 起飛／降落鍵：在地面就起飛，在空中就降落
+        const toggle = (key, unit, fly) => top(B('event_key', { KEY: key, MODE: 'down', UNIT: unit }), [B('controls_if', {}, {
+            IF0: B('logic_negate', {}, { BOOL: get(fly) }),
+            DO0: [B('drone_takeoff', {}, { H: 1.0 }), set(fly, BOOL(true))],
+            ELSE: [set(fly, BOOL(false)), B('drone_land')]
+        })], 0, 0);
+        const main = top(B('program_start', { UNIT: 'main' }), [
+            B('set_start', {}, { X: -0.6, Y: -1.5, H: 0 }),
+            B('fleet_place', { UNIT: 's1', COLOR: 'red' }, { X: 0.6, Y: -1.5, HDG: 0 }),
+            set('p1', BOOL(false)), set('p2', BOOL(false)),
+            B('drone_say', {}, { TEXT: '玩家一：Q 起降、W／S 前後、A／D 轉向（主機）；玩家二：U 起降、I／K 前後、J／L 轉向（副機1）' }),
+            loop('p1', 'w', 's', 'a', 'd')
+        ], 24, 24);
+        const s1 = top(B('program_start', { UNIT: 's1' }), [loop('p2', 'i', 'k', 'j', 'l')], 24, 330);
+        const t1 = toggle('q', 'main', 'p1'); t1.x = 24; t1.y = 470;
+        const t2 = toggle('u', 's1', 'p2'); t2.x = 24; t2.y = 640;
+        return { blocks: { languageVersion: 0, blocks: [main, s1, t1, t2] }, variables: [{ name: '玩家一飛行中', id: V.p1 }, { name: '玩家二飛行中', id: V.p2 }] };
+    } },
+    ghostRace: { name: '30. 鬼影競速：和自己最快的一次比賽（執行兩次以上）', prog: () => {
+        const top = (list, x, y) => { const f = chain([B('program_start', { UNIT: 'main' })].concat(list)); f.x = x; f.y = y; return f; };
+        // 第一次執行還沒有紀錄：只會提示；之後每次都和「最快的紀錄」同時出發
+        const main = top([
+            B('set_start', {}, { X: -1, Y: -2, H: 0 }),
+            B('ghost_play', { WHICH: 'best' }),
+            B('drone_takeoff', {}, { H: 1.0 }),
+            B('move_to_xy', {}, { X: -1, Y: 2, SPEED: 0.8 }),
+            B('move_to_xy', {}, { X: 1, Y: 2, SPEED: 0.8 }),
+            B('move_to_xy', {}, { X: 1, Y: -2, SPEED: 0.8 }),
+            B('drone_land')
+        ], 24, 24);
+        return { blocks: { languageVersion: 0, blocks: [main] } };
+    } },
+    voiceCmd: { name: '31. 語音指令：說「起飛」「前進」「左轉」「右轉」「降落」（需要麥克風）', prog: () => {
+        const top = (b, list, x, y) => { const f = chain([b].concat(list)); f.x = x; f.y = y; return f; };
+        const V = (word, list, x, y) => top(B('event_voice', { TEXT: word, UNIT: 'main' }), list, x, y);
+        const main = top(B('program_start', { UNIT: 'main' }), [
+            B('voice_lang', { LANG: 'zh-TW' }),
+            B('drone_say', {}, { TEXT: '請對麥克風說：起飛、前進、左轉、右轉、降落；按「停止」結束' })
+        ], 24, 24);
+        return { blocks: { languageVersion: 0, blocks: [main,
+            V('起飛', [B('drone_takeoff', {}, { H: 1.0 })], 24, 170),
+            V('前進', [B('move_dir_dist', { DIR: 'F', STOP: 'brake' }, { DIST: 0.5, SPEED: 0.5 })], 24, 270),
+            V('左轉', [B('drone_turn', { DIR: 'L' }, { DEG: 90 })], 24, 370),
+            V('右轉', [B('drone_turn', { DIR: 'R' }, { DEG: 90 })], 24, 470),
+            V('降落', [B('drone_land')], 24, 570)
+        ] } };
+    } },
+    geminiEye: { name: '32. Gemini 視覺分析：問 Gemini 鏡頭前有幾個人（需要 API 金鑰）', outdoor: 'beach', indoor: 'basic', prog: () => {
+        const main = chain([B('program_start', { UNIT: 'main' }),
+            B('set_start', {}, { X: 0, Y: -2, H: 0 }),
+            B('image_builtin', { PIC: 'frans', COLLIDE: 'no' }, { NAME: '男士', X: -0.4, Y: 0.5, Z: 0, W: 0, H: 1.75, T: 0.01, HDG: 180 }),
+            B('image_builtin', { PIC: 'frans', COLLIDE: 'no' }, { NAME: '男士2', X: 0.5, Y: 0.8, Z: 0, W: 0, H: 1.75, T: 0.01, HDG: 180 }),
+            B('gemini_setup', { MODEL: 'gemini-3.6-flash', TEMP: '0.4' }, { KEY: '', TOKENS: 300, ROLE: '你是無人機的眼睛，請用繁體中文簡短回答。' }),
+            B('drone_takeoff', {}, { H: 1.2 }),
+            B('gemini_vision', { UNIT: 'main', CAM: 'front' }, { TEXT: '畫面中有幾個人？只回答阿拉伯數字' }),
+            B('drone_say', {}, { TEXT: Object.assign(B('text_join', {}, { ADD0: '我看到 ', ADD1: B('gemini_reply'), ADD2: ' 個人' }), { extraState: { itemCount: 3 } }) }),
+            B('gemini_chat', {}, { TEXT: '他們站在哪裡？用一句話說明' }),
+            B('drone_say', {}, { TEXT: B('gemini_reply') }),
+            B('drone_land')
+        ]);
+        main.x = 24; main.y = 24;
+        return { blocks: { languageVersion: 0, blocks: [main] } };
     } }
 };
 // text_join 的輸入數量要寫在 extraState（依 ADD0、ADD1… 的個數）
@@ -5762,13 +6146,13 @@ const STORE_KEY = 'droneSoccerBlockly.v1';
 // 工具箱分類名稱：連續工具箱用訊息代號對應分類與捲動位置
 const CATEGORY_MSG = {
     CAT_DRONE_FLY: '起降與姿態', CAT_DRONE_MOVE: '移動', CAT_DRONE_STICK: '搖桿', CAT_DRONE_SENSE: '感測',
-    CAT_DRONE_YOLO: 'AI YOLO', CAT_DRONE_SSD: 'AI SSD', CAT_DRONE_TM: 'AI TM', CAT_DRONE_OBJECT: '圖片物件', CAT_DRONE_COLL: '碰撞', CAT_DRONE_SET: '設定', CAT_DRONE_FLEET: '群控',
+    CAT_DRONE_YOLO: 'AI YOLO', CAT_DRONE_SSD: 'AI SSD', CAT_DRONE_TM: 'AI TM', CAT_DRONE_OBJECT: '圖片物件', CAT_DRONE_COLL: '碰撞', CAT_DRONE_SET: '設定', CAT_DRONE_KEY: '鍵盤', CAT_DRONE_BC: '廣播', CAT_DRONE_VOICE: '語音', CAT_DRONE_GEMINI: 'Gemini', CAT_DRONE_FLEET: '群控',
     CATLOGIC: '邏輯', CATLOOPS: '迴圈', CATMATH: '數學', CATTEXT: '文字', CATLISTS: '清單', CATVARIABLES: '變數', CATFUNCTIONS: '函式', CATAUTOCLOSE: '自動關閉'
 };
 const CATEGORY_STYLES = {
     drone_fly_category: { colour: C_FLY }, drone_move_category: { colour: C_MOVE }, drone_stick_category: { colour: C_STICK },
     drone_sense_category: { colour: C_SENSE }, drone_yolo_category: { colour: C_YOLO }, drone_ssd_category: { colour: C_SSD }, drone_tm_category: { colour: C_AI },
-    drone_object_category: { colour: C_OBJ }, drone_coll_category: { colour: C_COLL }, drone_set_category: { colour: C_SET }, drone_fleet_category: { colour: C_FLEET },
+    drone_object_category: { colour: C_OBJ }, drone_coll_category: { colour: C_COLL }, drone_set_category: { colour: C_SET }, drone_fleet_category: { colour: C_FLEET }, drone_key_category: { colour: C_KEY }, drone_bc_category: { colour: C_BC }, drone_voice_category: { colour: C_VOICE }, drone_gemini_category: { colour: C_GEM },
     element_category: { colour: '#94a3b8' }
 };
 function initBlockly() {
@@ -5924,13 +6308,422 @@ const EVT = {
     }
 };
 
+// ================= 鍵盤事件（⌨ 當按鍵 X 剛按下／剛放開／按著不放時）=================
+//   · 按鍵名稱用 e.code 換算（不受大小寫、Shift、輸入法影響）：a～z、0～9、arrowup…、space、enter、shift
+//   · 程式中有某個鍵的事件積木時，執行期間這個鍵「原本的功能」停用，只執行積木；停止後恢復
+//   · 「按著不放」：按下時執行一次，之後每 0.1 秒（模擬時間）一次；上一次還沒跑完就略過
+//   · 視窗失去焦點時，所有按著的鍵都當作放開（會觸發「剛放開」）
+const KEYEVT = {
+    held: {},          // 目前按著的鍵 → 按下時的模擬時間（「按鍵按著？」「已按住秒數」積木用，隨時更新）
+    handlers: [], bound: new Set(), active: false, running: 0, warned: new Set(),
+    // refs：程式中「按鍵按著？」「已按住秒數」用到的鍵，也算這個程式自己的鍵（原功能停用、不跳鎖定提示）
+    reset(list, refs) {
+        this.handlers = (list || []).map(h => Object.assign({ busy: false, acc: 0 }, h));
+        this.bound = new Set(this.handlers.map(h => h.key).concat(refs || []));
+        this.active = this.bound.size > 0; this.running = 0; this.warned = new Set();
+    },
+    stop() { this.active = false; this.handlers = []; this.bound = new Set(); },
+    has() { return this.handlers.length > 0; },
+    // 執行中、而且程式有這個鍵的事件積木：原本的功能停用
+    owns(k) { return this.active && Prog.running && !Prog.abort && this.bound.has(k); },
+    isDown(k) { return this.held[k] != null; },
+    heldSec(k) { return this.held[k] != null ? Math.max(0, Prog.simTime - this.held[k]) : 0; },
+    press(k) {
+        if (this.held[k] != null) return;            // 按住時瀏覽器自動重複送出的按鍵：略過
+        this.held[k] = Prog.simTime;
+        if (!this.owns(k)) return;
+        TRACE.event('key', keyLabel(k) + '↓');
+        this.handlers.forEach(h => { if (h.key === k && (h.mode === 'down' || h.mode === 'hold')) { h.acc = 0; this.fire(h); } });
+    },
+    release(k) {
+        if (this.held[k] == null) return;
+        delete this.held[k];
+        if (!this.owns(k)) return;
+        TRACE.event('key', keyLabel(k) + '↑');
+        this.handlers.forEach(h => { if (h.key === k && h.mode === 'up') this.fire(h); });
+    },
+    releaseAll() { Object.keys(this.held).forEach(k => this.release(k)); },
+    // 每個物理子步進：「按著不放」每 0.1 秒執行一次
+    step(dt) {
+        if (!this.active || !Prog.running || Prog.abort) return;
+        for (const h of this.handlers) {
+            if (h.mode !== 'hold' || this.held[h.key] == null) continue;
+            h.acc += dt;
+            if (h.acc >= 0.1 - 1e-9) { h.acc -= 0.1; if (h.acc > 0.1) h.acc = 0; this.fire(h); }
+        }
+    },
+    fire(h) {
+        if (h.busy) return;                           // 上一次還沒跑完：這次略過
+        if (h.unit !== 'main' && !Units.byId(h.unit)) {
+            if (!this.warned.has(h.label)) { this.warned.add(h.label); log(`⚠ ${h.label}：${Units.label(h.unit)} 還沒放置，這個按鍵事件先略過`, 'dim'); }
+            return;
+        }
+        h.busy = true; this.running++;
+        Promise.resolve().then(() => h.fn(makeScriptApi(h.idx, h.label, h.unit))).catch(e => {
+            if (e && e.isStop && !Prog.abort) return;
+            if (!Prog.evtErr) Prog.evtErr = e;
+            if (!Prog.abort) { Prog.abort = true; cancelAllTasks(); }
+        }).finally(() => { h.busy = false; this.running--; });
+    }
+};
+
+// ================= 廣播訊息（📣 廣播 X ／ 當收到廣播 X 時）=================
+//   · 廣播：所有「當收到廣播 X 時」名稱相同的腳本開始執行（名稱前後空白不算，大小寫要相同）
+//   · 收到時那個腳本還在跑：記下「再跑一次」，跑完後立刻再執行一次（訊息不會遺失，也不會越堆越多）
+//   · 廣播並等待：等所有收到的腳本都跑完才往下
+const BCAST = {
+    handlers: [], last: '', warned: new Set(),
+    reset(list) { this.handlers = (list || []).map(h => Object.assign({ busy: false, again: false, done: null }, h)); this.last = ''; this.warned = new Set(); },
+    stop() { this.handlers = []; },
+    has() { return this.handlers.length > 0; },
+    running() { return this.handlers.some(h => h.busy); },
+    send(msg) {
+        msg = String(msg == null ? '' : msg).trim();
+        if (!msg) throw new UserError('廣播的訊息不能是空的');
+        this.last = msg;
+        const hs = this.handlers.filter(h => h.msg === msg);
+        log(`📣 廣播「${msg}」` + (hs.length ? `（${hs.length} 個腳本收到）` : '（沒有腳本在等這個訊息）'), 'info');
+        TRACE.event('broadcast', msg);
+        return Promise.all(hs.map(h => this.fire(h)));
+    },
+    fire(h) {
+        if (h.unit !== 'main' && !Units.byId(h.unit)) {
+            if (!this.warned.has(h.label)) { this.warned.add(h.label); log(`⚠ ${h.label}：${Units.label(h.unit)} 還沒放置，這個廣播先略過`, 'dim'); }
+            return Promise.resolve();
+        }
+        if (h.busy) { h.again = true; return h.done; }
+        h.busy = true;
+        h.done = (async () => {
+            try {
+                do { h.again = false; await h.fn(makeScriptApi(h.idx, h.label, h.unit)); } while (h.again && !Prog.abort);
+            } catch (e) {
+                if (!(e && e.isStop && !Prog.abort)) { if (!Prog.evtErr) Prog.evtErr = e; if (!Prog.abort) { Prog.abort = true; cancelAllTasks(); } }
+            } finally { h.busy = false; }
+        })();
+        return h.done;
+    }
+};
+
+// ================= 語音辨識（瀏覽器內建 Web Speech API：Chrome、Edge）=================
+//   · 需要麥克風權限與網路（瀏覽器把聲音送到語音服務辨識）；網頁要用 https 或本機伺服器開啟
+//   · 「聆聽一句話」：等到聽完一句或超過秒數（真實時間）；「當聽到…時」：執行期間持續聆聽
+const SPEECH = {
+    rec: null, lang: 'zh-TW', on: false, want: 0, handlers: [], last: '', waiters: [], warned: false,
+    supported() { return !!(window.SpeechRecognition || window.webkitSpeechRecognition); },
+    norm(t) { return String(t || '').toLowerCase().replace(/[\s，。、！？!?,.;；:：「」"'（）()]/g, ''); },
+    reset(list) { this.handlers = (list || []).map(h => Object.assign({ busy: false }, h)); this.last = ''; this.waiters = []; this.warned = false; },
+    has() { return this.handlers.length > 0; },
+    setLang(l) { this.lang = l || 'zh-TW'; if (this.rec) { this.rec.lang = this.lang; try { this.rec.stop(); } catch (e) { } } },
+    start() {
+        if (!this.supported()) throw new UserError('這個瀏覽器不支援語音辨識：請改用 Chrome 或 Edge');
+        this.want = 1;
+        if (this.on) return;
+        const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const rec = this.rec = new R();
+        rec.lang = this.lang; rec.continuous = true; rec.interimResults = false; rec.maxAlternatives = 1;
+        rec.onresult = ev => {
+            for (let i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i].isFinal) this.heard(ev.results[i][0].transcript);
+        };
+        rec.onerror = ev => {
+            const why = { 'not-allowed': '沒有麥克風權限（請在網址列旁允許使用麥克風）', 'service-not-allowed': '瀏覽器不允許使用語音服務（網頁要用 https 開啟）', 'network': '無法連到語音辨識服務（需要網路）', 'audio-capture': '找不到麥克風' }[ev.error];
+            if (why) { log('✖ 語音辨識：' + why, 'err'); this.want = 0; this.flush(''); }
+        };
+        rec.onend = () => {
+            this.on = false;
+            if (this.want && Prog.running && !Prog.abort) setTimeout(() => { if (this.want && !this.on) { try { this.start(); } catch (e) { } } }, 150);
+        };
+        try { rec.start(); this.on = true; showSystemNotification('🎤 語音辨識：聆聽中…'); }
+        catch (e) { this.on = false; }
+    },
+    stop() { this.want = 0; this.handlers = []; this.flush(''); if (this.rec) { try { this.rec.abort(); } catch (e) { } } this.on = false; },
+    flush(text) { const w = this.waiters; this.waiters = []; w.forEach(f => f(text)); },
+    // 聽到一句話（測試時也可以在主控台呼叫 SPEECH.heard('起飛')）
+    heard(text) {
+        text = String(text || '').trim(); if (!text) return;
+        this.last = text;
+        log('🎤 聽到：' + text, 'info');
+        TRACE.event('voice', text);
+        this.flush(text);
+        if (!Prog.running || Prog.abort) return;
+        const n = this.norm(text);
+        this.handlers.forEach(h => { if (h.word && n.includes(h.word)) this.fire(h); });
+        if (!this.handlers.length && !this.waiters.length) { this.want = 0; try { this.rec && this.rec.stop(); } catch (e) { } }
+    },
+    fire(h) {
+        if (h.busy) return;
+        if (h.unit !== 'main' && !Units.byId(h.unit)) return;
+        h.busy = true;
+        Promise.resolve().then(() => h.fn(makeScriptApi(h.idx, h.label, h.unit))).catch(e => {
+            if (e && e.isStop && !Prog.abort) return;
+            if (!Prog.evtErr) Prog.evtErr = e;
+            if (!Prog.abort) { Prog.abort = true; cancelAllTasks(); }
+        }).finally(() => { h.busy = false; });
+    },
+    listen(sec) {
+        this.start();
+        return new Promise(res => {
+            this.waiters.push(res);
+            setTimeout(() => { const k = this.waiters.indexOf(res); if (k >= 0) { this.waiters.splice(k, 1); res(''); } }, Math.max(1, sec) * 1000);
+        });
+    }
+};
+
+// ================= Gemini（Google 生成式 AI）：對話、視覺分析 =================
+//   · 金鑰寫在「Gemini 設定」積木裡，只存在這個網頁；匯出專案時預設會移除金鑰
+//   · 直接從瀏覽器呼叫 generativelanguage.googleapis.com（需要網路）
+const GEMINI = {
+    key: '', model: GEMINI_MODELS[0], cfg: { maxOutputTokens: 1000, temperature: 1.0 }, history: [], last: '',
+    setup(key, model, tokens, temp, role) {
+        this.key = String(key || '').trim(); this.model = model || GEMINI_MODELS[0];
+        this.cfg = { maxOutputTokens: Math.max(1, Math.round(num(tokens, 1000))), temperature: clamp(num(temp, 1), 0, 2) };
+        this.history = [];
+        role = String(role || '').trim();
+        if (role) this.history.push({ role: 'user', parts: [{ text: role }] }, { role: 'model', parts: [{ text: 'OK' }] });
+        this.last = '';
+    },
+    clear() { this.history = []; this.last = ''; },
+    async call(contents) {
+        if (!this.key) throw new UserError('還沒有設定 Gemini 金鑰：請先用「✨ Gemini 設定」積木填入 API 金鑰（到 Google AI Studio 申請）');
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent?key=${encodeURIComponent(this.key)}`;
+        let json;
+        try {
+            const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents, generationConfig: this.cfg }) });
+            json = await r.json();
+        } catch (e) { return { ok: false, text: '無法連到 Gemini（請確認網路連線）：' + (e.message || e) }; }
+        if (json && json.error) return { ok: false, text: 'Gemini 回覆錯誤：' + (json.error.message || JSON.stringify(json.error)) };
+        const c = json && json.candidates && json.candidates[0];
+        const text = c && c.content && Array.isArray(c.content.parts) ? c.content.parts.map(p => p.text || '').join('') : '';
+        if (!text) return { ok: false, text: 'Gemini 沒有回覆內容' + (c && c.finishReason ? `（${c.finishReason}）` : '') };
+        return { ok: true, text };
+    },
+    async chat(prompt) {
+        prompt = String(prompt == null ? '' : prompt);
+        log('✨ 問 Gemini：' + prompt, 'dim');
+        const msg = { role: 'user', parts: [{ text: prompt }] };
+        const r = await this.call(this.history.concat([msg]));
+        return this.finish(r, msg);
+    },
+    async vision(prompt, cam, unitId) {
+        prompt = String(prompt == null ? '' : prompt);
+        const U = camUnit(unitId);
+        const cv = captureCanvas(cam === 'down' ? 'down' : 'front', 640, 480, 'gemini', U);
+        const b64 = cv.toDataURL('image/jpeg', 0.85).split(',')[1];
+        log(`✨ Gemini 視覺分析（${U.name}${cam === 'down' ? '下' : '前'}鏡頭）：${prompt}`, 'dim');
+        const msg = { role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: b64 } }] };
+        const r = await this.call(this.history.concat([msg]));
+        // 對話紀錄只留文字（圖片太大，不重複送出）
+        return this.finish(r, { role: 'user', parts: [{ text: prompt + '（附一張無人機鏡頭畫面）' }] });
+    },
+    finish(r, msg) {
+        if (Prog.abort) throw new StopSignal();
+        if (r.ok) { this.history.push(msg, { role: 'model', parts: [{ text: r.text }] }); this.last = r.text; log('✨ Gemini：' + r.text, 'ok'); }
+        else { this.last = '（錯誤）' + r.text; log('✖ ' + r.text, 'err'); }
+        return this.last;
+    }
+};
+
+// ================= 鬼影重播：把一筆軌跡紀錄重播成半透明的「鬼影無人機」=================
+//   · 和這次飛行同一個時間軸：從這次紀錄開始（程式開始或手飛起飛）算起，鬼影在同一秒飛到當時的位置
+//   · 這次紀錄結束時，比較兩者的總時間
+const GHOST = {
+    run: null, mesh: null, t0: 0, armed: null, playing: false, endLogged: false,
+    ensureMesh() {
+        if (this.mesh) return this.mesh;
+        const g = new THREE.Group(); g.name = 'ghost';
+        const cage = createDroneCage(DRONE_CAGE_RADIUS, 0xc4b5fd);
+        g.add(cage);
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 12), new THREE.MeshBasicMaterial({ color: 0x8b5cf6 }));
+        g.add(body);
+        const nose = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.07, 10), new THREE.MeshBasicMaterial({ color: 0x8b5cf6 }));
+        nose.rotation.x = Math.PI / 2; nose.position.z = 0.07; g.add(nose);
+        g.traverse(o => { if (o.material) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.55; o.material.depthWrite = false; } o.castShadow = false; o.receiveShadow = false; });
+        const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64;
+        const c2 = cv.getContext('2d'); c2.font = '44px sans-serif'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText('👻', 32, 36);
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, transparent: true, opacity: 0.85 }));
+        sp.scale.set(0.16, 0.16, 1); sp.position.y = 0.2; g.add(sp);
+        g.visible = false; scene.add(g);
+        return this.mesh = g;
+    },
+    duration(run) { return run && run.samples.length ? run.samples[run.samples.length - 1].t : 0; },
+    // 立刻開始：和目前的紀錄對齊（沒有紀錄就從現在開始）
+    play(run) {
+        if (!run || run.samples.length < 3) throw new UserError('這筆紀錄太短，不能當鬼影');
+        this.run = run; this.armed = null; this.playing = true; this.endLogged = false;
+        const cur = TRACE.cur;
+        this.attached = cur ? cur.id : null;     // 只陪這一次紀錄飛：結束時比較時間，之後不再跟著下一次
+        this.t0 = cur ? cur.t0 : Prog.simTime;
+        this.ensureMesh().visible = true;
+        log(`👻 鬼影重播：${TRACE.title(run)}（${this.duration(run).toFixed(1)} 秒）`, 'info');
+        this.update();
+    },
+    // 等下一次開始記錄（執行程式、手飛起飛）時才開始
+    arm(run) {
+        if (!run || run.samples.length < 3) throw new UserError('這筆紀錄太短，不能當鬼影');
+        this.stop(true); this.armed = run;
+        showSystemNotification('👻 鬼影已準備好：下次執行程式或起飛時開始重播');
+    },
+    stop(quiet) { this.playing = false; this.run = null; this.armed = null; if (this.mesh) this.mesh.visible = false; if (!quiet) log('👻 鬼影停止', 'dim'); },
+    onBegin(r) { if (this.armed) { const a = this.armed; this.armed = null; this.play(a); } else if (this.playing) this.stop(true); },
+    onEnd(r) {
+        if (!this.run || !r || r.id !== this.attached) return;
+        this.attached = null;
+        if (r.samples.length < 3) return;
+        const me = r.samples[r.samples.length - 1].t, gd = this.duration(this.run), d = me - gd;
+        log(`⏱ 這次 ${me.toFixed(1)} 秒，鬼影 ${gd.toFixed(1)} 秒：` + (Math.abs(d) < 0.05 ? '一樣快' : d < 0 ? `快了 ${(-d).toFixed(1)} 秒 🎉` : `慢了 ${d.toFixed(1)} 秒`), d < 0 ? 'ok' : 'info');
+    },
+    sampleAt(t) {
+        const s = this.run.samples; let lo = 0, hi = s.length - 1;
+        if (t <= s[0].t) return s[0];
+        if (t >= s[hi].t) return s[hi];
+        while (hi - lo > 1) { const m = (lo + hi) >> 1; if (s[m].t <= t) lo = m; else hi = m; }
+        const a = s[lo], b = s[hi], k = (t - a.t) / Math.max(1e-6, b.t - a.t);
+        let dh = b.hd - a.hd; if (dh > 180) dh -= 360; if (dh < -180) dh += 360;
+        return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, alt: a.alt + (b.alt - a.alt) * k, hd: a.hd + dh * k, pitch: a.pitch + (b.pitch - a.pitch) * k, roll: a.roll + (b.roll - a.roll) * k };
+    },
+    update() {
+        if (!this.playing || !this.run || !this.mesh) return;
+        const t = Prog.simTime - this.t0, dur = this.duration(this.run);
+        if (t > dur + 2) {
+            this.mesh.visible = false;
+            if (!this.endLogged) { this.endLogged = true; log(`👻 鬼影飛完（${dur.toFixed(1)} 秒）`, 'dim'); }
+            return;
+        }
+        const p = this.sampleAt(Math.max(0, t)), w = toWorld(p.x, p.y);
+        this.mesh.visible = true;
+        this.mesh.position.set(w.x, Math.max(0.05, p.alt), w.z);
+        this.mesh.rotation.set((p.pitch || 0) * Math.PI / 180, -p.hd * Math.PI / 180, (p.roll || 0) * Math.PI / 180, 'YXZ');
+    },
+    pick(which, soft) {
+        let runs = TRACE.runs().filter(r => r !== TRACE.cur && r.samples.length >= 3);
+        // 最快／上一次：只比「同一個起飛位置」出發的紀錄（避免拿別的程式來比）
+        //   起飛位置＝紀錄中第一次離地的那一點；這一次用「現在」的位置（積木通常放在起飛前）
+        const lift = r => r.samples.find(p => p.alt > 0.12) || r.samples[0];
+        const f = toField(MASTER_DRONE.position.x, MASTER_DRONE.position.z);
+        const me = MASTER_DRONE.position.y < 0.12 ? { x: f.x, y: f.y } : (TRACE.cur ? lift(TRACE.cur) : { x: f.x, y: f.y });
+        if (which !== 'sel') runs = runs.filter(r => { const p = lift(r); return Math.hypot(p.x - me.x, p.y - me.y) < 0.4; });
+        if (!runs.length && soft) return null;
+        if (!runs.length) throw new UserError('還沒有完成的軌跡紀錄可以當鬼影：先飛一次（執行程式或手飛）');
+        if (which === 'last') return runs[runs.length - 1];
+        if (which === 'sel') { const r = TRACE.selected(); if (!r || r === TRACE.cur) throw new UserError('請先在「〰 軌跡」面板選一筆紀錄（A）'); return r; }
+        return runs.reduce((a, b) => this.duration(b) < this.duration(a) ? b : a);
+    }
+};
+
+// ================= 專案打包分享：積木程式＋場景＋（可選）鬼影紀錄，存成一個檔或一個網址 =================
+const PROJECT = {
+    FORMAT: 'drone-soccer-project',
+    // 移除 Gemini 金鑰（分享時避免外流）
+    stripKeys(o) {
+        if (Array.isArray(o)) { o.forEach(x => this.stripKeys(x)); return o; }
+        if (o && typeof o === 'object') {
+            if (o.type === 'gemini_setup' && o.inputs && o.inputs.KEY) ['block', 'shadow'].forEach(k => { const b = o.inputs.KEY[k]; if (b && b.fields && 'TEXT' in b.fields) b.fields.TEXT = ''; });
+            Object.values(o).forEach(v => this.stripKeys(v));
+        }
+        return o;
+    },
+    hasKey() { return ws.getAllBlocks(false).some(b => b.type === 'gemini_setup' && (() => { const t = b.getInputTargetBlock('KEY'); return t && t.type === 'text' && String(t.getFieldValue('TEXT') || '').trim(); })()); },
+    ghostPack(run) {
+        return { label: TRACE.title(run).replace(/^#\d+\s*/, ''), scene: run.scene || '', events: run.events.filter(e => ['pass', 'collision', 'mark', 'takeoff', 'landed'].includes(e.kind)),
+            s: run.samples.map(p => [p.t, p.x, p.y, p.alt, p.hd, p.pitch || 0, p.roll || 0, p.sp || 0]) };
+    },
+    build(opt) {
+        const data = { format: this.FORMAT, version: 1, name: opt.name || '無人機專案', created: new Date().toISOString(), workspace: Blockly.serialization.workspaces.save(ws) };
+        if (opt.noKey) this.stripKeys(data.workspace);
+        if (opt.scene) {
+            data.scene = { outdoor: SceneManager.outdoorId, indoor: SceneManager.indoorId };
+            const u = UserScenes.list().find(d => d.id === SceneManager.indoorId);
+            if (u) data.scene.indoorDef = u;
+        }
+        if (opt.ghost) { const A = TRACE.selected(); if (A && A !== TRACE.cur && A.samples.length >= 3) data.ghost = [this.ghostPack(A)]; }
+        return data;
+    },
+    async apply(obj, srcName) {
+        if (!obj || typeof obj !== 'object') throw new UserError('不是專案檔');
+        if (Prog.running) throw new UserError('程式執行中，請先按「停止」再開啟專案');
+        if (obj.format !== this.FORMAT) {     // 舊版：只有積木程式
+            ws.clear(); Blockly.serialization.workspaces.load(obj, ws); scrollToTopLeft();
+            log(`已開啟：${srcName}`, 'info'); return;
+        }
+        if (obj.scene) {
+            if (obj.scene.indoorDef) { try { const d = sanitizeSceneDef(obj.scene.indoorDef); UserScenes.save(d); DroneScenes.registerIndoor(d); } catch (e) { log('⚠ 專案裡的場內布置無法載入：' + e.message, 'err'); } }
+            if (obj.scene.outdoor && SceneManager.find('outdoor', obj.scene.outdoor)) SceneManager.setOutdoor(obj.scene.outdoor);
+            if (obj.scene.indoor && SceneManager.find('indoor', obj.scene.indoor)) SceneManager.setIndoor(obj.scene.indoor);
+            SceneManager.fillMenu();
+        }
+        ws.clear(); Blockly.serialization.workspaces.load(obj.workspace || {}, ws); scrollToTopLeft();
+        let g = 0;
+        (obj.ghost || []).forEach(G => { if (TRACE.addPacked(G)) g++; });
+        log(`📦 已開啟專案「${obj.name || srcName}」` + (obj.scene ? '（含場景）' : '') + (g ? `，含 ${g} 筆鬼影紀錄：可在「〰 軌跡」面板選取後按「👻 鬼影」` : ''), 'ok');
+    },
+    download(data) {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
+        a.download = String(data.name || 'drone_project').replace(/[\\/:*?"<>|#&'%]+/g, '_') + '.json';
+        a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    },
+    // 分享連結：壓縮（deflate）後放在網址 # 後面，不經過任何伺服器
+    async toLink(data) {
+        if (typeof CompressionStream === 'undefined') throw new UserError('這個瀏覽器不支援壓縮，請改用「下載專案檔」');
+        const bytes = new TextEncoder().encode(JSON.stringify(data));
+        const buf = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+        let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+        const b64 = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        return location.href.split('#')[0] + '#project=' + b64;
+    },
+    async fromHash() {
+        const m = /[#&]project=([A-Za-z0-9_-]+)/.exec(location.hash); if (!m) return;
+        if (typeof DecompressionStream === 'undefined') { log('✖ 這個瀏覽器無法開啟分享連結（不支援解壓縮）', 'err'); return; }
+        try {
+            const b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
+            const bin = atob(b64 + '==='.slice((b64.length + 3) % 4)), u8 = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+            const txt = await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+            const obj = JSON.parse(txt);
+            if (!confirm(`開啟分享的專案「${obj.name || '無人機專案'}」？\n（目前工作區的積木會被取代；建議先存檔）`)) return;
+            await this.apply(obj, '分享連結');
+            history.replaceState(null, '', location.href.split('#')[0]);
+        } catch (e) { log('✖ 分享連結無法開啟（可能不完整）：' + (e.message || e), 'err'); }
+    },
+    openDialog() {
+        const A = TRACE.selected(), okA = A && A !== TRACE.cur && A.samples.length >= 3;
+        $('pjGhost').disabled = !okA; $('pjGhost').checked = false;
+        $('pjGhostLb').textContent = okA ? `包含鬼影紀錄：${TRACE.title(A)}` : '包含鬼影紀錄（先在「〰 軌跡」面板選一筆紀錄 A）';
+        const u = UserScenes.list().find(d => d.id === SceneManager.indoorId);
+        $('pjSceneLb').textContent = '包含場景設定（場外、場內布置' + (u ? `，自訂布置「${u.name}」會一起存` : '') + '）';
+        const k = this.hasKey(); $('pjNoKey').checked = true; $('pjKeyRow').hidden = !k;
+        $('pjMsg').textContent = '';
+        $('projDialog').hidden = false;
+    },
+    opts() { return { name: ($('pjName').value || '').trim() || '無人機專案', scene: $('pjScene').checked, ghost: $('pjGhost').checked && !$('pjGhost').disabled, noKey: $('pjNoKey').checked }; },
+    bind() {
+        $('pjCancel').addEventListener('click', () => { $('projDialog').hidden = true; });
+        $('pjDownload').addEventListener('click', () => {
+            const o = this.opts(), d = this.build(o); this.download(d);
+            log(`📦 已下載專案「${o.name}」` + (o.scene ? '（含場景）' : '') + (d.ghost ? '（含鬼影紀錄）' : ''), 'ok');
+            $('projDialog').hidden = true;
+        });
+        $('pjLink').addEventListener('click', async () => {
+            try {
+                const link = await this.toLink(this.build(this.opts()));
+                let copied = false;
+                try { await navigator.clipboard.writeText(link); copied = true; } catch (e) { }
+                $('pjLinkText').value = link; $('pjLinkText').hidden = false; $('pjLinkText').select();
+                $('pjMsg').textContent = (copied ? '✔ 已複製分享連結' : '請手動複製下面的連結') + `（${(link.length / 1024).toFixed(1)} KB）` +
+                    (link.length > 60000 ? '：連結很長，部分通訊軟體可能截斷，建議改用「下載專案檔」' : '');
+            } catch (e) { $('pjMsg').textContent = '✖ ' + e.message; }
+        });
+    }
+};
+
 // 每個「▶ 按下執行程式時」是一個腳本；所有腳本同時開始、各自執行（變數彼此共用）
 function generateCode() {
     const JS = javascript.javascriptGenerator;
     const tops = ws.getTopBlocks(true).filter(b => b.isEnabled());
     const starts = tops.filter(b => b.type === 'program_start');
     const evts = tops.filter(b => b.type === 'event_takeoff' || b.type === 'event_landed');
-    if (!starts.length && !evts.length) throw new UserError('找不到「▶ 按下執行程式時」積木，請從「起降與姿態」拖一個出來，把程式接在它下面。');
+    const keyEvts = tops.filter(b => b.type === 'event_key');
+    const bcEvts = tops.filter(b => b.type === 'event_broadcast'), voiceEvts = tops.filter(b => b.type === 'event_voice');
+    if (!starts.length && !evts.length && !keyEvts.length && !bcEvts.length && !voiceEvts.length) throw new UserError('找不到「▶ 按下執行程式時」積木，請從「起降與姿態」拖一個出來，把程式接在它下面。');
     JS.init(ws);
     // 函式定義積木：產生到最前面（各腳本共用）
     ws.getTopBlocks(true).filter(b => /^procedures_def/.test(b.type) && b.isEnabled()).forEach(b => JS.blockToCode(b));
@@ -5947,12 +6740,31 @@ function generateCode() {
         if (Array.isArray(c)) c = c[0];
         body += '__events.push({ kind: ' + JSON.stringify(st.type === 'event_takeoff' ? 'takeoff' : 'landed') + ', fn: async (api) => {\n' + c + '} });\n';
     });
-    body += 'return { scripts: __scripts, events: __events };\n';
+    body += 'const __keys = [];\n';
+    keyEvts.forEach(st => {
+        let c = JS.blockToCode(st);
+        if (Array.isArray(c)) c = c[0];
+        body += '__keys.push({ key: ' + JSON.stringify(st.getFieldValue('KEY')) + ', mode: ' + JSON.stringify(st.getFieldValue('MODE')) + ', unit: ' + JSON.stringify(st.getFieldValue('UNIT') || 'main') + ', fn: async (api) => {\n' + c + '} });\n';
+    });
+    const keyRefs = Array.from(new Set(ws.getAllBlocks(false).filter(b => (b.type === 'key_is_down' || b.type === 'key_held_sec') && b.isEnabled()).map(b => b.getFieldValue('KEY'))));
+    // 廣播與語音的帽子積木
+    const hatArr = (name, list, extra) => {
+        body += 'const ' + name + ' = [];\n';
+        list.forEach(st => {
+            let c = JS.blockToCode(st);
+            if (Array.isArray(c)) c = c[0];
+            body += name + '.push(Object.assign(' + JSON.stringify(extra(st)) + ', { unit: ' + JSON.stringify(st.getFieldValue('UNIT') || 'main') + ', fn: async (api) => {\n' + c + '} }));\n';
+        });
+    };
+    hatArr('__bc', bcEvts, st => ({ msg: String(st.getFieldValue('MSG') || '').trim() }));
+    hatArr('__voice', voiceEvts, st => ({ text: String(st.getFieldValue('TEXT') || '').trim(), word: SPEECH.norm(st.getFieldValue('TEXT')) }));
+    body += 'return { scripts: __scripts, events: __events, keys: __keys, keyRefs: ' + JSON.stringify(keyRefs) + ', bc: __bc, voice: __voice };\n';
     return JS.finish(body);
 }
 // 每個腳本有自己的 api 代理：記錄自己正在執行的積木（各自高亮），呼叫任何指令時標記是哪個腳本下的
 // 只有主機有鏡頭與 AI：副機的腳本用到這些積木就提示
-const MASTER_ONLY_API = new Set(['tmClassify', 'yoloDetect', 'ssdDetect', 'snapshot', 'manualCtrl']);
+// AI 與拍照用「目前鏡頭」的畫面，任何腳本都能用；手動操控只屬於主機
+const MASTER_ONLY_API = new Set(['manualCtrl']);
 function makeScriptApi(idx, label, unitId) {
     const ctx = { idx, cur: null, label: label || ('腳本 ' + (idx + 1)), gen: Prog.gen, unitId: unitId || 'main' };
     const unitOf = () => ctx.unitId === 'main' ? MASTER_UNIT : Units.byId(ctx.unitId);
@@ -6024,8 +6836,16 @@ async function runProgram() {
         built.events.forEach((e, i) => H[e.kind].push({ fn: e.fn, idx: scripts.length + i, label: (e.kind === 'takeoff' ? '「當無人機起飛時」' : '「當無人機降落停機後」') + (built.events.filter(x => x.kind === e.kind).length > 1 ? '（' + (H[e.kind].length + 1) + '）' : '') }));
         Prog.evtErr = null;
         EVT.reset(H);
+        const KM = { down: '剛按下', up: '剛放開', hold: '按著不放' };
+        KEYEVT.reset((built.keys || []).map((k, i) => Object.assign({}, k, { idx: scripts.length + built.events.length + i,
+            label: `「當按鍵 ${keyLabel(k.key)} ${KM[k.mode] || ''}時」` + (k.unit !== 'main' ? `（${Units.label(k.unit)}）` : '') })), built.keyRefs);
+        const nK = scripts.length + built.events.length + (built.keys || []).length, uL = u => u !== 'main' ? `（${Units.label(u)}）` : '';
+        BCAST.reset((built.bc || []).map((h, i) => Object.assign({}, h, { idx: nK + i, label: `「當收到廣播 ${h.msg} 時」` + uL(h.unit) })));
+        SPEECH.reset((built.voice || []).map((h, i) => Object.assign({}, h, { idx: nK + (built.bc || []).length + i, label: `「當聽到 ${h.text} 時」` + uL(h.unit) })));
+        if (SPEECH.has()) { try { SPEECH.start(); log('🎤 語音指令已啟用：' + SPEECH.handlers.map(h => '「' + h.text + '」').join('、') + `（語言 ${SPEECH.lang}）`, 'info'); } catch (e) { log('✖ ' + e.message, 'err'); } }
         TRACE.begin('program');
         if (scripts.length > 1) log(`▶ ${scripts.length} 個腳本同時執行`, 'info');
+        if (KEYEVT.active) log((KEYEVT.has() ? '⌨ 按鍵事件已啟用：' : '⌨ 程式使用的按鍵：') + Array.from(KEYEVT.bound).map(keyLabel).join('、') + (Array.from(KEYEVT.bound).some(k => KEY_DEFAULT_USE[k]) ? '（這些鍵原本的功能在執行期間停用）' : ''), 'info');
         if (EVT.has()) log(`▶ 起降事件已啟用：${H.takeoff.length ? '🛫 起飛時' : ''}${H.takeoff.length && H.landed.length ? '、' : ''}${H.landed.length ? '🛬 降落停機後' : ''}`, 'info');
         // 所有腳本同時開始；任一腳本出錯或被停止，其他腳本也一起停止
         let firstErr = null;
@@ -6043,13 +6863,24 @@ async function runProgram() {
             if (!firstErr) { firstErr = e; if (!Prog.abort) { Prog.abort = true; cancelAllTasks(); } }
         })));
         if (firstErr) throw firstErr;
-        if (EVT.has() && !Prog.abort) {
+        // 還有收到廣播的腳本在跑：等它們跑完
+        { const sleep = ms => new Promise(r => setTimeout(r, ms)); while (!Prog.abort && BCAST.running()) await sleep(30); }
+        if (Prog.evtErr) throw Prog.evtErr;
+        const listenEv = KEYEVT.has() || SPEECH.has();
+        if ((EVT.has() || listenEv) && !Prog.abort) {
             const sleep = ms => new Promise(r => setTimeout(r, ms));
-            if (EVT.takeoffs === 0 && isGrounded()) {
+            if (!scripts.length || (EVT.has() && EVT.takeoffs === 0 && isGrounded())) {
                 // 主程式沒有起飛：進入「手動飛行＋事件」模式，鍵盤與控制板可以飛，直到按「停止」
                 EVT.manual = true; setRunUI(true);
-                log('🎮 進入手動飛行模式：可用鍵盤或控制板起飛，起降時會自動執行事件積木；按「停止」結束', 'ok');
-                showSystemNotification('🎮 手動飛行模式：鍵盤／控制板可用，起降事件監聽中');
+                log('🎮 進入手動飛行模式：可用鍵盤或控制板起飛' + (EVT.has() ? '，起降時會自動執行事件積木' : '') + (KEYEVT.has() ? '，按鍵事件監聽中' : '') + (SPEECH.has() ? '，語音指令聆聽中' : '') + '；按「停止」結束', 'ok');
+                showSystemNotification('🎮 手動飛行模式：鍵盤／控制板可用，' + (KEYEVT.has() ? '按鍵事件' : '起降事件') + '監聽中');
+                while (!Prog.abort) await sleep(50);
+                if (!Prog.evtErr) throw new StopSignal();
+            } else if (listenEv) {
+                // 主程式跑完了，但有按鍵事件或語音指令：繼續監聽（鍵盤飛行仍鎖定），直到按「停止」
+                const what = [KEYEVT.has() ? '按鍵事件' : '', SPEECH.has() ? '語音指令' : ''].filter(Boolean).join('與');
+                log(`⌨ 主程式已執行完，${what}繼續監聽；按「停止」結束`, 'ok');
+                showSystemNotification(`⌨ ${what}監聽中，按「停止」結束`);
                 while (!Prog.abort) await sleep(50);
                 if (!Prog.evtErr) throw new StopSignal();
             } else {
@@ -6067,7 +6898,7 @@ async function runProgram() {
         else if (e && e.isStop) log('■ 已停止', 'err');
         else { log('✖ ' + (e && e.message ? e.message : e), 'err'); if (!(e instanceof UserError)) console.error(e); }
     } finally {
-        EVT.active = false; EVT.manual = false; MANUAL.reset();
+        EVT.active = false; EVT.manual = false; MANUAL.reset(); KEYEVT.stop(); BCAST.stop(); SPEECH.stop();
         TRACE.end();
         Prog.running = false; Prog.tasks.clear(); Prog.abort = false; Prog.cur = null;
         const fail = Prog.failure;
@@ -6145,8 +6976,7 @@ function cycleCameraMode() {
 function applyFpvMode() {
     const on = cameraMode === CAM_FPV;
     $('simPane').classList.toggle('fpv', on);
-    const lab = $('feedFront').querySelector('.feed-label');
-    if (lab) lab.textContent = on ? '跟隨 CHASE' : '前鏡頭 FRONT';
+    updateFeedLabels();
     drawYoloOverlay('front');
 }
 // FPV 主畫面中，和前鏡頭小框（640×480）完全相同的 4:3 範圍：寬螢幕時上下填滿，直式時左右填滿
@@ -6155,6 +6985,7 @@ function fpvRect(w, h) {
     const rh = w * 3 / 4; return { x: 0, y: (h - rh) / 2, w, h: rh };
 }
 function updateFpvCam() {
+    const fpvCam = VIEW.cam('fpv');
     if (!fpvCam) return;
     const w = Math.max(1, simPane.clientWidth), h = Math.max(1, simPane.clientHeight), a = w / h;
     // 寬螢幕：垂直視角與前鏡頭相同（78°）；直式：水平視角與前鏡頭相同
@@ -6171,6 +7002,7 @@ function clampInCage(v) {
 }
 const _freeLast = new THREE.Vector3();
 function enterFreeCam() {
+    const drone = VIEW.d();
     orbitControls.target.copy(drone.position).y += 0.12;            // 看向無人機稍上方，地平線大約在畫面中間
     _v1.set(0.45, 0.22, -1.45).applyAxisAngle(_v2.set(0, 1, 0), drone.rotation.y).add(drone.position);
     camera.position.copy(clampInCage(_v1));
@@ -6184,6 +7016,7 @@ const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3();
 //   原本每格固定追 12%，遇到某一格特別久（瀏覽器忙、垃圾回收）時無人機一次移動很多、鏡頭卻只追一點，畫面就會跳一下
 const camFollow = (base, dt) => 1 - Math.pow(1 - base, Math.min(dt, 0.1) * 60);
 function updateCamera(dt = 1 / 60) {
+    const drone = VIEW.d();   // 跟隨／自由視角跟著「目前鏡頭」那一台
     if (!drone.mesh) return;
     if (SceneEditor.active) { SceneEditor.updateCamera(); return; }
     if (cameraMode === 0 || cameraMode === CAM_FPV) {
@@ -6208,8 +7041,8 @@ function updateCamera(dt = 1 / 60) {
 
 const feeds = [];
 function initFeeds() {
-    feeds.push({ el: document.getElementById('feedFront'), cam: () => cameraMode === CAM_FPV ? camera : camFront });
-    feeds.push({ el: document.getElementById('feedDown'), cam: () => camDown });
+    feeds.push({ el: document.getElementById('feedFront'), cam: () => cameraMode === CAM_FPV ? camera : VIEW.cam('front') });
+    feeds.push({ el: document.getElementById('feedDown'), cam: () => VIEW.cam('down') });
 }
 // 在 3D 畫布上，對齊兩個鏡頭框的位置，各畫一次機上鏡頭的影像（共用同一個渲染器與陰影）
 function renderFeeds() {
@@ -6239,16 +7072,17 @@ function renderFeeds() {
 // 例：const img = DroneCam.capture('down', 160, 120);
 const DroneCam = (function () {
     let rt = null;
-    function capture(name, w = 160, h = 120) {
-        const cam = name === 'down' ? camDown : camFront;
+    function capture(name, w = 160, h = 120, unit) {
+        const U = unit || VIEW.unit();                                // 預設：目前鏡頭那一台
+        const cam = unitCam(U, name === 'down' ? 'down' : 'front');
         if (!rt || rt.width !== w || rt.height !== h) { if (rt) rt.dispose(); rt = new THREE.WebGLRenderTarget(w, h); }
         const aspect = cam.aspect;
         cam.aspect = w / h; cam.updateProjectionMatrix();
-        setDroneVisualsVisible(false);
+        setDroneVisualsVisible(false, U);
         renderer.setRenderTarget(rt);
         renderer.render(scene, cam);
         renderer.setRenderTarget(null);
-        setDroneVisualsVisible(true);
+        setDroneVisualsVisible(true, U);
         cam.aspect = aspect; cam.updateProjectionMatrix();
         const buf = new Uint8Array(w * h * 4);
         renderer.readRenderTargetPixels(rt, 0, 0, w, h, buf);
@@ -6256,7 +7090,7 @@ const DroneCam = (function () {
         for (let y = 0; y < h; y++) img.data.set(buf.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
         return img;
     }
-    return { capture, get front() { return camFront; }, get down() { return camDown; } };
+    return { capture, get front() { return VIEW.cam('front'); }, get down() { return VIEW.cam('down'); } };
 })();
 window.DroneCam = DroneCam;
 
@@ -6377,8 +7211,8 @@ async function tmLoadFiles(fileList) {
     } catch (e) { aiStatus('tmStatus', '模型載入失敗：' + (e.message || e), true); }
 }
 const _capCanvas = {};
-function captureCanvas(cam, w = 320, h = 240, key) {
-    const img = DroneCam.capture(cam, w, h);
+function captureCanvas(cam, w = 320, h = 240, key, unit) {
+    const img = DroneCam.capture(cam, w, h, unit);
     const k = (key || '') + cam;
     const cv = _capCanvas[k] || (_capCanvas[k] = document.createElement('canvas'));
     cv.width = w; cv.height = h;
@@ -6386,6 +7220,7 @@ function captureCanvas(cam, w = 320, h = 240, key) {
     return cv;
 }
 const _tmCrop = document.createElement('canvas');
+const aiWho = U => (U && U.id !== VIEW.id) ? U.name + '：' : '';
 // 姿態分類（與 Teachable Machine 官方寫法相同）：estimatePose 取得姿勢與 posenetOutput，再 predict 分類
 async function tmPoseInfer(src) {
     const { pose, posenetOutput } = await TM.model.estimatePose(src);
@@ -6398,15 +7233,16 @@ async function tmPoseInfer(src) {
     });
     return { values, pose: { keypoints, score: pose ? Math.round(pose.score * 1000) / 10 : 0, imgW: src.width, imgH: src.height } };
 }
-async function tmClassify(cam) {
+async function tmClassify(cam, unitId) {
+    const U = camUnit(unitId);
     if (!TM.model) throw new UserError('還沒有載入 Teachable Machine 模型：請先用「載入 Teachable Machine 模型」積木，或按上方「AI 模型」載入');
     cam = cam === 'down' ? 'down' : 'front';
     let values, pose = null;
     if (TM.kind === 'pose') {
-        const r = await tmPoseInfer(captureCanvas(cam, YOLO_IMG_W, YOLO_IMG_H, 'tmpose'));
+        const r = await tmPoseInfer(captureCanvas(cam, YOLO_IMG_W, YOLO_IMG_H, 'tmpose', U));
         values = r.values; pose = r.pose;
     } else {
-        const src = captureCanvas(cam, 320, 240, 'tm'), S = TM.imageSize, m = Math.min(src.width, src.height);
+        const src = captureCanvas(cam, 320, 240, 'tm', U), S = TM.imageSize, m = Math.min(src.width, src.height);
         _tmCrop.width = _tmCrop.height = S;
         _tmCrop.getContext('2d').drawImage(src, (src.width - m) / 2, (src.height - m) / 2, m, m, 0, 0, S, S);
         const probs = tf.tidy(() => {
@@ -6421,9 +7257,9 @@ async function tmClassify(cam) {
     const results = Array.from(values).map((v, i) => ({ label: TM.labels[i] || ('類別' + (i + 1)), conf: Math.round(v * 1000) / 10 }));
     let top = results[0];
     results.forEach(r => { if (r.conf > top.conf) top = r; });
-    TM.last = { cam, results, top, pose, time: Prog.simTime };
-    if (pose) { pose.pose = detPose(); TM.poseByCam = { [cam]: pose }; drawYoloOverlay(cam); drawYoloOverlay(cam === 'down' ? 'front' : 'down'); }
-    (cam === 'down' ? $('feedDownAI') : $('feedFrontAI')).textContent = `🧠 ${top.label} ${top.conf.toFixed(0)}%` + (pose && pose.score < 30 ? '（沒看到人）' : '');
+    TM.last = { cam, unit: U.id, results, top, pose, time: Prog.simTime };
+    if (pose) { pose.pose = detPose(U); TM.poseByCam = { [cam]: pose }; drawYoloOverlay(cam); drawYoloOverlay(cam === 'down' ? 'front' : 'down'); }
+    (cam === 'down' ? $('feedDownAI') : $('feedFrontAI')).textContent = `🧠 ${aiWho(U)}${top.label} ${top.conf.toFixed(0)}%` + (pose && pose.score < 30 ? '（沒看到人）' : '');
     renderTMBars();
     return TM.last;
 }
@@ -6548,14 +7384,15 @@ async function yoloInfer(src) {
     }
     return { dets, imgW: W, imgH: H };
 }
-async function yoloDetect(cam, fromProgram) {
+async function yoloDetect(cam, fromProgram, unitId) {
     cam = cam === 'down' ? 'down' : 'front';
+    const U = camUnit(unitId);
     if (!YOLO.model) await yoloInfer(null);                 // 丟出「尚未載入」的錯誤
-    const res = await yoloInfer(captureCanvas(cam, YOLO_IMG_W, YOLO_IMG_H, 'yolo'));
+    const res = await yoloInfer(captureCanvas(cam, YOLO_IMG_W, YOLO_IMG_H, 'yolo', U));
     // 程式在辨識途中被停止：丟掉這次結果，不再把方框畫回鏡頭畫面
     if (fromProgram && (Prog.abort || !Prog.running)) throw new StopSignal();
-    YOLO.last = Object.assign(res, { cam, time: Prog.simTime });
-    YOLO.last.pose = detPose(); YOLO.byCam[cam] = YOLO.last;
+    YOLO.last = Object.assign(res, { cam, unit: U.id, time: Prog.simTime });
+    YOLO.last.pose = detPose(U); YOLO.byCam[cam] = YOLO.last;
     drawYoloOverlay(cam);
     renderYoloList();
     return YOLO.last;
@@ -6733,18 +7570,19 @@ async function ssdLoadCustom(url, classes, thr) {
     })();
     try { await SSD.loading; } catch (e) { aiStatus('ssdStatus', e.message, true); throw e; } finally { SSD.loading = null; }
 }
-async function ssdDetect(cam, fromProgram) {
+async function ssdDetect(cam, fromProgram, unitId) {
     cam = cam === 'down' ? 'down' : 'front';
+    const U = camUnit(unitId);
     if (!SSD.model) throw new UserError('還沒有載入 SSD 模型：請先用「載入 SSD 物件偵測模型」積木，或在「AI 模型」面板按「載入 SSD」');
-    const src = captureCanvas(cam, YOLO_IMG_W, YOLO_IMG_H, 'ssd');
+    const src = captureCanvas(cam, YOLO_IMG_W, YOLO_IMG_H, 'ssd', U);
     const t0 = performance.now();
     const preds = await SSD.model.detect(src, 20, SSD.threshold);
     const ms = Math.round(performance.now() - t0);
     if (fromProgram && (Prog.abort || !Prog.running)) throw new StopSignal();
     const dets = preds.map(p => ({ label: p.class, score: Math.round(p.score * 1000) / 10, x: Math.round(p.bbox[0]), y: Math.round(p.bbox[1]), w: Math.round(p.bbox[2]), h: Math.round(p.bbox[3]) }))
         .sort((a, b) => b.score - a.score);
-    SSD.last = { cam, dets, imgW: YOLO_IMG_W, imgH: YOLO_IMG_H, ms, time: Prog.simTime };
-    SSD.last.pose = detPose(); SSD.byCam[cam] = SSD.last;
+    SSD.last = { cam, unit: U.id, dets, imgW: YOLO_IMG_W, imgH: YOLO_IMG_H, ms, time: Prog.simTime };
+    SSD.last.pose = detPose(U); SSD.byCam[cam] = SSD.last;
     drawYoloOverlay(cam);
     renderSsdList();
     return SSD.last;
@@ -6765,11 +7603,12 @@ function renderSsdList() {
 // 偵測框只對「偵測當下」的畫面有意義：機身轉動或移動後，舊框會疊在新畫面上、位置不對。
 // 所以拍照時記下機身姿態，之後只要轉動超過 3° 或移動超過 0.12 m，就自動隱藏鏡頭上的框（偵測結果資料仍保留，積木照樣可讀）。
 const DET_HIDE = { yawDeg: 3, move: 0.12 };
-function detPose() { return { x: drone.position.x, y: drone.position.y, z: drone.position.z, yaw: drone.rotation.y }; }
+function detPose(U) { U = U || VIEW.unit(); const d = U.d; return { d, uid: U.id, x: d.position.x, y: d.position.y, z: d.position.z, yaw: d.rotation.y }; }
 function detStale(L) {
     if (!L || !L.pose) return false;
     if (L.stale) return true;
-    const p = L.pose, dy = Math.abs(Math.atan2(Math.sin(drone.rotation.y - p.yaw), Math.cos(drone.rotation.y - p.yaw))) * 180 / Math.PI;
+    if (L.pose.uid && L.pose.uid !== VIEW.id) return true;   // 別台鏡頭拍的：目前畫面不畫框
+    const p = L.pose, drone = p.d || MASTER_DRONE, dy = Math.abs(Math.atan2(Math.sin(drone.rotation.y - p.yaw), Math.cos(drone.rotation.y - p.yaw))) * 180 / Math.PI;
     const dm = Math.hypot(drone.position.x - p.x, drone.position.y - p.y, drone.position.z - p.z);
     if (dy > DET_HIDE.yawDeg || dm > DET_HIDE.move) { L.stale = true; return true; }
     return false;
@@ -6862,14 +7701,15 @@ function xyInQuadrilateral(x, y, x1, y1, x2, y2, x3, y3, x4, y4) {
 
 // 拍照存檔（收集 Teachable Machine 訓練圖片用）
 let snapCount = 0;
-function saveSnapshot(cam, prefix) {
+function saveSnapshot(cam, prefix, unitId) {
     cam = cam === 'down' ? 'down' : 'front';
+    const U = camUnit(unitId);
     if (prefix === undefined) prefix = ($('snapPrefix').value || '樣本').trim();
     const fe = cam === 'down' ? $('feedDown') : $('feedFront');
     fe.classList.remove('flash'); void fe.offsetWidth; fe.classList.add('flash');
     const [sw, sh] = (($('snapSize') && $('snapSize').value) || '640x480').split('x').map(Number);
-    const cv = captureCanvas(cam, sw, sh, 'snap');
-    const name = `${String(prefix || 'drone').replace(/[^\w一-鿿-]+/g, '_')}_${cam}_${String(++snapCount).padStart(3, '0')}.png`;
+    const cv = captureCanvas(cam, sw, sh, 'snap', U);
+    const name = `${String(prefix || 'drone').replace(/[^\w一-鿿-]+/g, '_')}_${U.master ? '' : U.id + '_'}${cam}_${String(++snapCount).padStart(3, '0')}.png`;
     cv.toBlob(blob => {
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob); a.download = name; a.click();
@@ -6918,8 +7758,12 @@ function updateHUD() {
     setText(hudEls.compassDir, String(`(${names[Math.round(hd / 45) % 8]})`));
     setText(hudEls.pitchAngle, String(Math.round(drone.currentPitch * 180 / Math.PI) + '°'));
     setText(hudEls.rollAngle, String(Math.round(drone.currentRoll * 180 / Math.PI) + '°'));
-    setText(hudEls.feedFrontInfo, String(`HDG ${String(hd).padStart(3, '0')}° · 前方 ${api.netDist('F', 'all').toFixed(2)}m`));
-    setText(hudEls.feedDownInfo, String(`ALT ${drone.baroAlt.toFixed(2)}m`));
+    // 鏡頭小畫面的文字跟著「目前鏡頭」那一台
+    const vu = VIEW.unit();
+    const vinfo = vu.master ? [hd, api.netDist('F', 'all'), drone.baroAlt]
+        : withUnit(vu, () => [Math.round(api.sensor('HEADING')) % 360, api.netDist('F', 'all'), drone.baroAlt]);
+    setText(hudEls.feedFrontInfo, String(`HDG ${String(vinfo[0]).padStart(3, '0')}° · 前方 ${vinfo[1].toFixed(2)}m`));
+    setText(hudEls.feedDownInfo, String(`ALT ${vinfo[2].toFixed(2)}m`));
 }
 
 // 鏡頭畫面顯示切換：前＋下 → 只有前 → 只有下 → 隱藏（隱藏的畫面不繪製，也省效能；AI 辨識與截圖不受影響）
@@ -6982,11 +7826,15 @@ function setupKeyboard() {
         if (isTyping(e.target) || e.metaKey || e.altKey) return;
         const k = e.key.toLowerCase();
         if (e.ctrlKey && k !== 'control') return;           // Ctrl+C 等快捷鍵交給瀏覽器／Blockly
+        // 鍵盤事件積木：記錄按著的鍵；程式有這個鍵的事件積木時，原本的功能停用
+        const kn = keyFromEvent(e);
+        if (kn) { KEYEVT.press(kn); if (KEYEVT.owns(kn)) { e.preventDefault(); return; } }
         if (k === ' ' || k === 'control' || k.startsWith('arrow')) e.preventDefault();
         // 不影響飛行的鍵：隨時可用
         if (!e.repeat && k === 'c') { cycleCameraMode(); return; }
         if (!e.repeat && k === 'm') { toggleSound(); return; }
         if (!e.repeat && k === 'v') { cycleFeeds(); return; }
+        if (!e.repeat && k === 'n') { try { VIEW.cycle(); } catch (err) { showSystemNotification(err.message); } return; }
         if (!e.repeat && (k === '1' || k === '2')) { saveSnapshot(k === '1' ? 'front' : 'down'); return; }
         if (!KB_LOCKED.includes(k)) return;
         if (Prog.running && !((EVT.manual || MANUAL.open) && (KB_MOVE.includes(k) || k === 't' || k === 'l'))) { if (!e.repeat) showSystemNotification(EVT.manual ? '手動飛行模式中，這個按鍵暫時不能用（按「停止」後可再使用）' : '🔒 程式執行中，鍵盤飛行控制已鎖定（按「停止」後可再使用）'); return; }
@@ -7003,11 +7851,12 @@ function setupKeyboard() {
         } else if (k === 'g') api.setMotor(MOTOR.state.type, (MOTOR.state.gear + 1) % 3);
     });
     window.addEventListener('keyup', e => {
+        const kn = keyFromEvent(e); if (kn) KEYEVT.release(kn);
         const k = e.key.toLowerCase();
         if (k in KEYS) KEYS[k] = false;
         if (k === 'control') e.preventDefault();
     });
-    window.addEventListener('blur', releaseKeys);
+    window.addEventListener('blur', () => { releaseKeys(); KEYEVT.releaseAll(); });
 }
 function releaseKeys() { Object.keys(KEYS).forEach(k => { KEYS[k] = false; }); }
 
@@ -7226,10 +8075,11 @@ function animate() {
     updateCamera(delta);
     updateDroneSound();
     updateHUD();
+    GHOST.update();
     if (cameraMode === CAM_FPV) {
         updateFpvCam();
         setDroneVisualsVisible(false);                   // FPV：不拍到自己的保護罩
-        PERF.renderSingle(scene, fpvCam, null);
+        PERF.renderSingle(scene, VIEW.cam('fpv'), null);
         setDroneVisualsVisible(true);
     } else PERF.renderSingle(scene, camera, null);
     renderFeeds();
@@ -7281,6 +8131,7 @@ const TRACE = (function () {
         S.runs.push(S.cur); while (S.runs.length > MAX_RUNS) { const old = S.runs.shift(); removeLine(old.id); if (S.A === old.id) S.A = null; if (S.B === old.id) S.B = null; }
         S.A = S.cur.id;
         resetLive();
+        GHOST.onBegin(S.cur);
         renderPanel();
     }
     function end() {
@@ -7290,6 +8141,7 @@ const TRACE = (function () {
         if (r.samples.length < 3) { S.runs = S.runs.filter(x => x !== r); if (S.A === r.id) S.A = null; }
         if (S.live) { scene.remove(S.live.line); S.live.line.geometry.dispose(); S.live = null; }
         S.A = r.samples.length >= 3 ? r.id : S.A;
+        GHOST.onEnd(r);
         redraw(); renderPanel();
     }
     function event(kind, text) {
@@ -7309,7 +8161,7 @@ const TRACE = (function () {
                 vx: r3(vx), vy: r3(vy), vz: r3(vz), sp: r3(Math.hypot(vx, vy, vz)),
                 pitch: Math.round(drone.currentPitch * 1800 / Math.PI) / 10, roll: Math.round(drone.currentRoll * 1800 / Math.PI) / 10,
                 thr: r3(drone.input.throttle || 0), sx: r3(FC.stickX || 0), sy: r3(FC.stickY || 0), syaw: r3(FC.stickYaw || 0), sz: r3(FC.stickZ || 0),
-                ctl: u.out ? 'out' : 'program', task: task ? String(task.name || '') : '', ev: (r.unitPending[u.id] || []).join('|') });
+                ctl: u.out ? 'out' : 'program', task: task ? String(task.name || '') : '', ev: (r.unitPending[u.id] || []).join('|'), cam: VIEW.id });
             r.unitPending[u.id] = [];
         });
     }
@@ -7331,7 +8183,7 @@ const TRACE = (function () {
             pitch: Math.round(drone.currentPitch * 1800 / Math.PI) / 10, roll: Math.round(drone.currentRoll * 1800 / Math.PI) / 10,
             thr: r3(drone.input.throttle || 0),
             sx: r3(FC.stickX || 0), sy: r3(FC.stickY || 0), syaw: r3(FC.stickYaw || 0), sz: r3(FC.stickZ || 0),
-            ctl: control(), task: task ? String(task.name || '') : '', ev: r.pendingEv.join('|')
+            ctl: control(), task: task ? String(task.name || '') : '', ev: r.pendingEv.join('|'), cam: VIEW.id
         });
         r.pendingEv = [];
         if (Units.list.length && r.unitRows.length < MAX_SAMPLES * 3) sampleUnits(r);
@@ -7487,13 +8339,13 @@ const TRACE = (function () {
         return out;
     }
     // ---------- CSV ----------
-    const COLS = ['run_id', 'run_type', 'scene', 'drone_id', 't', 'x', 'y', 'alt', 'heading', 'vx', 'vy', 'vz', 'speed', 'pitch', 'roll', 'throttle', 'stick_roll', 'stick_pitch', 'stick_yaw', 'stick_throttle', 'control', 'task', 'event'];
+    const COLS = ['run_id', 'run_type', 'scene', 'drone_id', 't', 'x', 'y', 'alt', 'heading', 'vx', 'vy', 'vz', 'speed', 'pitch', 'roll', 'throttle', 'stick_roll', 'stick_pitch', 'stick_yaw', 'stick_throttle', 'control', 'task', 'event', 'cam'];
     const esc = v => { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     function csvOf(runs) {
         const lines = [COLS.join(',')];
-        const row = (r, uid, p) => [r.id, r.type, r.scene, uid, p.t, p.x, p.y, p.alt, p.hd, p.vx, p.vy, p.vz, p.sp, p.pitch, p.roll, p.thr, p.sx, p.sy, p.syaw, p.sz, p.ctl, p.task, p.ev].map(esc).join(',');
+        const row = (r, uid, p) => [r.id, r.type, r.scene, uid, p.t, p.x, p.y, p.alt, p.hd, p.vx, p.vy, p.vz, p.sp, p.pitch, p.roll, p.thr, p.sx, p.sy, p.syaw, p.sz, p.ctl, p.task, p.ev, p.cam || 'main'].map(esc).join(',');
         runs.forEach(r => { r.samples.forEach(p => lines.push(row(r, 'main', p))); (r.unitRows || []).forEach(p => lines.push(row(r, p.uid, p))); });
-        if (false) runs.forEach(r => r.samples.forEach(p => lines.push([r.id, r.type, r.scene, p.t, p.x, p.y, p.alt, p.hd, p.vx, p.vy, p.vz, p.sp, p.pitch, p.roll, p.thr, p.sx, p.sy, p.syaw, p.sz, p.ctl, p.task, p.ev].map(esc).join(','))));
+        if (false) runs.forEach(r => r.samples.forEach(p => lines.push([r.id, r.type, r.scene, p.t, p.x, p.y, p.alt, p.hd, p.vx, p.vy, p.vz, p.sp, p.pitch, p.roll, p.thr, p.sx, p.sy, p.syaw, p.sz, p.ctl, p.task, p.ev, p.cam || 'main'].map(esc).join(','))));
         return '﻿' + lines.join('\n') + '\n';   // BOM：Excel 打開中文不會亂碼
     }
     function segCsv(run) {
@@ -7508,7 +8360,17 @@ const TRACE = (function () {
     const stamp = d => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}${String(d.getSeconds()).padStart(2, '0')}`;
     // ---------- 面板 ----------
     const $t = id => document.getElementById(id);
-    function runTitle(r) { return `#${r.id} ${r.type === 'program' ? '程式' : '手飛'} ${r.started.toLocaleTimeString()}${r === S.cur ? '（記錄中）' : ''}`; }
+    function runTitle(r) { return r.type === 'import' ? `#${r.id} 匯入：${r.label}` : `#${r.id} ${r.type === 'program' ? '程式' : '手飛'} ${r.started.toLocaleTimeString()}${r === S.cur ? '（記錄中）' : ''}`; }
+    // 專案檔帶來的紀錄（鬼影用）：只有位置、姿態與速度
+    function addPacked(G) {
+        if (!G || !Array.isArray(G.s) || G.s.length < 3) return false;
+        S.seq++;
+        const r = { id: S.seq, type: 'import', label: String(G.label || '紀錄').slice(0, 40), scene: G.scene || '', started: new Date(), t0: 0, events: Array.isArray(G.events) ? G.events : [], pendingEv: [], unitRows: [], unitPending: {},
+            samples: G.s.map(a => ({ t: +a[0], x: +a[1], y: +a[2], alt: +a[3], hd: +a[4], pitch: +a[5] || 0, roll: +a[6] || 0, sp: +a[7] || 0, vx: 0, vy: 0, vz: 0, thr: 0, sx: 0, sy: 0, syaw: 0, sz: 0, ctl: 'program', task: '', ev: '', cam: 'main' })) };
+        S.runs.push(r); while (S.runs.length > MAX_RUNS) { const old = S.runs.shift(); removeLine(old.id); }
+        S.A = r.id; redraw(); renderPanel();
+        return true;
+    }
     function renderPanel() {
         const P = $t('tracePanel'); if (!P || P.hidden) return;
         const list = $t('trList');
@@ -7587,9 +8449,15 @@ const TRACE = (function () {
         $t('trCsvSeg').addEventListener('click', () => { const A = S.runs.find(r => r.id === S.A); if (!A) return showSystemNotification('請先選一筆紀錄（A）'); download(`flight_${A.id}_${stamp(A.started)}_segments.csv`, segCsv(A)); });
         $t('trCsvAll').addEventListener('click', () => { const rs = S.runs.filter(r => r !== S.cur); if (!rs.length) return showSystemNotification('還沒有完成的紀錄'); download(`flight_all_${stamp(new Date())}.csv`, csvOf(rs)); });
         $t('trClear').addEventListener('click', () => { if (!confirm('清除所有軌跡紀錄？')) return; Array.from(S.lines.keys()).forEach(removeLine); S.runs = S.runs.filter(r => r === S.cur); S.A = S.cur ? S.cur.id : null; S.B = null; renderPanel(); });
+        $t('trGhost').addEventListener('click', () => {
+            const A = S.runs.find(r => r.id === S.A);
+            if (!A || A === S.cur || A.samples.length < 3) return showSystemNotification('請先選一筆完成的紀錄（A）');
+            try { if (Prog.running && S.cur) GHOST.play(A); else GHOST.arm(A); } catch (e) { showSystemNotification(e.message); }
+        });
+        $t('trGhostStop').addEventListener('click', () => GHOST.stop());
         setInterval(() => { if (S.cur && !$t('tracePanel').hidden) renderPanel(); }, 1500);
     }
-    return { begin, end, event, unitEvent, step, bind, renderPanel, redraw, setShow, get show() { return S.show; }, get cur() { return S.cur; }, _s: S, summary, segmentsOf, csvOf };
+    return { begin, end, event, unitEvent, step, bind, renderPanel, redraw, setShow, addPacked, title: runTitle, runs: () => S.runs, selected: () => S.runs.find(r => r.id === S.A) || null, get show() { return S.show; }, get cur() { return S.cur; }, _s: S, summary, segmentsOf, csvOf };
 })();
 
 // ---- 球場畫面全螢幕：按鈕、積木都可以切換；按 Esc 還原 ----
@@ -7692,14 +8560,8 @@ function bindUIEvents() {
     document.addEventListener('webkitfullscreenchange', fullscreenUI);
     $('btnReset').addEventListener('click', resetGame);
     $('chkBaro').addEventListener('change', e => { BARO.noise = e.target.checked; log(BARO.noise ? '氣壓計誤差：開啟（定高會有數公分的飄動）' : '氣壓計誤差：關閉', 'info'); });
-    $('btnExport').addEventListener('click', () => {
-        const data = JSON.stringify(Blockly.serialization.workspaces.save(ws), null, 1);
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
-        a.download = 'drone_program.json';
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    });
+    $('btnExport').addEventListener('click', () => PROJECT.openDialog());
+    PROJECT.bind();
     $('btnFeeds').addEventListener('click', cycleFeeds);
     try { feedMode = Math.min(3, Math.max(0, parseInt(localStorage.getItem('droneFeeds.v1') || '0', 10) || 0)); } catch (e) { }
     applyFeedMode();
@@ -7760,12 +8622,7 @@ function bindUIEvents() {
     $('fileImport').addEventListener('change', e => {
         const file = e.target.files[0];
         if (!file) return;
-        file.text().then(t => {
-            ws.clear();
-            Blockly.serialization.workspaces.load(JSON.parse(t), ws);
-            scrollToTopLeft();
-            log(`已開啟：${file.name}`, 'info');
-        }).catch(err => log('✖ 無法讀取檔案：' + err.message, 'err'));
+        file.text().then(t => PROJECT.apply(JSON.parse(t), file.name)).catch(err => log('✖ 無法開啟檔案：' + err.message, 'err'));
         e.target.value = '';
     });
 }
@@ -7793,6 +8650,7 @@ window.addEventListener('load', function () {
     log('歡迎！把積木接在「▶ 按下執行程式時」下面，再按「執行程式」。', 'info');
     log('場地座標：X 西→東（-1.5～1.5）、Y 南→北（-3～3）。航向 0° 朝北，順時針增加。', 'dim');
     animate();
+    setTimeout(() => PROJECT.fromHash(), 300);   // 分享連結：網址 #project=…
 });
 
 // 測試用：不經畫面直接推進模擬（例：__sim.advance(2) 推進 2 秒）
