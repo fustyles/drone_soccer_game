@@ -348,6 +348,24 @@
             transition: opacity .25s, transform .25s; white-space: nowrap; max-width: 90%; overflow: hidden; text-overflow: ellipsis;
         }
         #notify.show { opacity: 1; transform: translate(-50%, 0); }
+        #notify.md { white-space: normal; text-align: left; font-weight: 500; font-size: 13px; line-height: 1.55; color: #4a1030; width: max-content; max-width: min(560px, 86%); max-height: 62%; overflow: hidden; padding: 9px 16px; }
+        .md > :first-child { margin-top: 0; } .md > :last-child { margin-bottom: 0; }
+        .md p { margin: 0 0 4px; } .md h1, .md h2, .md h3, .md h4, .md h5, .md h6 { margin: 4px 0 3px; font-size: 1.08em; font-weight: 800; }
+        .md h1 { font-size: 1.22em; } .md h2 { font-size: 1.14em; }
+        .md ul, .md ol { margin: 2px 0 4px; padding-left: 1.4em; } .md ul { list-style: disc outside; } .md ol { list-style: decimal outside; } .md li { margin: 1px 0; display: list-item; }
+        .md code { font-family: ui-monospace, Consolas, Menlo, monospace; background: rgba(157, 23, 77, .09); padding: 0 4px; border-radius: 4px; font-size: .92em; }
+        .md pre { background: rgba(157, 23, 77, .07); padding: 5px 8px; border-radius: 6px; white-space: pre-wrap; margin: 3px 0; }
+        .md pre code { background: none; padding: 0; }
+        .md blockquote { margin: 3px 0; padding-left: 8px; border-left: 3px solid rgba(225, 29, 116, .45); opacity: .9; }
+        .md hr { border: 0; border-top: 1px solid rgba(157, 23, 77, .25); margin: 5px 0; }
+        .md table { border-collapse: collapse; margin: 3px 0; } .md th, .md td { border: 1px solid rgba(157, 23, 77, .25); padding: 1px 7px; text-align: left; } .md th { font-weight: 800; }
+        .md a { color: inherit; text-decoration: underline; }
+        #logBox .mdline { display: flex; gap: .45em; align-items: flex-start; }
+        #logBox .mdline > .pre { white-space: nowrap; flex: none; }
+        #logBox .mdline > .md { flex: 1; min-width: 0; }
+        #logBox .md code, #logBox .md pre, #fsLog .md code, #fsLog .md pre { background: rgba(255, 255, 255, .12); }
+        #logBox .md th, #logBox .md td, #fsLog .md th, #fsLog .md td { border-color: rgba(255, 255, 255, .25); }
+        #fsLog div.md { text-align: left; }
         #imgDialog { position: fixed; inset: 0; z-index: 9100; display: flex; align-items: center; justify-content: center; background: rgba(45, 15, 34, .45); }
         #imgDialog[hidden] { display: none; }
         #projDialog { position: fixed; inset: 0; z-index: 9100; display: flex; align-items: center; justify-content: center; background: rgba(15, 23, 42, .45); }
@@ -4404,7 +4422,7 @@ const api = {
         }
         return 0;
     },
-    say(text) { if (Prog.abort) throw new StopSignal(); const s = String(text); log('💬 ' + s, 'info'); showSystemNotification(s); },
+    say(text) { if (Prog.abort) throw new StopSignal(); const s = String(text).replace(/\\n/g, '\n'); log('💬 ', 'info', { md: s }); showSystemNotification(s, false, { md: true }); },
 
     // ---------- 到護網的距離 ----------
     // 沿機身某方向（水平，不受俯仰翻滾影響）還能移動多遠才會碰到：
@@ -6113,17 +6131,19 @@ const EXAMPLES = {
             V(LX('降落', 'land'), [B('drone_land')], 24, 570)
         ] } };
     } },
-    geminiEye: { name: L('32. Gemini 視覺分析：問 Gemini 鏡頭前有幾個人（需要 API 金鑰）'), outdoor: 'beach', indoor: 'basic', prog: () => {
+    geminiEye: { name: L('32. Gemini 視覺分析：問 Gemini 鏡頭前有幾個人、站在哪裡（需要 API 金鑰）'), outdoor: 'beach', indoor: 'basic', prog: () => {
         const main = chain([B('program_start', { UNIT: 'main' }),
             B('set_start', {}, { X: 0, Y: -2, H: 0 }),
             B('image_builtin', { PIC: 'frans', COLLIDE: 'no' }, { NAME: L('男士'), X: -0.4, Y: 0.5, Z: 0, W: 0, H: 1.75, T: 0.01, HDG: 180 }),
-            B('image_builtin', { PIC: 'frans', COLLIDE: 'no' }, { NAME: L('男士2'), X: 0.5, Y: 0.8, Z: 0, W: 0, H: 1.75, T: 0.01, HDG: 180 }),
+            B('image_builtin', { PIC: 'woman', COLLIDE: 'no' }, { NAME: L('女士'), X: 0.5, Y: 0.8, Z: 0, W: 0, H: 1.65, T: 0.01, HDG: 180 }),
             B('gemini_setup', { MODEL: 'gemini-3.6-flash', TEMP: '0.4' }, { KEY: '', TOKENS: 300, ROLE: L('你是無人機的眼睛，請用繁體中文簡短回答。') }),
             B('drone_takeoff', {}, { H: 1.2 }),
             B('gemini_vision', { UNIT: 'main', CAM: 'front' }, { TEXT: L('畫面中有幾個人？只回答阿拉伯數字') }),
             B('drone_say', {}, { TEXT: Object.assign(B('text_join', {}, { ADD0: L('我看到 '), ADD1: B('gemini_reply'), ADD2: L(' 個人') }), { extraState: { itemCount: 3 } }) }),
-            B('gemini_chat', {}, { TEXT: L('他們站在哪裡？用一句話說明') }),
+            B('drone_hover', {}, { SEC: 3 }),
+            B('gemini_vision', { UNIT: 'main', CAM: 'front' }, { TEXT: L('他們站在哪裡？') }),
             B('drone_say', {}, { TEXT: B('gemini_reply') }),
+            B('drone_hover', {}, { SEC: 8 }),
             B('drone_land')
         ]);
         main.x = 24; main.y = 24;
@@ -6524,7 +6544,7 @@ const GEMINI = {
     },
     finish(r, msg) {
         if (Prog.abort) throw new StopSignal();
-        if (r.ok) { this.history.push(msg, { role: 'model', parts: [{ text: r.text }] }); this.last = r.text; log('✨ Gemini：' + r.text, 'ok'); }
+        if (r.ok) { this.history.push(msg, { role: 'model', parts: [{ text: r.text }] }); this.last = r.text; log(LX('✨ Gemini：', '✨ Gemini: '), 'ok', { md: r.text }); }
         else { this.last = L('（錯誤）') + r.text; log('✖ ' + r.text, 'err'); }
         return this.last;
     }
@@ -6950,19 +6970,89 @@ function setRunUI(on) {
 }
 
 const logBox = document.getElementById('logBox');
-function log(msg, kind) {
+// ------------------------------------------------------------
+// Markdown：「顯示訊息」與 Gemini 回覆支援換行、粗體、清單、標題、程式碼、表格等常見格式
+//   先跳脫 HTML 再轉換，避免訊息內容被當成網頁程式碼執行
+// ------------------------------------------------------------
+const MD = {
+    esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); },
+    // 有換行或常見的 Markdown 記號時，才用多行格式顯示
+    needs(s) { return /\n|\*\*|__|`|~~|^\s{0,3}(#{1,6}\s|[-*+]\s|\d+[.)]\s|>|\|)|\[[^\]]+\]\(https?:/m.test(String(s)); },
+    inline(s) {
+        const keep = [];
+        let h = MD.esc(s).replace(/`([^`]+)`/g, (m, c) => { keep.push('<code>' + c + '</code>'); return '\u0000' + (keep.length - 1) + '\u0000'; });
+        h = h.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, t, u) => { keep.push(`<a href="${u}" target="_blank" rel="noopener">${t}</a>`); return '\u0000' + (keep.length - 1) + '\u0000'; });
+        h = h.replace(/\*\*\*(.+?)\*\*\*/g, '<b><i>$1</i></b>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/__(.+?)__/g, '<b>$1</b>')
+            .replace(/(^|[^*\w])\*(?!\s)(.+?)\*(?!\w)/g, '$1<i>$2</i>').replace(/(^|[^\w])_(?!\s)(.+?)_(?!\w)/g, '$1<i>$2</i>')
+            .replace(/~~(.+?)~~/g, '<s>$1</s>');
+        return h.replace(/\u0000(\d+)\u0000/g, (m, i) => keep[+i]);
+    },
+    render(src) {
+        const lines = String(src).replace(/\r\n?/g, '\n').split('\n'), out = [];
+        const isTableSep = l => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l) && l.includes('-');
+        const cells = l => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => MD.inline(c.trim()));
+        let i = 0, para = [];
+        const flush = () => { if (para.length) { out.push('<p>' + para.map(MD.inline).join('<br>') + '</p>'); para = []; } };
+        while (i < lines.length) {
+            const l = lines[i];
+            let m;
+            if (/^\s*```/.test(l)) {
+                flush(); const code = []; i++;
+                while (i < lines.length && !/^\s*```/.test(lines[i])) code.push(lines[i++]);
+                i++; out.push('<pre><code>' + MD.esc(code.join('\n')) + '</code></pre>'); continue;
+            }
+            if (!l.trim()) { flush(); i++; continue; }
+            if ((m = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(l))) { flush(); out.push(`<h${m[1].length}>${MD.inline(m[2])}</h${m[1].length}>`); i++; continue; }
+            if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(l)) { flush(); out.push('<hr>'); i++; continue; }
+            if (l.includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+                flush(); const head = cells(l); i += 2; const rows = [];
+                while (i < lines.length && lines[i].includes('|') && lines[i].trim()) rows.push(cells(lines[i++]));
+                out.push('<table><tr>' + head.map(c => '<th>' + c + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</table>');
+                continue;
+            }
+            if (/^\s{0,3}>/.test(l)) {
+                flush(); const q = [];
+                while (i < lines.length && /^\s{0,3}>/.test(lines[i])) q.push(lines[i++].replace(/^\s{0,3}>\s?/, ''));
+                out.push('<blockquote>' + MD.render(q.join('\n')) + '</blockquote>'); continue;
+            }
+            if (/^\s*([-*+]|\d+[.)])\s+/.test(l)) {
+                flush(); const ordered = /^\s*\d/.test(l), tag = ordered ? 'ol' : 'ul';
+                const start = ordered ? parseInt(l, 10) : 1, items = [];
+                while (i < lines.length && (m = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(lines[i]))) {
+                    const lvl = Math.min(4, Math.floor(m[1].replace(/\t/g, '    ').length / 2));
+                    items.push(`<li${lvl ? ` style="margin-left:${lvl * 1.1}em${/\d/.test(m[2]) === ordered ? '' : ';list-style-type:' + (/\d/.test(m[2]) ? 'decimal' : 'disc')}"` : ''}>${MD.inline(m[3])}</li>`);
+                    i++;
+                    while (i < lines.length && lines[i].trim() && /^\s{2,}\S/.test(lines[i]) && !/^\s*([-*+]|\d+[.)])\s+/.test(lines[i])) items[items.length - 1] = items[items.length - 1].replace(/<\/li>$/, '<br>' + MD.inline(lines[i++].trim()) + '</li>');
+                }
+                out.push(`<${tag}${ordered && start !== 1 ? ` start="${start}"` : ''}>` + items.join('') + `</${tag}>`); continue;
+            }
+            para.push(l); i++;
+        }
+        flush();
+        return out.join('');
+    }
+};
+
+// opts.md：要用 Markdown 顯示的內文（msg 是前面的標頭，例如「💬 」）
+function log(msg, kind, opts) {
+    const md = opts && opts.md != null ? String(opts.md) : null;
     if (!isMasterCtx() && !msg.startsWith(`[${curUnit().name}]`) && !/^[💥🚫]/.test(msg)) msg = `[${curUnit().name}] ` + msg;
     const d = document.createElement('div');
     const t = Prog.simTime.toFixed(1).padStart(6, ' ');
-    d.textContent = `[${t}s] ${msg}`;
-    if (kind) d.className = kind;
+    if (md != null && MD.needs(md)) {
+        d.className = 'mdline';
+        d.innerHTML = '<span class="pre">' + MD.esc(`[${t}s] ${msg}`.replace(/\s+$/, '')) + '</span><div class="md">' + MD.render(md) + '</div>';
+    } else d.textContent = `[${t}s] ${msg}${md != null ? md : ''}`;
+    if (kind) d.classList.add(kind);
     logBox.appendChild(d);
     while (logBox.childNodes.length > 300) logBox.removeChild(logBox.firstChild);
     logBox.scrollTop = logBox.scrollHeight;
     // 全螢幕時積木區與訊息區看不到：在球場左下角顯示最近幾則訊息
     const fl = document.getElementById('fsLog');
     if (fl && kind !== 'dim') {
-        const e = document.createElement('div'); e.textContent = msg; if (kind) e.className = kind;
+        const e = document.createElement('div');
+        if (md != null && MD.needs(md)) { e.className = 'md'; e.innerHTML = MD.esc(msg) + MD.render(md); } else e.textContent = msg + (md != null ? md : '');
+        if (kind) e.classList.add(kind);
         fl.appendChild(e); while (fl.childNodes.length > 4) fl.removeChild(fl.firstChild);
     }
 }
@@ -7805,13 +7895,16 @@ function showFailDialog(f) {
 function hideFailDialog() { const d = $('failDialog'); if (d) d.hidden = true; }
 
 let notifyTimer = null;
-function showSystemNotification(text, force) {
+// opts.md：用 Markdown 多行格式顯示，並依字數延長顯示時間（至少 4 秒、最多 15 秒）
+function showSystemNotification(text, force, opts) {
     if (!force && !isMasterCtx()) return;   // 副機的一般提示不搶主畫面（只寫在訊息區）
-    const n = $('notify');
-    n.textContent = text;
+    const n = $('notify'), s = String(text), md = !!(opts && opts.md && MD.needs(s));
+    n.classList.toggle('md', md);
+    if (md) n.innerHTML = MD.render(s); else n.textContent = s;
     n.classList.add('show');
     clearTimeout(notifyTimer);
-    notifyTimer = setTimeout(() => n.classList.remove('show'), 1800);
+    const ms = opts && opts.md ? Math.max(4000, Math.min(15000, 2500 + s.length * 100)) : 1800;
+    notifyTimer = setTimeout(() => n.classList.remove('show'), ms);
 }
 
 // ============================================================

@@ -394,7 +394,8 @@ Programs can also call `SceneManager.setOutdoor(id)` and `SceneManager.setIndoor
 - "AI Gemini" category (listed after AI TM): `✨ Gemini settings` (API key, model, max output tokens, temperature, assistant role), `✨ Ask Gemini` (chat, remembers context), `✨ Gemini vision (which drone) (front / down) image prompt`, `Gemini reply`, `✨ Clear Gemini chat history`.
 - Rewritten from the original Gemini blocks: the program now waits for the reply and puts it in "Gemini reply", so no callback hat block is needed. It calls `generativelanguage.googleapis.com` directly from the browser.
 - The API key is like a password; it is removed by default when saving or sharing. On errors, "Gemini reply" starts with "(Error)" and the log explains why.
-- Example 32: vision analysis to count people, then a follow-up question about where they stand.
+- Example 32: a man and a woman stand on the field; vision analysis counts the people, a second vision analysis asks "Where are they standing?", and the drone hovers 8 s after showing the reply before landing.
+- "Say" supports line breaks (type `\n` in the text) and Markdown (bold, italic, headings, lists, code, tables, quotes), so AI replies are shown formatted; multi-line messages appear as a card above the field for 4–15 s depending on length.
 
 ## Ghost replay
 

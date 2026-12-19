@@ -4,11 +4,8 @@
 
 ## 開始玩
 
-線上：
-- 開啟中文版遊戲https://fustyles.github.io/drone_soccer_game/Blockly/index.html
-- 開啟英文版遊戲https://fustyles.github.io/drone_soccer_game/Blockly/index.html?lang=en
-  
-離線：下載整個資料夾，用瀏覽器開啟 `index.html`。每個版本資料夾內附 `lib/three`（3D 引擎），沒有網路也能玩；只拿單一 html 檔時會自動改從網路載入 3D 引擎
+* 線上：開啟遊戲https://fustyles.github.io/drone_soccer_game/Blockly/index.html
+* 離線：下載整個資料夾，用瀏覽器開啟 `index.html`。每個版本資料夾內附 `lib/three`（3D 引擎），沒有網路也能玩；只拿單一 html 檔時會自動改從網路載入 3D 引擎
 
 ## 多語系（繁體中文／English）
 
@@ -396,7 +393,8 @@ DroneScenes.registerIndoor({
 - 「AI Gemini」分類（排在 AI TM 之後）：`✨ Gemini 設定`（金鑰、模型、最大輸出字數、溫度、助手行為）、`✨ 問 Gemini`（對話，會記住上下文）、`✨ Gemini 視覺分析 （哪一台）的（前／下）畫面 提示`、`Gemini 回應`、`✨ 清除 Gemini 對話紀錄`。
 - 參考原本的 Gemini 積木改寫：改成「等回覆後才往下」，回覆放在「Gemini 回應」，不需要回呼帽子積木。直接從瀏覽器呼叫 `generativelanguage.googleapis.com`。
 - 金鑰等同密碼；存檔分享時預設移除。出錯時「Gemini 回應」以「（錯誤）」開頭，訊息區有原因。
-- 範例 32：視覺分析數人數，再接著問位置。
+- 範例 32：場上一男一女；視覺分析數人數，再做一次視覺分析問「他們站在哪裡？」，顯示回覆後懸停 8 秒再降落。
+- 「顯示訊息」支援換行（文字裡打 `\n`）與 Markdown（粗體、斜體、標題、清單、程式碼、表格、引言），AI 回覆會照格式顯示；多行訊息在球場上方以卡片顯示 4～15 秒（依字數）。
 
 ## 鬼影重播
 
