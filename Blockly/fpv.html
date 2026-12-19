@@ -51,7 +51,7 @@
         .prow input[type=range] { flex: 1; }
         .pbtns { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
         .muted { color: #9f7a8c; font-size: 11px; line-height: 1.5; }
-        #edHint { left: 50%; transform: translateX(-50%); bottom: 8px; padding: 5px 12px; font-size: 12px; color: #831843; white-space: nowrap; }
+        #edHint { left: 50%; transform: translateX(-50%); bottom: 8px; padding: 5px 12px; font-size: 12px; color: #831843; width: max-content; max-width: calc(100% - 500px); text-align: center; line-height: 1.6; }
         /* 飛行模式 HUD */
         .hud { position: absolute; z-index: 9; pointer-events: none; }
         #timerBox { top: 10px; left: 50%; transform: translateX(-50%); text-align: center; background: rgba(15, 23, 42, .72); color: #fff; border-radius: 14px; padding: 6px 18px 8px; min-width: 240px; border: 1px solid rgba(244, 114, 182, .6); }
@@ -116,7 +116,7 @@
         <div id="flash"></div>
         <div id="palette" class="panel"></div>
         <div id="props" class="panel"></div>
-        <div id="edHint" class="panel">拖曳物件移動　方向鍵微調　<kbd>Q</kbd>/<kbd>E</kbd> 旋轉　<kbd>PgUp</kbd>/<kbd>PgDn</kbd> 升降　<kbd>Del</kbd> 刪除　<kbd>Ctrl</kbd>+<kbd>D</kbd> 複製　<kbd>Ctrl</kbd>+<kbd>Z</kbd> 復原　右鍵拖曳／滾輪：轉動與縮放視角</div>
+        <div id="edHint" class="panel">選取後拖曳小圖標：<b style="color:#2563eb">↕</b> 拉高 <b style="color:#16a34a">⤢</b> 拉大 <b style="color:#db2777">⟳</b> 旋轉　拖曳物件移動　方向鍵微調　<kbd>Q</kbd>/<kbd>E</kbd> 旋轉　<kbd>PgUp</kbd>/<kbd>PgDn</kbd> 升降　<kbd>Del</kbd> 刪除　<kbd>Ctrl</kbd>+<kbd>D</kbd> 複製　<kbd>Ctrl</kbd>+<kbd>Z</kbd> 復原　右鍵拖曳／滾輪：轉動與縮放視角</div>
 
         <div id="timerBox" class="hud"><div id="timer">00:00.00</div><div id="timerState">待命：按 T 起飛，一離地就開始計時</div><div id="gateInfo"></div></div>
         <div id="tele" class="hud"></div>
@@ -166,6 +166,7 @@
             <b>設計場景</b>
             <ul>
                 <li>點左邊的物件加入場景；點選場上物件後可拖曳移動，右邊可改位置、大小、顏色、是否碰撞。</li>
+                <li>選取物件後旁邊會出現三個小圖標：藍色 ↕ 往上拖＝拉高（離地高度）、綠色 ⤢ 往外拖＝等比例拉大（往內拖縮小）、粉紅 ⟳ 沿著虛線圓圈拖＝旋轉（每 5°，按住 Shift 每 15°）。</li>
                 <li>「關卡門」類的物件會依「關卡序號」排出穿越順序；飛行時按順序通過才算數。</li>
                 <li>場上一定有一個「起飛地標」與一個「降落地標」：起飛地標放在哪，無人機就從哪裡出發（機頭朝向＝地標朝向）。</li>
                 <li>山丘會改變地形高度；其他物件會自動放在地面（或山丘）上，「離地高度」是離開地面的距離。</li>
@@ -174,7 +175,7 @@
             <b>飛行</b>
             <ul>
                 <li>按「🚁 開始飛行」，無人機停在起飛地標上。<kbd>T</kbd> 起飛（或直接按 <kbd>W</kbd> 推油門），<kbd>L</kbd> 自動降落。</li>
-                <li><b>一離地就開始計時，一降落就停止計時</b>；降落在降落地標上、而且依序通過所有關卡＝完賽，會記錄最佳成績。</li>
+                <li><b>一離地就開始計時，降落在降落地標上才停止計時</b>；降落在別的地方（包括水池）計時繼續，可以再起飛飛到降落地標。依序通過所有關卡、降落在降落地標上＝完賽，會記錄最佳成績。</li>
                 <li>無人機足球的設定整套沿用：有刷／無刷馬達（<kbd>B</kbd>）、低／中／高速檔（<kbd>G</kbd>）、慣性、空氣阻力、定高。</li>
                 <li><kbd>C</kbd> 切換視角（跟隨、FPV 第一人稱、高空、自由），<kbd>V</kbd> 開關右上角的前鏡頭小畫面。</li>
                 <li>場地沒有籠子，但有限高與限遠（⚙ 設定）；撞到物件會反彈並記錄碰撞。</li>
@@ -1717,13 +1718,26 @@ function runStep(dt) {
         if (!drone.support && agl > 0.06) { RUN.airT += dt; if (RUN.airT > 0.08) startRun(); } else RUN.airT = 0;
     } else if (RUN.phase === 'air') {
         RUN.elapsed = RUN.simTime - RUN.t0;
-        if (grounded) { RUN.groundT += dt; if (RUN.groundT > 0.35) endRun(); } else RUN.groundT = 0;
+        // 降落在降落地標上才停止計時；降落在別的地方：記錄「中途落地」，計時繼續，可以再起飛
+        if (grounded) {
+            RUN.groundT += dt; RUN.reairT = 0;
+            if (RUN.groundT > 0.35 && !RUN.down) {
+                if (onFinishPad()) { endRun(); return; }
+                RUN.down = true; RUN.touchdowns++;
+                const pond = inPondNow();
+                RUN.event('touchdown', pond ? L('水池') : '');
+                toast(pond ? L('💦 掉進水池！計時繼續：請再起飛，降落在降落地標上') : L('⚠ 不在降落地標上，計時繼續：請再起飛，降落在降落地標上'));
+            }
+        } else {
+            RUN.groundT = 0;
+            if (RUN.down && !drone.support && agl > 0.06) { RUN.reairT += dt; if (RUN.reairT > 0.08) { RUN.down = false; RUN.event('retakeoff', ''); } }
+        }
         gateStep();
         TRACE.tick(dt);
     }
 }
 function startRun() {
-    RUN.phase = 'air'; RUN.t0 = RUN.simTime; RUN.elapsed = 0; RUN.groundT = 0;
+    RUN.phase = 'air'; RUN.t0 = RUN.simTime; RUN.elapsed = 0; RUN.groundT = 0; RUN.down = false; RUN.touchdowns = 0; RUN.reairT = 0;
     RUN.nextGate = 1; RUN.passed = []; RUN.wrong = 0; RUN.collisions0 = COLL.count;
     gatePrev.clear();
     RUN.cur = TRACE.begin();
@@ -1732,15 +1746,19 @@ function startRun() {
     updateGateLabels();
     toast(L('⏱ 起飛！開始計時'));
 }
+// 無人機停在降落地標上（中心在地標範圍內、高度貼著地標）
+function onFinishPad() {
+    const f = finishItem(), fp = toField(drone.position.x, drone.position.z), l = rotLocal(fp.x - f.x, fp.y - f.y, f.hdg);
+    return Math.abs(l[0]) <= f.p.size / 2 && Math.abs(l[1]) <= f.p.size / 2 && Math.abs(drone.position.y - DRONE_R - (groundH(f.x, f.y) + (+f.z || 0))) < 0.1;
+}
+function inPondNow() { const fp = toField(drone.position.x, drone.position.z); return [...objs.values()].some(o => o.pond && Math.hypot(fp.x - o.it.x, fp.y - o.it.y) < o.pond); }
 function endRun(aborted) {
     if (!RUN.cur) { RUN.phase = 'ground'; return; }
     RUN.elapsed = RUN.simTime - RUN.t0;
-    const f = finishItem(), fp = toField(drone.position.x, drone.position.z);
-    const onPad = !aborted && Math.abs(rotLocal(fp.x - f.x, fp.y - f.y, f.hdg)[0]) <= f.p.size / 2 && Math.abs(rotLocal(fp.x - f.x, fp.y - f.y, f.hdg)[1]) <= f.p.size / 2 && Math.abs(drone.position.y - DRONE_R - (groundH(f.x, f.y) + (+f.z || 0))) < 0.1;
-    const inPond = !aborted && [...objs.values()].some(o => o.pond && Math.hypot(fp.x - o.it.x, fp.y - o.it.y) < o.pond);
+    const onPad = !aborted && onFinishPad(), inPond = false;
     const total = totalGates(), inOrder = RUN.nextGate - 1;
-    const res = { time: r2(RUN.elapsed), gates: inOrder, total, wrong: RUN.wrong, collisions: COLL.count - RUN.collisions0, onPad, inPond, aborted: !!aborted };
-    res.finished = !aborted && onPad && inOrder === total && !inPond;
+    const res = { time: r2(RUN.elapsed), gates: inOrder, total, wrong: RUN.wrong, collisions: COLL.count - RUN.collisions0, touchdowns: RUN.touchdowns || 0, onPad, inPond, aborted: !!aborted };
+    res.finished = !aborted && onPad && inOrder === total;
     RUN.event(aborted ? 'reset' : 'landing', aborted ? '' : onPad ? L('降落地標') : inPond ? L('水池') : '');
     TRACE.end(res);
     RUN.phase = 'done';
@@ -1761,6 +1779,7 @@ function showResult(res) {
         <table>
         <tr><td>${LX('關卡', 'Gates')}</td><td>${res.total ? (res.gates === res.total ? yes(LT`依序通過 ${res.gates}／${res.total}`) : no(LT`依序通過 ${res.gates}／${res.total}`)) : L('（這個場景沒有關卡門）')}${res.wrong ? LT`，順序錯 ${res.wrong} 次` : ''}</td></tr>
         <tr><td>${LX('降落', 'Landing')}</td><td>${res.onPad ? yes(L('在降落地標上')) : res.inPond ? no(L('掉進水池')) : no(L('不在降落地標上'))}</td></tr>
+        <tr><td>${L('中途落地')}</td><td>${res.touchdowns ? `<span class="err">${res.touchdowns}</span>` : '<span class="ok">0</span>'}</td></tr>
         <tr><td>${LX('碰撞', 'Collisions')}</td><td>${res.collisions ? `<span class="err">${res.collisions}</span>` : '<span class="ok">0</span>'}</td></tr>
         <tr><td>${L('最佳完賽')}</td><td>${best != null ? fmtTime(best) : '—'}</td></tr>
         </table>
@@ -2031,26 +2050,150 @@ function setNdc(e) { const r = renderer.domElement.getBoundingClientRect(); ndc.
 function pickItem(e) {
     setNdc(e);
     const hits = ray.intersectObjects(itemRoot.children, true);
-    for (const h of hits) { const id = h.object.userData.itemId; if (id && (h.object.visible || h.object.userData.pickOnly)) return id; }
+    for (const h of hits) { const id = h.object.userData.itemId; if (id && (h.object.visible || h.object.userData.pickOnly)) { ED.pickPoint = h.point.clone(); return id; } }
     return null;
 }
 function planeHit(y) { const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), v = new THREE.Vector3(); return ray.ray.intersectPlane(pl, v) ? v : null; }
+// ---------------- 選取物件的小圖標：拉高（↕）、拉大（⤢）、旋轉（⟳）----------------
+//   圖標一直畫在最上層、在畫面上大小固定；拖曳圖標就能調整
+const GIZ = { group: null, up: null, scale: null, rot: null, ring: null };
+function iconTex(symbol, bg) {
+    return canvasTex(128, 128, (g, w, h) => {
+        g.beginPath(); g.arc(w / 2, h / 2, 56, 0, Math.PI * 2); g.fillStyle = bg; g.fill();
+        g.lineWidth = 8; g.strokeStyle = '#ffffff'; g.stroke();
+        g.fillStyle = '#ffffff'; g.font = '900 68px Arial, "Segoe UI Symbol", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(symbol, w / 2, h / 2 + 4);
+    });
+}
+function makeGizmo() {
+    GIZ.group = new THREE.Group(); GIZ.group.visible = false;
+    const icon = (sym, bg, kind) => {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex(sym, bg), depthTest: false, depthWrite: false, transparent: true }));
+        sp.renderOrder = 20; sp.userData.giz = kind; GIZ.group.add(sp); return sp;
+    };
+    GIZ.up = icon('↕', '#2563eb', 'up');
+    GIZ.scale = icon('⤢', '#16a34a', 'scale');
+    GIZ.rot = icon('⟳', '#db2777', 'rot');
+    const pts = []; for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a), 0, Math.sin(a))); }
+    GIZ.ring = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: 0xdb2777, dashSize: 0.08, gapSize: 0.06, depthTest: false, transparent: true, opacity: 0.85 }));
+    GIZ.ring.computeLineDistances(); GIZ.ring.renderOrder = 19; GIZ.group.add(GIZ.ring);
+    scene.add(GIZ.group);
+}
+// 可以等比例拉大的參數（離地類的 lift 不跟著放大）
+function scalableKeys(it) { return (TYPES[it.type].params || []).filter(pd => pd.kind === 'num' && pd.k !== 'lift').map(pd => pd.k); }
+const _box = new THREE.Box3(), _c = new THREE.Vector3(), _s = new THREE.Vector3();
+function updateGizmo() {
+    if (!GIZ.group) makeGizmo();
+    const it = selItem(), o = it && objs.get(it.id);
+    GIZ.group.visible = !!(o && MODE === 'edit');
+    if (!GIZ.group.visible) return;
+    const T = TYPES[it.type];
+    _box.setFromObject(o.group); _box.getCenter(_c); _box.getSize(_s);
+    const gp = o.group.position, rad = Math.max(0.35, Math.hypot(_s.x, _s.z) / 2 + 0.25);
+    const k = d => Math.max(0.12, camera.position.distanceTo(d) * 0.045);   // 畫面上大小固定
+    GIZ.up.visible = !T.noLift;
+    GIZ.up.position.set(_c.x, _box.max.y + 0.25, _c.z);
+    GIZ.scale.visible = scalableKeys(it).length > 0;
+    // 拉大圖標放在物件右前方的角落（跟著朝向）
+    const th = o.theta, lx = -Math.SQRT1_2, lz = Math.SQRT1_2;   // 本地「右前方」（右＝本地 -x、前＝本地 +z）
+    GIZ.scale.position.set(gp.x + (lx * Math.cos(th) + lz * Math.sin(th)) * rad, gp.y + Math.max(0.15, _s.y * 0.5), gp.z + (-lx * Math.sin(th) + lz * Math.cos(th)) * rad);
+    GIZ.rot.visible = GIZ.ring.visible = !(it.type === 'hill' || it.type === 'pond');
+    GIZ.ring.position.set(gp.x, gp.y + 0.03, gp.z); GIZ.ring.scale.set(rad, 1, rad);
+    GIZ.rot.position.set(gp.x + Math.cos(th) * rad, gp.y + 0.03, gp.z - Math.sin(th) * rad);   // 在虛線圓圈上、物件的左側（避開拉大圖標）
+    [GIZ.up, GIZ.scale, GIZ.rot].forEach(sp => { const q = k(sp.position); sp.scale.set(q, q, 1); });
+}
+function toScreen(v) { const p = v.clone().project(camera), r = renderer.domElement.getBoundingClientRect(); return [r.left + (p.x + 1) / 2 * r.width, r.top + (1 - p.y) / 2 * r.height]; }
+function pickGizmo(e) {
+    if (!GIZ.group || !GIZ.group.visible) return null;
+    setNdc(e);
+    const hits = ray.intersectObjects([GIZ.up, GIZ.scale, GIZ.rot].filter(s => s.visible), false);
+    return hits.length ? hits[0].object.userData.giz : null;
+}
+// 通過物件中心、面向鏡頭的直立平面（拉高時用）
+function verticalHit(gp) {
+    const n = new THREE.Vector3(); camera.getWorldDirection(n); n.y = 0; if (n.lengthSq() < 1e-6) n.set(0, 0, 1); n.normalize();
+    const pl = new THREE.Plane().setFromNormalAndCoplanarPoint(n, gp), v = new THREE.Vector3();
+    return ray.ray.intersectPlane(pl, v) ? v : null;
+}
+function startGizmoDrag(kind, e) {
+    const it = selItem(), o = objs.get(it.id), gp = o.group.position.clone();
+    const d = { kind, id: it.id, before: snapshot(), moved: false, gp };
+    if (kind === 'up') { const h = verticalHit(gp); if (!h) return false; d.y0 = h.y; d.z0 = +it.z || 0; }
+    else {
+        d.py = kind === 'scale' ? GIZ.scale.position.y : gp.y;   // 在圖標所在的高度拖曳，圖標才會跟著游標
+        const h = planeHit(d.py); if (!h) return false;
+        const f = toField(h.x, h.z);
+        d.dx0 = f.x - it.x; d.dy0 = f.y - it.y;
+        if (kind === 'scale') {
+            // 用畫面上「物件中心到游標」的距離比例來放大縮小，拖起來比較直覺
+            const c = gp.clone(); c.y = d.py; d.cs = toScreen(c);
+            d.r0 = Math.max(8, Math.hypot(e.clientX - d.cs[0], e.clientY - d.cs[1])); d.p0 = Object.assign({}, it.p);
+        }
+        else { d.a0 = Math.atan2(d.dx0, d.dy0); d.h0 = +it.hdg || 0; }
+    }
+    ED.giz = d; orbit.enabled = false;
+    renderer.domElement.setPointerCapture && renderer.domElement.setPointerCapture(e.pointerId);
+    return true;
+}
+function moveGizmoDrag(e) {
+    const d = ED.giz, it = selItem(); if (!it) return;
+    setNdc(e);
+    if (d.kind === 'up') {
+        const h = verticalHit(d.gp); if (!h) return;
+        const st = ED.snap > 0 ? Math.min(ED.snap, 0.05) : 0.01;
+        const z = Math.max(0, Math.round((d.z0 + h.y - d.y0) / st) * st);
+        if (z === it.z) return; it.z = r2(z);
+        placeGroup(objs.get(it.id));
+        toast(LT`離地高度 ${it.z.toFixed(2)} m`);
+    } else if (d.kind === 'rot') {
+        const h = planeHit(d.gp.y); if (!h) return;
+        const f = toField(h.x, h.z), a = Math.atan2(f.x - it.x, f.y - it.y);
+        let hd = d.h0 + (a - d.a0) / DEG; const st = e.shiftKey ? 15 : 5;
+        hd = ((Math.round(hd / st) * st) % 360 + 360) % 360;
+        if (hd === it.hdg) return; it.hdg = hd;
+        placeGroup(objs.get(it.id));
+        toast(LT`朝向 ${hd}°`);
+    } else {
+        const fac = clamp(Math.hypot(e.clientX - d.cs[0], e.clientY - d.cs[1]) / d.r0, 0.1, 10);
+        const T = TYPES[it.type]; let changed = false;
+        scalableKeys(it).forEach(k => {
+            const pd = T.params.find(q => q.k === k);
+            const v = Math.round(clamp(d.p0[k] * fac, pd.min, pd.max) * 100) / 100;
+            if (v !== it.p[k]) { it.p[k] = v; changed = true; }
+        });
+        if (!changed) return;
+        buildObj(it);
+        toast(LT`大小 ×${fac.toFixed(2)}`);
+    }
+    d.moved = true; ED.helper && ED.helper.update(); needRender = true;
+    if (it.type === 'start') placeDroneAtStart();
+}
 function onPointerDown(e) {
     if (MODE !== 'edit' || e.button !== 0) return;
     ED.down = { x: e.clientX, y: e.clientY };
+    const g = pickGizmo(e);
+    if (g) { e.stopPropagation(); e.preventDefault(); startGizmoDrag(g, e); return; }
     const id = pickItem(e);
     if (!id) return;
     e.stopPropagation(); e.preventDefault();
     if (ED.sel !== id) select(id);
-    const it = selItem(), o = objs.get(id), gy = TYPES[it.type].noLift ? 0 : groundH(it.x, it.y);
-    const hit = planeHit(gy); if (!hit) return;
+    // 用「滑鼠按到物件的那一點」的高度做水平拖曳平面，被抓住的那一點會一直跟著游標
+    const it = selItem(), gy = ED.pickPoint ? ED.pickPoint.y : groundH(it.x, it.y);
+    const hit = ED.pickPoint ? ED.pickPoint.clone() : planeHit(gy); if (!hit) return;
     const f = toField(hit.x, hit.z);
     ED.drag = { id, ox: it.x - f.x, oy: it.y - f.y, gy, before: snapshot(), moved: false };
     orbit.enabled = false;
     renderer.domElement.setPointerCapture && renderer.domElement.setPointerCapture(e.pointerId);
 }
 function onPointerMove(e) {
-    if (!ED.drag) return;
+    if (ED.giz) { moveGizmoDrag(e); return; }
+    if (!ED.drag) {
+        // 滑過小圖標時換游標
+        if (MODE === 'edit' && e.target === renderer.domElement && !e.buttons) {
+            const g = pickGizmo(e), cur = g === 'up' ? 'ns-resize' : g === 'scale' ? 'nwse-resize' : g === 'rot' ? 'grab' : '';
+            if (renderer.domElement.style.cursor !== cur) renderer.domElement.style.cursor = cur;
+        }
+        return;
+    }
     setNdc(e);
     const hit = planeHit(ED.drag.gy); if (!hit) return;
     const it = selItem(), f = toField(hit.x, hit.z), R = course.limits.radius;
@@ -2063,6 +2206,12 @@ function onPointerMove(e) {
     needRender = true;
 }
 function onPointerUp(e) {
+    if (ED.giz) {
+        const it = selItem(), d = ED.giz; ED.giz = null;
+        if (d.moved && it) { refreshItem(it); commit(d.before); renderProps(); }
+        orbit.enabled = MODE === 'edit' || camMode === 3;
+        return;
+    }
     if (ED.drag) {
         const it = selItem();
         if (ED.drag.moved) { refreshItem(it); commit(ED.drag.before); renderProps(); }
@@ -2428,7 +2577,7 @@ function updateHUD(dt) {
     hudAcc += dt; if (hudAcc < 0.08) return; hudAcc = 0;
     const set = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t; };
     set('timer', fmtTime(RUN.phase === 'air' ? RUN.elapsed : RUN.phase === 'done' ? RUN.elapsed : 0));
-    set('timerState', RUN.phase === 'air' ? L('⏱ 計時中：降落就停止') : RUN.phase === 'done' ? L('已降落：再起飛會重新計時') : L('待命：按 T 起飛，一離地就開始計時'));
+    set('timerState', RUN.phase === 'air' ? (RUN.down ? L('⏱ 計時繼續：不在降落地標上，請再起飛') : L('⏱ 計時中：降落在降落地標上才停止')) : RUN.phase === 'done' ? L('已降落：再起飛會重新計時') : L('待命：按 T 起飛，一離地就開始計時'));
     const tg = totalGates();
     set('gateInfo', !tg ? L('這個場景沒有關卡門：起飛後直接降落在降落地標') : RUN.nextGate > tg ? L('✅ 關卡全部完成 → 降落在降落地標') : LT`關卡 ${RUN.nextGate - 1}／${tg}　下一個：${RUN.nextGate} 號門`);
     const p = drone.position, sp = drone.velocity.length(), agl = p.y - DRONE_R - groundW(p.x, p.z), dist = Math.hypot(p.x, p.z);
@@ -2480,7 +2629,8 @@ function animate() {
         const spin = (drone.motorThrust || 0) * 6 * dt;
         drone.rotors.forEach((r, i) => { r.rotation.y += (i % 2 ? -1 : 1) * spin * 10; });
         updateCamera(dt); updateHUD(dt);
-    } else orbit.update();
+    } else { orbit.update(); }
+    updateGizmo();
     // 隨風擺動的旗子
     itemRoot.traverse(o => { if (o.userData.wave) o.rotation.y = Math.sin(tAll * 3 + o.id) * 0.25; });
     updateNextMarker(tAll);

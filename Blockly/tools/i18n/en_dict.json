@@ -1650,5 +1650,20 @@
  "介面語言": "Interface language",
  "回到積木飛控模擬器": "Back to the block flight simulator",
  "🏁 FPV 闖關": "🏁 FPV challenge",
- "FPV 穿越闖關：自己設計賽道，用鍵盤或 PS2 控制板飛行計時": "FPV gate challenge: design your own course and fly it against the clock with the keyboard or a PS2 controller"
+ "FPV 穿越闖關：自己設計賽道，用鍵盤或 PS2 控制板飛行計時": "FPV gate challenge: design your own course and fly it against the clock with the keyboard or a PS2 controller",
+ "離地高度 {0} m": "Height above ground {0} m",
+ "朝向 {0}°": "Facing {0}°",
+ "大小 ×{0}": "Size ×{0}",
+ "選取後拖曳小圖標：": "Drag the handles of the selected object:",
+ "拉高": "raise",
+ "拉大": "resize",
+ "旋轉 拖曳物件移動 方向鍵微調": "rotate. Drag objects to move; arrow keys nudge",
+ "選取物件後旁邊會出現三個小圖標：藍色 ↕ 往上拖＝拉高（離地高度）、綠色 ⤢ 往外拖＝等比例拉大（往內拖縮小）、粉紅 ⟳ 沿著虛線圓圈拖＝旋轉（每 5°，按住 Shift 每 15°）。": "A selected object shows three handles: drag the blue ↕ up to raise it (height above ground), the green ⤢ outward to enlarge it proportionally (inward to shrink), and the pink ⟳ along the dashed circle to rotate it (5° steps, 15° with Shift).",
+ "💦 掉進水池！計時繼續：請再起飛，降落在降落地標上": "💦 Splashdown in the pond! The timer keeps running: take off again and land on the landing pad",
+ "⚠ 不在降落地標上，計時繼續：請再起飛，降落在降落地標上": "⚠ Not on the landing pad, the timer keeps running: take off again and land on the landing pad",
+ "中途落地": "Touchdowns",
+ "⏱ 計時繼續：不在降落地標上，請再起飛": "⏱ Timer running: not on the landing pad, take off again",
+ "⏱ 計時中：降落在降落地標上才停止": "⏱ Timing: stops when you land on the landing pad",
+ "一離地就開始計時，降落在降落地標上才停止計時": "The timer starts as soon as you leave the ground and stops only when you land on the landing pad",
+ "；降落在別的地方（包括水池）計時繼續，可以再起飛飛到降落地標。依序通過所有關卡、降落在降落地標上＝完賽，會記錄最佳成績。": "; landing anywhere else (including a pond) keeps the timer running, so take off again and fly to the landing pad. Passing every gate in order and landing on the landing pad = finish, and the best time is saved."
 }
