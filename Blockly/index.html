@@ -4338,7 +4338,7 @@ const api = {
     voiceHas(t) { const w = SPEECH.norm(t); return !!w && SPEECH.norm(SPEECH.last).includes(w); },
     geminiSetup(key, model, tokens, temp, role) { GEMINI.setup(key, model, tokens, temp, role); log(LT`✨ Gemini 設定：${GEMINI.model}，最多 ${GEMINI.cfg.maxOutputTokens} 字，溫度 ${GEMINI.cfg.temperature}` + (GEMINI.key ? '' : L('（⚠ 沒有金鑰）')), 'info'); },
     async geminiChat(t) { if (Prog.abort) throw new StopSignal(); return GEMINI.chat(t); },
-    async geminiVision(unit, cam, t) { if (Prog.abort) throw new StopSignal(); return GEMINI.vision(t, cam, unit); },
+    async geminiVision(unit, cam, t, src) { if (Prog.abort) throw new StopSignal(); return GEMINI.vision(t, cam, unit, src); },
     geminiReply() { return GEMINI.last; },
     geminiClear() { GEMINI.clear(); log(L('✨ 已清除 Gemini 對話紀錄'), 'dim'); },
     traceShow(on) { if (Prog.abort) throw new StopSignal(); TRACE.setShow(!!on); log(on ? L('〰 3D 軌跡線：顯示') : L('〰 3D 軌跡線：隱藏'), 'info'); },
@@ -4579,7 +4579,7 @@ function defineBlocks() {
         { type: 'event_voice', message0: L('🎤 當聽到 %1 時 %2'), args0: [{ type: 'field_input', name: 'TEXT', text: L('起飛') }, { type: 'field_dropdown', name: 'UNIT', options: [[L('控制主機'), 'main']].concat(Array.from({ length: 6 }, (_, i) => [L('控制副機') + (i + 1), 's' + (i + 1)])) }], nextStatement: null, colour: C_VOICE, extensions: ['hat_cap'], tooltip: L('執行程式期間持續聆聽，聽到的話包含這些字就執行下面的積木（上一次還沒跑完就略過）。主程式跑完後仍繼續聆聽，直到按「停止」。需要麥克風權限與網路（Chrome、Edge）') },
         { type: 'gemini_setup', message0: L('✨ Gemini 設定 %1 金鑰 %2 模型 %3 %4 最大輸出字數 %5 溫度 %6 %7 助手行為 %8'), args0: [{ type: 'input_dummy' }, { type: 'input_value', name: 'KEY', check: 'String', align: 'RIGHT' }, { type: 'field_dropdown', name: 'MODEL', options: GEMINI_MODELS.map(m => [m, m]) }, { type: 'input_dummy', align: 'RIGHT' }, { type: 'input_value', name: 'TOKENS', check: 'Number', align: 'RIGHT' }, { type: 'field_dropdown', name: 'TEMP', options: ['2.0', '1.8', '1.6', '1.4', '1.2', '1.0', '0.8', '0.6', '0.4', '0.2', '0'].map(v => [v, v]) }, { type: 'input_dummy', align: 'RIGHT' }, { type: 'input_value', name: 'ROLE', check: 'String', align: 'RIGHT' }], inputsInline: false, previousStatement: null, nextStatement: null, colour: C_GEM, tooltip: L('設定 Gemini：API 金鑰（到 Google AI Studio 免費申請）、模型、回覆最多幾個字、溫度（越高越有創意）與助手行為（例如「你是無人機教練，請用一句話回答」）。設定後會清除對話紀錄。⚠ 金鑰不要分享給別人：存檔分享時預設會移除金鑰') },
         { type: 'gemini_chat', message0: L('✨ 問 Gemini %1'), args0: [{ type: 'input_value', name: 'TEXT' }], previousStatement: null, nextStatement: null, colour: C_GEM, tooltip: L('把文字傳給 Gemini，等回覆後才往下（需要網路，通常 1～5 秒），回覆放在「Gemini 回應」。會記住先前的對話內容') },
-        { type: 'gemini_vision', message0: L('✨ Gemini 視覺分析 %1 的 %2 畫面 %3'), args0: [{ type: 'field_dropdown', name: 'UNIT', options: CAM_UNIT_OPTS }, { type: 'field_dropdown', name: 'CAM', options: [[L('前鏡頭'), 'front'], [L('下鏡頭'), 'down']] }, { type: 'input_value', name: 'TEXT' }], previousStatement: null, nextStatement: null, colour: C_GEM, tooltip: L('拍下鏡頭畫面（640×480）連同提示文字傳給 Gemini 分析，等回覆後才往下，回覆放在「Gemini 回應」。例如「畫面中有幾個人？只回答數字」') },
+        { type: 'gemini_vision', message0: L('✨ Gemini 視覺分析 %1 的 %2 %3 %4'), args0: [{ type: 'field_dropdown', name: 'UNIT', options: CAM_UNIT_OPTS }, { type: 'field_dropdown', name: 'CAM', options: [[L('前鏡頭'), 'front'], [L('下鏡頭'), 'down']] }, { type: 'field_dropdown', name: 'SRC', options: [[L('即時畫面'), 'live'], [L('暫存畫面（上次分析的截圖）'), 'cached']] }, { type: 'input_value', name: 'TEXT' }], previousStatement: null, nextStatement: null, colour: C_GEM, tooltip: L('把鏡頭畫面（640×480）連同提示文字傳給 Gemini 分析，等回覆後才往下，回覆放在「Gemini 回應」。「即時畫面」現在拍一張新的；「暫存畫面」沿用上一次視覺分析的截圖（不管選哪台、哪個鏡頭），適合對同一張畫面追問。例如「畫面中有幾個人？只回答數字」') },
         { type: 'gemini_reply', message0: L('Gemini 回應'), output: 'String', colour: C_GEM, tooltip: L('最近一次 Gemini 的回覆；出錯時以「（錯誤）」開頭') },
         { type: 'gemini_clear', message0: L('✨ 清除 Gemini 對話紀錄'), previousStatement: null, nextStatement: null, colour: C_GEM, tooltip: L('忘記先前的對話（助手行為也會清除，需要時再用「Gemini 設定」）') },
         { type: 'trace_show', message0: L('〰 3D 軌跡線 %1'), args0: [{ type: 'field_dropdown', name: 'MODE', options: [[L('顯示'), 'on'], [L('隱藏'), 'off']] }], previousStatement: null, nextStatement: null, colour: '#64748b', tooltip: L('在 3D 球場中顯示或隱藏飛行軌跡線（預設隱藏）。只影響畫面，軌跡紀錄、分析與匯出 CSV 照常進行；和「〰 軌跡」面板的「顯示軌跡」勾選是同一個設定') },
@@ -4889,7 +4889,7 @@ function defineGenerators() {
     F.voice_has = b => [`api.voiceHas(${JS.valueToCode(b, 'TEXT', O.NONE) || "''"})`, O.FUNCTION_CALL];
     F.gemini_setup = b => `api.geminiSetup(${JS.valueToCode(b, 'KEY', O.NONE) || "''"}, ${q(b.getFieldValue('MODEL'))}, ${JS.valueToCode(b, 'TOKENS', O.NONE) || 1000}, ${Number(b.getFieldValue('TEMP'))}, ${JS.valueToCode(b, 'ROLE', O.NONE) || "''"});\n`;
     F.gemini_chat = b => `await api.geminiChat(${JS.valueToCode(b, 'TEXT', O.NONE) || "''"});\n`;
-    F.gemini_vision = b => `await api.geminiVision(${q(b.getFieldValue('UNIT'))}, ${q(b.getFieldValue('CAM'))}, ${JS.valueToCode(b, 'TEXT', O.NONE) || "''"});\n`;
+    F.gemini_vision = b => `await api.geminiVision(${q(b.getFieldValue('UNIT'))}, ${q(b.getFieldValue('CAM'))}, ${JS.valueToCode(b, 'TEXT', O.NONE) || "''"}, ${q(b.getFieldValue('SRC') || 'live')});\n`;
     F.gemini_reply = () => ['api.geminiReply()', O.FUNCTION_CALL];
     F.gemini_clear = () => 'api.geminiClear();\n';
     F.trace_show = b => `api.traceShow(${b.getFieldValue('MODE') === 'on'});\n`;
@@ -5103,7 +5103,7 @@ const TOOLBOX = {
         { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_GEMINI}', categorystyle: 'drone_gemini_category', contents: [
             { kind: 'block', type: 'gemini_setup', fields: { MODEL: 'gemini-3.6-flash', TEMP: '1.0' }, inputs: { KEY: TXT(''), TOKENS: NUM(1000), ROLE: TXT(L('你是無人機教練，請用繁體中文簡短回答。')) } },
             { kind: 'block', type: 'gemini_chat', inputs: { TEXT: TXT(L('無人機為什麼要裝保護籠？')) } },
-            { kind: 'block', type: 'gemini_vision', fields: { UNIT: 'view', CAM: 'front' }, inputs: { TEXT: TXT(L('畫面中有什麼？請用一句話描述')) } },
+            { kind: 'block', type: 'gemini_vision', fields: { UNIT: 'view', CAM: 'front', SRC: 'live' }, inputs: { TEXT: TXT(L('畫面中有什麼？請用一句話描述')) } },
             { kind: 'block', type: 'gemini_reply' },
             { kind: 'block', type: 'gemini_clear' }
         ] },
@@ -6138,10 +6138,10 @@ const EXAMPLES = {
             B('image_builtin', { PIC: 'woman', COLLIDE: 'no' }, { NAME: L('女士'), X: 0.5, Y: 0.8, Z: 0, W: 0, H: 1.65, T: 0.01, HDG: 180 }),
             B('gemini_setup', { MODEL: 'gemini-3.6-flash', TEMP: '0.4' }, { KEY: '', TOKENS: 300, ROLE: L('你是無人機的眼睛，請用繁體中文簡短回答。') }),
             B('drone_takeoff', {}, { H: 1.2 }),
-            B('gemini_vision', { UNIT: 'main', CAM: 'front' }, { TEXT: L('畫面中有幾個人？只回答阿拉伯數字') }),
+            B('gemini_vision', { UNIT: 'main', CAM: 'front', SRC: 'live' }, { TEXT: L('畫面中有幾個人？只回答阿拉伯數字') }),
             B('drone_say', {}, { TEXT: Object.assign(B('text_join', {}, { ADD0: L('我看到 '), ADD1: B('gemini_reply'), ADD2: L(' 個人') }), { extraState: { itemCount: 3 } }) }),
             B('drone_hover', {}, { SEC: 3 }),
-            B('gemini_vision', { UNIT: 'main', CAM: 'front' }, { TEXT: L('他們站在哪裡？') }),
+            B('gemini_vision', { UNIT: 'main', CAM: 'front', SRC: 'cached' }, { TEXT: L('他們站在哪裡？') }),
             B('drone_say', {}, { TEXT: B('gemini_reply') }),
             B('drone_hover', {}, { SEC: 8 }),
             B('drone_land')
@@ -6500,11 +6500,11 @@ const SPEECH = {
 //   · 金鑰寫在「Gemini 設定」積木裡，只存在這個網頁；匯出專案時預設會移除金鑰
 //   · 直接從瀏覽器呼叫 generativelanguage.googleapis.com（需要網路）
 const GEMINI = {
-    key: '', model: GEMINI_MODELS[0], cfg: { maxOutputTokens: 1000, temperature: 1.0 }, history: [], last: '',
+    key: '', model: GEMINI_MODELS[0], cfg: { maxOutputTokens: 1000, temperature: 1.0 }, history: [], last: '', shot: null,
     setup(key, model, tokens, temp, role) {
         this.key = String(key || '').trim(); this.model = model || GEMINI_MODELS[0];
         this.cfg = { maxOutputTokens: Math.max(1, Math.round(num(tokens, 1000))), temperature: clamp(num(temp, 1), 0, 2) };
-        this.history = [];
+        this.history = []; this.shot = null;
         role = String(role || '').trim();
         if (role) this.history.push({ role: 'user', parts: [{ text: role }] }, { role: 'model', parts: [{ text: 'OK' }] });
         this.last = '';
@@ -6531,12 +6531,22 @@ const GEMINI = {
         const r = await this.call(this.history.concat([msg]));
         return this.finish(r, msg);
     },
-    async vision(prompt, cam, unitId) {
+    // src = 'live'：現在拍一張新畫面並暫存；'cached'：沿用上一次視覺分析暫存的截圖（沒有暫存時改拍即時畫面）
+    async vision(prompt, cam, unitId, src) {
         prompt = String(prompt == null ? '' : prompt);
-        const U = camUnit(unitId);
-        const cv = captureCanvas(cam === 'down' ? 'down' : 'front', 640, 480, 'gemini', U);
-        const b64 = cv.toDataURL('image/jpeg', 0.85).split(',')[1];
-        log(LT`✨ Gemini 視覺分析（${U.name}${cam === 'down' ? L('下') : L('前')}鏡頭）：${prompt}`, 'dim');
+        let b64;
+        if (src === 'cached' && this.shot) {
+            b64 = this.shot.b64;
+            log(LT`✨ Gemini 視覺分析（暫存畫面：${this.shot.label}，模擬時間 ${this.shot.t.toFixed(1)} 秒）：${prompt}`, 'dim');
+        } else {
+            if (src === 'cached') log(L('✨ 還沒有暫存畫面，改用即時畫面'), 'dim');
+            const U = camUnit(unitId);
+            const cv = captureCanvas(cam === 'down' ? 'down' : 'front', 640, 480, 'gemini', U);
+            b64 = cv.toDataURL('image/jpeg', 0.85).split(',')[1];
+            const label = LT`${U.name}${cam === 'down' ? LX('下', 'down') : LX('前', 'front')}鏡頭`;
+            this.shot = { b64, label, t: Prog.simTime };
+            log(LT`✨ Gemini 視覺分析（${U.name}${cam === 'down' ? LX('下', 'down') : LX('前', 'front')}鏡頭）：${prompt}`, 'dim');
+        }
         const msg = { role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: b64 } }] };
         const r = await this.call(this.history.concat([msg]));
         // 對話紀錄只留文字（圖片太大，不重複送出）

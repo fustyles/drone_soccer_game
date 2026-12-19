@@ -1399,5 +1399,12 @@
  "🤖 交還程式，繼續飛往目標": "🤖 Control returned to the program, continuing to the target",
  "🧊 放置 3D 立方體「{0}」：({1}, {2})，離地 {3} m，長 {4} × 寬 {5} × 高 {6} m{7}": "🧊 Placed 3D cube \"{0}\": ({1}, {2}), {3} m above ground, length {4} × width {5} × height {6} m{7}",
  "32. Gemini 視覺分析：問 Gemini 鏡頭前有幾個人、站在哪裡（需要 API 金鑰）": "32. Gemini vision: ask Gemini how many people are in front of the camera and where they stand (API key required)",
- "他們站在哪裡？": "Where are they standing?"
+ "他們站在哪裡？": "Where are they standing?",
+ "✨ Gemini 視覺分析 %1 的 %2 %3 %4": "✨ Gemini vision %1 %2 %3 %4",
+ "即時畫面": "live image",
+ "暫存畫面（上次分析的截圖）": "cached image (last analysis screenshot)",
+ "把鏡頭畫面（640×480）連同提示文字傳給 Gemini 分析，等回覆後才往下，回覆放在「Gemini 回應」。「即時畫面」現在拍一張新的；「暫存畫面」沿用上一次視覺分析的截圖（不管選哪台、哪個鏡頭），適合對同一張畫面追問。例如「畫面中有幾個人？只回答數字」": "Sends a camera image (640×480) with the prompt to Gemini, waits for the reply and puts it in \"Gemini reply\". \"live image\" takes a new picture now; \"cached image\" reuses the screenshot from the last vision analysis (whatever drone or camera is selected), handy for follow-up questions about the same picture. Example: \"How many people are in the image? Answer with digits only\"",
+ "✨ Gemini 視覺分析（暫存畫面：{0}，模擬時間 {1} 秒）：{2}": "✨ Gemini vision (cached image: {0}, sim time {1} s): {2}",
+ "✨ 還沒有暫存畫面，改用即時畫面": "✨ No cached image yet; using a live image instead",
+ "{0}{1}鏡頭": "{0} {1} camera"
 }
