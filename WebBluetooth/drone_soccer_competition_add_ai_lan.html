@@ -1247,6 +1247,147 @@ const STICK_MODE = (function () {
 })();
 </script>
 <!-- shared:stick-mode:end -->
+<!-- shared:pad-buttons:begin 共用區塊（由 tools/sync_shared.py 從 tools/shared/pad_buttons.js 產生，請勿直接修改） -->
+<script>
+// ============================================================
+// PAD_BUTTONS：手把／控制板按鍵起降（USB 手把、藍牙控制板、序列埠控制板版的每個遊戲）
+//   控制板資料：LX,LY,RX,RY[,R1[,R2[,L1]]]
+//     · 第 5、6、7 個值可有可無（看燒錄的程式），沒有傳就忽略
+//     · 值只會是 1（按下）或 0（放開）：只認 '1' 為按下，其他一律算沒按
+//     · R1 起飛、R2 降落、L1 教練接管（教練機模式，按一下切換）
+//   USB 手把：標準配置的 R1（按鍵 5）、R2（按鍵 7）、L1（按鍵 4），規則相同
+//   共同規則：
+//     · 由放開變成按下的那一刻觸發一次，按住不重複（相容 ButtonPressed 只送一次 1，也相容按住一直送 1）
+//     · R1、R2 同時按下：捨棄，當作都沒按
+//     · 剛連上（或訊號中斷超過 1 秒後恢復）時，要先收到一次「放開」才開始計，避免一連上就自己起飛
+//   頁面整合：
+//     控制板解析出搖桿值後呼叫 PAD_BUTTONS.boardLine(虛擬手把, line)
+//     每格讀手把時呼叫 PAD_BUTTONS.handle(識別名, 手把, 是否生效, (c) => 起飛或降落)，c 為 'takeoff'／'land'
+//     多人頁用 PAD_BUTTONS.rigAction(rig, c, triggerTakeoff, triggerLanding)：區網連線的玩家電腦改送指令給主機
+// ============================================================
+const PAD_BUTTONS = (function () {
+    const KEYS = [['r1', 5, 4], ['r2', 7, 5], ['l1', 4, 6]];   // [名稱, 標準手把按鍵編號, 控制板欄位（0 起算）]
+    const RECONNECT_MS = 1000;
+    const FLASH_MS = 300;
+
+    // ---- 控制板：解析第 5～7 個值，判斷「新按下」的次數記在 pad._btn.count ----
+    function boardLine(pad, line) {
+        const now = performance.now();
+        const st = pad._btn || (pad._btn = { prev: {}, armed: {}, count: { r1: 0, r2: 0, l1: 0 }, flash: {}, has: {}, lastAt: 0 });
+        if (now - st.lastAt > RECONNECT_MS) { st.armed = {}; st.prev = {}; }   // 剛連上：先看到一次放開才開始計
+        st.lastAt = now;
+        if (line.charCodeAt(line.length - 1) === 13) line = line.slice(0, -1);   // 序列埠 println 的行尾 \r
+        const f = line.split(',');
+        const v = {};
+        KEYS.forEach(([k, , col]) => {
+            v[k] = f.length > col ? f[col] === '1' : null;
+            if (f.length > col) st.has[k] = true;
+        });
+        if (v.r1 && v.r2) { v.r1 = false; v.r2 = false; }   // R1、R2 同時按下：捨棄
+        if (!pad.buttons) pad.buttons = [];
+        KEYS.forEach(([k, b]) => {
+            const val = v[k];
+            if (val === null) return;
+            if (!st.armed[k]) { if (!val) st.armed[k] = true; }
+            else if (val && !st.prev[k]) { st.count[k]++; st.flash[k] = now; }
+            st.prev[k] = val;
+            pad.buttons[b] = { pressed: val, touched: val, value: val ? 1 : 0 };
+        });
+    }
+
+    // ---- 每格讀一次：回傳這一格「新按下」的 { r1, r2, l1 } ----
+    const states = {};
+    function poll(key, pad) {
+        const out = { r1: false, r2: false, l1: false };
+        const id = pad ? (pad._btn ? pad._btn : (pad.index + '|' + pad.id)) : null;
+        let s = states[key];
+        if (!s || s.id !== id) s = states[key] = { id, prev: {}, armed: {}, count: null };
+        if (!pad) return out;
+        if (pad._btn) {   // 控制板：解析時已判斷好；第一次讀到只記下目前次數
+            const c = pad._btn.count;
+            if (s.count) KEYS.forEach(([k]) => { if (c[k] > s.count[k]) out[k] = true; });
+            s.count = { r1: c.r1, r2: c.r2, l1: c.l1 };
+            return out;
+        }
+        const b = pad.buttons || [];   // USB 手把
+        const v = {};
+        KEYS.forEach(([k, i]) => { const x = b[i]; v[k] = !!(x && (x.pressed || x.value > 0.5)); });
+        if (v.r1 && v.r2) { v.r1 = false; v.r2 = false; }
+        KEYS.forEach(([k]) => {
+            if (!s.armed[k]) { if (!v[k]) s.armed[k] = true; }
+            else if (v[k] && !s.prev[k]) out[k] = true;
+            s.prev[k] = v[k];
+        });
+        return out;
+    }
+    // 讀按鍵並在生效時起降（設定面板開著時照樣讀，只是不動作，關閉後才不會補觸發）
+    function handle(key, pad, active, act) {
+        const o = poll(key, pad);
+        if (active && act) {
+            if (o.r1) act('takeoff');
+            if (o.r2) act('land');
+        }
+        return o;
+    }
+    // 多人頁：起降某位玩家的無人機；區網連線的玩家電腦改送指令給主機（與鍵盤 T／L 相同）
+    // takeoff／land：頁面自己的 triggerTakeoff(rig)／triggerLanding(rig)
+    function rigAction(rig, c, takeoff, land) {
+        const lan = window.__lan;
+        if (lan && lan.isClient && lan.isClient()) { if (lan.cmd) lan.cmd(c); return; }
+        if (c === 'takeoff') takeoff(rig); else land(rig);
+    }
+
+    // ---- 搖桿設定面板：「按鍵」狀態燈（監看器正在看的那支手把／控制板） ----
+    const rows = [];
+    function initUI() {
+        document.querySelectorAll('#psModeDesc').forEach(modeDesc => {
+            const modeRow = modeDesc.parentNode;
+            if (!modeRow || modeRow.dataset.padBtnDone) return;
+            modeRow.dataset.padBtnDone = '1';
+            const row = document.createElement('div');
+            row.className = modeRow.className;
+            const title = modeRow.querySelector('span');
+            const pill = (k, t) => `<span data-pb="${k}" style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;` +
+                `border:1px solid rgba(148,163,184,.35);font-size:12px;color:#94a3b8"><i style="width:9px;height:9px;border-radius:50%;background:#334155;display:inline-block"></i>${t}</span>`;
+            row.innerHTML = `<span class="${title ? title.className : ''}">按鍵</span>` +
+                `<div style="display:flex;gap:6px;flex-wrap:wrap">${pill('r1', 'R1 起飛')}${pill('r2', 'R2 降落')}${pill('l1', 'L1 教練接管')}</div>` +
+                `<span class="${modeDesc.className}">控制板第 5、6、7 個值（只認 1 為按下，可不送）或 USB 手把的 R1、R2、L1；按下一次觸發一次，R1、R2 同時按視為沒按</span>`;
+            const stickRow = modeRow.parentNode.querySelector('[aria-label="搖桿模式"]');
+            const after = stickRow ? stickRow.parentNode : modeRow;
+            after.parentNode.insertBefore(row, after.nextSibling);
+            rows.push(row);
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initUI); else initUI();
+    let monAt = 0;
+    function monitor(pad) {
+        const now = performance.now();
+        if (!rows.length || now - monAt < 50) return;
+        monAt = now;
+        KEYS.forEach(([k, b]) => {
+            let on = false, dim = false;
+            if (pad && pad._btn) {
+                on = now - (pad._btn.flash[k] || -1e9) < FLASH_MS || !!pad._btn.prev[k];
+                dim = !pad._btn.has[k];
+            } else if (pad) {
+                const x = (pad.buttons || [])[b];
+                on = !!(x && (x.pressed || x.value > 0.5));
+            } else dim = true;
+            rows.forEach(r => {
+                const el = r.querySelector(`[data-pb="${k}"]`);
+                el.style.opacity = dim ? '.4' : '';
+                el.style.color = on ? '#fbbf24' : '#94a3b8';
+                el.style.borderColor = on ? 'rgba(251,191,36,.8)' : 'rgba(148,163,184,.35)';
+                el.firstChild.style.background = on ? '#fbbf24' : '#334155';
+                el.title = dim ? (pad ? '控制板沒有送這個值' : '尚未連接') : '';
+            });
+        });
+    }
+
+    return { boardLine, poll, handle, rigAction, monitor };
+})();
+</script>
+<!-- shared:pad-buttons:end -->
 <!-- shared:goal-view:begin 共用區塊（由 tools/sync_shared.py 從 tools/shared/goal_view.js 產生，請勿直接修改） -->
 <script>
 // ============================================================
@@ -4162,7 +4303,7 @@ function padCurve(v) { return v * (1 - PAD_EXPO) + v * v * v * PAD_EXPO; }
 // 注意：Web Bluetooth 只支援 BLE（低功耗藍牙），HC-05／HC-06 這類傳統藍牙 SPP 模組無法使用。
 // ============================================================
 const BLE_TIMEOUT_MS = 500;   // 超過 0.5 秒沒收到資料，視為訊號中斷，該玩家搖桿歸零（無人機定高懸停）
-const BLE_LINE_RE = /^\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,[^,\r\n]*)*$/; // 第 5 個值之後的擴充欄位（例如 R1,R2 按鈕）略過
+const BLE_LINE_RE = /^\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,[^,\r\n]*)*\s*$/; // 第 5 個值之後的擴充欄位（例如 R1,R2 按鈕）略過
 const BLE_UART_PROFILES = [
     { name: 'Nordic UART', service: '6e400001-b5a3-f393-e0a9-e50e24dcca9e', notify: '6e400003-b5a3-f393-e0a9-e50e24dcca9e' },
     { name: 'HM-10／JDY（FFE0）', service: 0xffe0, notify: 0xffe1 },
@@ -4259,6 +4400,7 @@ function bleParseLine(e, line) {
     e.raw = v;
     const a = e.pad.axes;
     a[0] = ps2X(v[0]); a[1] = ps2Y(v[1]); a[2] = ps2X(v[2]); a[3] = ps2Y(v[3]);
+    PAD_BUTTONS.boardLine(e.pad, line); // 第 5～7 個值：R1 起飛、R2 降落、L1 教練接管
     const now = performance.now();
     e.lastAt = now;
     e.rateCount++;
@@ -4518,6 +4660,7 @@ function pollGamepad() {
     padSlots.forEach((s, i) => {
         const p = pads[i], g = s.rig.gp;
         g.connected = !!p;
+        PAD_BUTTONS.handle('slot' + i, p, !padSetupOpen, (c) => PAD_BUTTONS.rigAction(s.rig, c, triggerTakeoff, triggerLanding)); // R1 起飛、R2 降落（只動這位玩家的無人機）
         if (p && !padSetupOpen) {
             const st = readSticks(p, s.cfg);
             g.lx = st[0].x; g.ly = st[0].y; g.rx = st[1].x; g.ry = st[1].y;
@@ -4878,6 +5021,7 @@ function applyCalFile(text, fileName) {
 }
 
 function padMonitorUpdate(p) {
+    PAD_BUTTONS.monitor(p);
     if (!p) {
         if (psAxisCount !== 0) psAxisCount = 0;
         const any = bleHub.entries.length > 0;
@@ -5335,7 +5479,7 @@ const LAN_INPUT = {
     motorKeys: 'B／G',
     waitHelp: `<div>用<b style="color:#67e8f9">手把（或控制板）</b>操控：左搖桿＝油門／偏航，右搖桿＝前後左右</div>
                     <div>畫面上的<b style="color:#67e8f9">「手把」</b>按鈕可選擇手把、對應搖桿軸與校正（只需設定這台電腦的一支手把）</div>
-                    <div><kbd>T</kbd> 起飛　<kbd>L</kbd> 降落　<kbd>C</kbd> 切換視角　<kbd>[</kbd><kbd>]</kbd> 視野　<kbd>M</kbd> 靜音</div>`,
+                    <div><kbd>T</kbd>／R1 起飛　<kbd>L</kbd>／R2 降落　<kbd>C</kbd> 切換視角　<kbd>[</kbd><kbd>]</kbd> 視野　<kbd>M</kbd> 靜音</div>`,
     localSetup() { },   // 單機模式：維持原本的手把設定畫面
     hostSetup() {
         // 主機不接手把：各機的搖桿值都來自網路，本機不讀手把（否則會把玩家送來的數值蓋成 0）
@@ -5946,7 +6090,9 @@ const LAN = (function () {
             rigs: RIGS.map(r => ({ id: r.id, x: +r.position.x.toFixed(2), y: +r.position.y.toFixed(2), z: +r.position.z.toFixed(2), yaw: +new THREE.Euler().setFromQuaternion((r.mesh || r).quaternion, 'YXZ').y.toFixed(2), gp: r.gp && r.gp.connected ? [r.gp.lx, r.gp.ly, r.gp.rx, r.gp.ry].map(v => +v.toFixed(2)) : null, thr: +(r.input.throttle || 0).toFixed(2), keys: r.ai ? undefined : Object.keys(r.keys).filter(k => r.keys[k]) })) };
     }
     return {
-        get role() { return st.role; }, isClient, initUI, clientFrame, hostAfterFrame, hostRender, debug, pack, unpack
+        get role() { return st.role; }, isClient, initUI, clientFrame, hostAfterFrame, hostRender, debug, pack, unpack,
+        // 玩家電腦：手把／控制板的 R1、R2 起降，送指令給主機（與鍵盤 T／L 相同）
+        cmd(c) { if (isClient() && (c === 'takeoff' || c === 'land')) send({ t: 'cmd', c }); }
     };
 })();
 window.__lan = LAN;
