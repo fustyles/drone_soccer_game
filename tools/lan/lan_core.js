@@ -557,7 +557,9 @@ const LAN = (function () {
             rigs: RIGS.map(r => ({ id: r.id, x: +r.position.x.toFixed(2), y: +r.position.y.toFixed(2), z: +r.position.z.toFixed(2), yaw: +new THREE.Euler().setFromQuaternion((r.mesh || r).quaternion, 'YXZ').y.toFixed(2), gp: r.gp && r.gp.connected ? [r.gp.lx, r.gp.ly, r.gp.rx, r.gp.ry].map(v => +v.toFixed(2)) : null, thr: +(r.input.throttle || 0).toFixed(2), keys: r.ai ? undefined : Object.keys(r.keys).filter(k => r.keys[k]) })) };
     }
     return {
-        get role() { return st.role; }, isClient, initUI, clientFrame, hostAfterFrame, hostRender, debug, pack, unpack
+        get role() { return st.role; }, isClient, initUI, clientFrame, hostAfterFrame, hostRender, debug, pack, unpack,
+        // 玩家電腦：手把／控制板的 R1、R2 起降，送指令給主機（與鍵盤 T／L 相同）
+        cmd(c) { if (isClient() && (c === 'takeoff' || c === 'land')) send({ t: 'cmd', c }); }
     };
 })();
 window.__lan = LAN;

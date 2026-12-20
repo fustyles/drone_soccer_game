@@ -1378,6 +1378,147 @@ const STICK_MODE = (function () {
 })();
     </script>
     <!-- shared:stick-mode:end -->
+    <!-- shared:pad-buttons:begin 共用區塊（由 tools/sync_shared.py 從 tools/shared/pad_buttons.js 產生，請勿直接修改） -->
+    <script>
+// ============================================================
+// PAD_BUTTONS：手把／控制板按鍵起降（USB 手把、藍牙控制板、序列埠控制板版的每個遊戲）
+//   控制板資料：LX,LY,RX,RY[,R1[,R2[,L1]]]
+//     · 第 5、6、7 個值可有可無（看燒錄的程式），沒有傳就忽略
+//     · 值只會是 1（按下）或 0（放開）：只認 '1' 為按下，其他一律算沒按
+//     · R1 起飛、R2 降落、L1 教練接管（教練機模式，按一下切換）
+//   USB 手把：標準配置的 R1（按鍵 5）、R2（按鍵 7）、L1（按鍵 4），規則相同
+//   共同規則：
+//     · 由放開變成按下的那一刻觸發一次，按住不重複（相容 ButtonPressed 只送一次 1，也相容按住一直送 1）
+//     · R1、R2 同時按下：捨棄，當作都沒按
+//     · 剛連上（或訊號中斷超過 1 秒後恢復）時，要先收到一次「放開」才開始計，避免一連上就自己起飛
+//   頁面整合：
+//     控制板解析出搖桿值後呼叫 PAD_BUTTONS.boardLine(虛擬手把, line)
+//     每格讀手把時呼叫 PAD_BUTTONS.handle(識別名, 手把, 是否生效, (c) => 起飛或降落)，c 為 'takeoff'／'land'
+//     多人頁用 PAD_BUTTONS.rigAction(rig, c, triggerTakeoff, triggerLanding)：區網連線的玩家電腦改送指令給主機
+// ============================================================
+const PAD_BUTTONS = (function () {
+    const KEYS = [['r1', 5, 4], ['r2', 7, 5], ['l1', 4, 6]];   // [名稱, 標準手把按鍵編號, 控制板欄位（0 起算）]
+    const RECONNECT_MS = 1000;
+    const FLASH_MS = 300;
+
+    // ---- 控制板：解析第 5～7 個值，判斷「新按下」的次數記在 pad._btn.count ----
+    function boardLine(pad, line) {
+        const now = performance.now();
+        const st = pad._btn || (pad._btn = { prev: {}, armed: {}, count: { r1: 0, r2: 0, l1: 0 }, flash: {}, has: {}, lastAt: 0 });
+        if (now - st.lastAt > RECONNECT_MS) { st.armed = {}; st.prev = {}; }   // 剛連上：先看到一次放開才開始計
+        st.lastAt = now;
+        if (line.charCodeAt(line.length - 1) === 13) line = line.slice(0, -1);   // 序列埠 println 的行尾 \r
+        const f = line.split(',');
+        const v = {};
+        KEYS.forEach(([k, , col]) => {
+            v[k] = f.length > col ? f[col] === '1' : null;
+            if (f.length > col) st.has[k] = true;
+        });
+        if (v.r1 && v.r2) { v.r1 = false; v.r2 = false; }   // R1、R2 同時按下：捨棄
+        if (!pad.buttons) pad.buttons = [];
+        KEYS.forEach(([k, b]) => {
+            const val = v[k];
+            if (val === null) return;
+            if (!st.armed[k]) { if (!val) st.armed[k] = true; }
+            else if (val && !st.prev[k]) { st.count[k]++; st.flash[k] = now; }
+            st.prev[k] = val;
+            pad.buttons[b] = { pressed: val, touched: val, value: val ? 1 : 0 };
+        });
+    }
+
+    // ---- 每格讀一次：回傳這一格「新按下」的 { r1, r2, l1 } ----
+    const states = {};
+    function poll(key, pad) {
+        const out = { r1: false, r2: false, l1: false };
+        const id = pad ? (pad._btn ? pad._btn : (pad.index + '|' + pad.id)) : null;
+        let s = states[key];
+        if (!s || s.id !== id) s = states[key] = { id, prev: {}, armed: {}, count: null };
+        if (!pad) return out;
+        if (pad._btn) {   // 控制板：解析時已判斷好；第一次讀到只記下目前次數
+            const c = pad._btn.count;
+            if (s.count) KEYS.forEach(([k]) => { if (c[k] > s.count[k]) out[k] = true; });
+            s.count = { r1: c.r1, r2: c.r2, l1: c.l1 };
+            return out;
+        }
+        const b = pad.buttons || [];   // USB 手把
+        const v = {};
+        KEYS.forEach(([k, i]) => { const x = b[i]; v[k] = !!(x && (x.pressed || x.value > 0.5)); });
+        if (v.r1 && v.r2) { v.r1 = false; v.r2 = false; }
+        KEYS.forEach(([k]) => {
+            if (!s.armed[k]) { if (!v[k]) s.armed[k] = true; }
+            else if (v[k] && !s.prev[k]) out[k] = true;
+            s.prev[k] = v[k];
+        });
+        return out;
+    }
+    // 讀按鍵並在生效時起降（設定面板開著時照樣讀，只是不動作，關閉後才不會補觸發）
+    function handle(key, pad, active, act) {
+        const o = poll(key, pad);
+        if (active && act) {
+            if (o.r1) act('takeoff');
+            if (o.r2) act('land');
+        }
+        return o;
+    }
+    // 多人頁：起降某位玩家的無人機；區網連線的玩家電腦改送指令給主機（與鍵盤 T／L 相同）
+    // takeoff／land：頁面自己的 triggerTakeoff(rig)／triggerLanding(rig)
+    function rigAction(rig, c, takeoff, land) {
+        const lan = window.__lan;
+        if (lan && lan.isClient && lan.isClient()) { if (lan.cmd) lan.cmd(c); return; }
+        if (c === 'takeoff') takeoff(rig); else land(rig);
+    }
+
+    // ---- 搖桿設定面板：「按鍵」狀態燈（監看器正在看的那支手把／控制板） ----
+    const rows = [];
+    function initUI() {
+        document.querySelectorAll('#psModeDesc').forEach(modeDesc => {
+            const modeRow = modeDesc.parentNode;
+            if (!modeRow || modeRow.dataset.padBtnDone) return;
+            modeRow.dataset.padBtnDone = '1';
+            const row = document.createElement('div');
+            row.className = modeRow.className;
+            const title = modeRow.querySelector('span');
+            const pill = (k, t) => `<span data-pb="${k}" style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;` +
+                `border:1px solid rgba(148,163,184,.35);font-size:12px;color:#94a3b8"><i style="width:9px;height:9px;border-radius:50%;background:#334155;display:inline-block"></i>${t}</span>`;
+            row.innerHTML = `<span class="${title ? title.className : ''}">按鍵</span>` +
+                `<div style="display:flex;gap:6px;flex-wrap:wrap">${pill('r1', 'R1 起飛')}${pill('r2', 'R2 降落')}${pill('l1', 'L1 教練接管')}</div>` +
+                `<span class="${modeDesc.className}">控制板第 5、6、7 個值（只認 1 為按下，可不送）或 USB 手把的 R1、R2、L1；按下一次觸發一次，R1、R2 同時按視為沒按</span>`;
+            const stickRow = modeRow.parentNode.querySelector('[aria-label="搖桿模式"]');
+            const after = stickRow ? stickRow.parentNode : modeRow;
+            after.parentNode.insertBefore(row, after.nextSibling);
+            rows.push(row);
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initUI); else initUI();
+    let monAt = 0;
+    function monitor(pad) {
+        const now = performance.now();
+        if (!rows.length || now - monAt < 50) return;
+        monAt = now;
+        KEYS.forEach(([k, b]) => {
+            let on = false, dim = false;
+            if (pad && pad._btn) {
+                on = now - (pad._btn.flash[k] || -1e9) < FLASH_MS || !!pad._btn.prev[k];
+                dim = !pad._btn.has[k];
+            } else if (pad) {
+                const x = (pad.buttons || [])[b];
+                on = !!(x && (x.pressed || x.value > 0.5));
+            } else dim = true;
+            rows.forEach(r => {
+                const el = r.querySelector(`[data-pb="${k}"]`);
+                el.style.opacity = dim ? '.4' : '';
+                el.style.color = on ? '#fbbf24' : '#94a3b8';
+                el.style.borderColor = on ? 'rgba(251,191,36,.8)' : 'rgba(148,163,184,.35)';
+                el.firstChild.style.background = on ? '#fbbf24' : '#334155';
+                el.title = dim ? (pad ? '控制板沒有送這個值' : '尚未連接') : '';
+            });
+        });
+    }
+
+    return { boardLine, poll, handle, rigAction, monitor };
+})();
+    </script>
+    <!-- shared:pad-buttons:end -->
     <!-- shared:goal-view:begin 共用區塊（由 tools/sync_shared.py 從 tools/shared/goal_view.js 產生，請勿直接修改） -->
     <script>
 // ============================================================
@@ -1456,13 +1597,13 @@ window.GOAL_VIEW = (function () {
 //   學員與教練在同一台電腦上同時操控同一台無人機，最後輸出由「混控」決定聽誰的：
 //   · 自動逐軸優先：教練哪一軸（高度／偏航／前後／左右）離開中位，那一軸就聽教練的；
 //     教練回中後再等 GRACE_MS 才交還學員（這段時間該軸為中位，無人機先穩住）
-//   · 完全接管：教練手把按住 LB／RB／LT／RT 任一鍵（鍵盤版按 N 切換），四軸全部由教練控制
+//   · 完全接管：教練按 L1（控制板第 7 個值、USB 手把 LB）或鍵盤 N 切換，四軸全部由教練控制
 //   · 起飛、降落、馬達、速度檔位兩人都能按（沿用原本的按鍵與按鈕）
 //   鍵盤版：學員用原本鍵位；教練用 G／V 升降、F／B 偏航、U／H 前後、Y／J 左右、N 接管
 //           （開啟教練機模式時，馬達／檔位改按 Shift+B／Shift+G，與鍵盤多人版相同）
 //   USB 手把版：在「搖桿設定」面板的「教練」頁指定教練手把並校正（可不指定）
 //   藍牙控制板、序列埠控制板版：在「搖桿設定」的「教練」頁連第二塊控制板（第二台藍牙／第二個序列埠），或改選 USB 手把；
-//           教練控制板送出第 5 個值為 1 時接管（例如「左X,左Y,右X,右Y,R1」按住 R1）；各版本都可按鍵盤 N 切換接管
+//           教練的 R1／R2 也能起飛／降落（PAD_BUTTONS），L1 切換接管；各版本都可按鍵盤 N 切換接管
 //   遊戲端整合：
 //     鍵盤版：COACH.setup({ kind: 'keyboard' })；每個物理步呼叫 COACH.mixKeys(keys, studentKeys)，
 //             觸控輸入在 COACH.owns(軸) 為 true 時不生效
@@ -1476,11 +1617,10 @@ const COACH = (function () {
     const STORE_KEY = 'droneCoachMode1';
     const GRACE_MS = 400;          // 教練回中後延遲交還學員的時間
     const PAD_ACTIVE = 0.15;       // 教練搖桿超過此量視為介入
-    const TAKEOVER_BUTTONS = [4, 5, 6, 7];   // 標準配置：LB、RB、LT、RT
     const KEY_MAP = { g: ['alt', 1], v: ['alt', -1], f: ['yaw', -1], b: ['yaw', 1], u: ['pitch', 1], h: ['pitch', -1], y: ['roll', -1], j: ['roll', 1] };
     const TAKEOVER_KEY = 'n';
 
-    let cfg = { kind: 'keyboard', notify: null, getStudentIndex: null, setStudentIndex: null, readSticks: null, openSetup: null, board: null };
+    let cfg = { kind: 'keyboard', notify: null, getStudentIndex: null, setStudentIndex: null, readSticks: null, openSetup: null, board: null, action: null };
     let enabled = false;
     try { enabled = localStorage.getItem(STORE_KEY) === '1'; } catch (e) {}
 
@@ -1488,13 +1628,13 @@ const COACH = (function () {
     const owner = { alt: false, yaw: false, pitch: false, roll: false };   // true＝該軸目前聽教練的
     const releaseAt = { alt: 0, yaw: 0, pitch: 0, roll: 0 };
     const keyDown = {};
-    let keyTakeover = false, padTakeover = false, takeoverPrev = false;
+    let keyTakeover = false, takeoverPrev = false;   // 接管：鍵盤 N 或教練 L1 切換
     let coachIndex = null, coachPadName = '', coachPadSeen = false;
     let anyPrev = false, lastT = 0;
     const stats = { count: 0, ms: 0 };
 
     function notify(t) { if (cfg.notify) cfg.notify(t); }
-    function takeover() { return enabled && (keyTakeover || padTakeover || boardTakeover); }
+    function takeover() { return enabled && keyTakeover; }
     function owns(a) { return enabled && owner[a]; }
 
     // ---------------- 混控：決定每一軸聽誰的 ----------------
@@ -1584,23 +1724,20 @@ const COACH = (function () {
     }
     function readCoachPad(blocked) {
         AXES.forEach(a => { coach[a] = 0; });
-        padTakeover = false;
         if (!enabled) return null;
         const p = findCoachPad();
         if (!p || blocked) return p;
         applySticks(p);
-        padTakeover = TAKEOVER_BUTTONS.some(b => p.buttons[b] && (p.buttons[b].pressed || p.buttons[b].value > 0.5));
         return p;
     }
     // ---------------- 控制板版：教練連第二塊控制板（序列埠／藍牙） ----------------
     const BOARD_TIMEOUT_MS = 500;   // 超過 0.5 秒沒收到資料視為訊號中斷，教練輸入歸零
     const BLE_COACH_KEY = 'droneCoachBle1';
     const cb = { port: null, reader: null, loop: null, device: null, ch: null, onValue: null, closing: false, connecting: false,
-                 label: '', error: '', raw: null, btn: 0, lastAt: 0, retryTimer: null };
-    let boardTakeover = false;
+                 label: '', error: '', raw: null, lastAt: 0, retryTimer: null };
     function bc() { return cfg.board || null; }
     function boardFresh() { return !!(cb.port || cb.device) && cb.lastAt > 0 && performance.now() - cb.lastAt < BOARD_TIMEOUT_MS; }
-    // 每行「左X,左Y,右X,右Y」（0～255）；第 5 個值為 1 時當作教練接管鍵
+    // 每行「左X,左Y,右X,右Y[,R1,R2,L1]」（0～255）；R1／R2／L1 交給 PAD_BUTTONS 判斷
     function boardLine(line) {
         const b = bc();
         const m = b && b.lineRe.exec(line);
@@ -1608,10 +1745,9 @@ const COACH = (function () {
         let v = [+m[1], +m[2], +m[3], +m[4]];
         if (v.some(n => n > 255)) return;
         if (typeof STICK_MODE !== 'undefined') v = STICK_MODE.board(v);   // 日本手：左X,右Y,右X,左Y
-        const extra = line.split(',')[4];
         cb.raw = v;
-        cb.btn = extra !== undefined && +extra === 1 ? 1 : 0;
         cb.lastAt = performance.now();
+        if (typeof PAD_BUTTONS !== 'undefined') PAD_BUTTONS.boardLine(boardPad, line);
     }
     // X：0(左)～127(中)～255(右)；Y：0(上)～128(中)～255(下)；換成和學員虛擬手把相同的 -1～+1 原始值，校正由頁面處理
     function bx(v) { return v >= 127 ? (v - 127) / 128 : (v - 127) / 127; }
@@ -1818,17 +1954,26 @@ const COACH = (function () {
 
     // 讀教練輸入：控制板版優先用教練控制板，沒有時改用 USB 手把
     function readCoach(blocked) {
-        boardTakeover = false;
+        let src = null, dev = null;
         if (enabled && cfg.kind === 'board' && boardFresh()) {
             AXES.forEach(a => { coach[a] = 0; });
-            padTakeover = false;
-            if (!blocked) {
-                applySticks(updateBoardPad());
-                boardTakeover = cb.btn === 1;
-            }
-            return 'board';
+            if (!blocked) applySticks(updateBoardPad());
+            src = 'board'; dev = boardPad;
+        } else {
+            dev = readCoachPad(blocked);
+            src = dev ? 'pad' : null;
         }
-        return readCoachPad(blocked) ? 'pad' : null;
+        coachButtons(dev, blocked);
+        return src;
+    }
+    // 教練的按鍵：L1 切換接管；R1／R2 起飛／降落（兩人都能按）
+    function coachButtons(dev, blocked) {
+        if (typeof PAD_BUTTONS === 'undefined') return;
+        const o = PAD_BUTTONS.poll('coach', enabled ? dev : null);
+        if (blocked || !enabled) return;
+        if (o.l1) keyTakeover = !keyTakeover;
+        if (o.r1 && cfg.action) cfg.action('takeoff');
+        if (o.r2 && cfg.action) cfg.action('land');
     }
 
     // 搖桿設定面板「教練」頁監看的裝置：教練控制板（有連線時）或指定的教練手把
@@ -1862,7 +2007,7 @@ const COACH = (function () {
     function setEnabled(on) {
         enabled = !!on;
         try { localStorage.setItem(STORE_KEY, enabled ? '1' : '0'); } catch (e) {}
-        keyTakeover = padTakeover = false;
+        keyTakeover = false;
         clearKeys();
         AXES.forEach(a => { coach[a] = 0; owner[a] = false; });
         if (cfg.kind === 'keyboard' && typeof MOTOR !== 'undefined' && MOTOR.setShiftKeys) MOTOR.setShiftKeys(enabled);
@@ -1922,7 +2067,8 @@ const COACH = (function () {
             dev = `<div style="margin-top:10px;font-weight:700;color:#e2e8f0">裝置</div>` +
                 row('學員', cfg.kind === 'board' ? '控制板（搖桿設定「學員」頁）' : '搖桿設定「學員」頁選的手把') +
                 row('教練', `<span data-coach-dev>${enabled ? deviceStatus() : '開啟教練機模式後設定'}</span>`) +
-                row('教練接管', (cfg.kind === 'board' ? '教練控制板送出第 5 個值為 1（例如按住 R1）、' : '') + 'USB 手把按住 LB／RB／LT／RT，或按鍵盤 N 切換') +
+                row('教練接管', (cfg.kind === 'board' ? '教練控制板 L1（第 7 個值）、' : '') + 'USB 手把 L1（LB）或鍵盤 N，按一下切換') +
+                row('教練起降', (cfg.kind === 'board' ? '教練控制板 R1／R2（第 5、6 個值）、' : '') + 'USB 手把 R1／R2（RB／RT）') +
                 `<div style="margin-top:4px">教練的裝置在「搖桿設定」面板的「教練」頁選擇與校正，也可以不設定（只用鍵盤 N 接管）。</div>` +
                 (cfg.openSetup ? `<button type="button" data-coach-setup style="${btnCss}">開啟搖桿設定（教練）</button>` : '');
         }
@@ -2524,6 +2670,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
         function pollGamepad() {
             const p = getPad();
             gamepadInput.connected = !!p;
+            PAD_BUTTONS.handle('student', p, !padSetupOpen, (c) => (c === 'takeoff' ? triggerTakeoff() : triggerLanding())); // R1 起飛、R2 降落
             if (p && !padSetupOpen) {
                 const s = readSticks(p, studentPadCfg);
                 gamepadInput.lx = s[0].x; gamepadInput.ly = s[0].y;
@@ -2855,6 +3002,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
         }
 
         function padMonitorUpdate(p) {
+    PAD_BUTTONS.monitor(p);
             psRoleTick();
             if (!p) {
                 if (psAxisCount !== 0) {
@@ -2954,7 +3102,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
                 }
             }
             psSetText(el('psRoleHint'), !on ? '開啟後可另外設定教練的裝置（可不設定），兩人同時操控同一台無人機'
-                : coach ? '教練的裝置與校正（可不設定）。教練推哪一軸就接手哪一軸；接管：教練手把按住 LB／RB／LT／RT、或鍵盤 N'
+                : coach ? '教練的裝置與校正（可不設定）。教練推哪一軸就接手哪一軸；接管：教練 L1（USB 手把 LB）按一下切換、或鍵盤 N'
                 : '學員的裝置與校正；切到「教練設定」可指定並校正教練的裝置');
         }
         function setupRoleBar() {
@@ -5239,7 +5387,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
 
         // 啟動馬達模組（單人版：B／G 切換）
         MOTOR.setup({ mode: 'single', notify: (t) => showSystemNotification(t) });
-        COACH.setup({ kind: 'pad', notify: (t) => showSystemNotification(t), getStudentIndex: () => padIndex, setStudentIndex: (i) => { padIndex = i; }, readSticks: (d) => readSticks(d, coachPadCfg), openSetup: (r) => openPadSetup(r) });
+        COACH.setup({ kind: 'pad', notify: (t) => showSystemNotification(t), action: (c) => (c === 'takeoff' ? triggerTakeoff() : triggerLanding()), getStudentIndex: () => padIndex, setStudentIndex: (i) => { padIndex = i; }, readSticks: (d) => readSticks(d, coachPadCfg), openSetup: (r) => openPadSetup(r) });
 </script>
 <script>
 // 比賽計時面板（右下角）避開「操控指南」面板：指南有顯示時（大螢幕、鍵盤裝置），計時面板移到指南正上方、右緣對齊；

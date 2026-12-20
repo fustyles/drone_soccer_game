@@ -1,4 +1,4 @@
-//Generated Date: Tue, 03 Nov 2026 16:59:13 GMT
+//Generated Date: Sun, 20 Dec 2026 11:33:00 GMT
 
 #include "soc/soc.h"
 #include "soc/rtc_cntl_reg.h"
@@ -41,6 +41,6 @@ void loop()
     ps2x.read_gamepad();
   else
     ps2x.read_gamepad(false, 0);
-  Serial.println((String(ps2x.Analog(PSS_LX))+String(",")+String(ps2x.Analog(PSS_LY))+String(",")+String(ps2x.Analog(PSS_RX))+String(",")+String(ps2x.Analog(PSS_RY))));
+  Serial.println((String(ps2x.Analog(PSS_LX))+String(",")+String(ps2x.Analog(PSS_LY))+String(",")+String(ps2x.Analog(PSS_RX))+String(",")+String(ps2x.Analog(PSS_RY))+String(",")+String(ps2x.ButtonPressed(PSB_R1))+String(",")+String(ps2x.ButtonPressed(PSB_R2))));
   delay(10);
 }

@@ -55,12 +55,14 @@ FOLDERS = [
      ['建議使用 Chrome 或 Edge',
       '瀏覽器最多同時讀 4 支手把；超過 4 位玩家時執行資料夾內「手把橋接／啟動手把橋接.bat」（需要 Python）',
       '從網路開啟本頁時，瀏覽器可能詢問是否允許存取本機網路（手把橋接用），請按允許',
+      '手把 R1（RB）起飛、R2（RT）降落，按一下觸發一次，同時按視為沒按',
       '美國手（預設：左搖桿升降＋偏航、右搖桿前後＋左右）／日本手（左搖桿前後＋偏航、右搖桿升降＋左右）在「搖桿設定」（校正）面板切換，所有遊戲共用']),
     ('WebBluetooth', '藍牙控制板版', 'PS2 手把接在控制板上，經藍牙（BLE UART）傳給網頁',
      '控制板（ESP32、HM-10、JDY 等 BLE 透傳模組）＋ PS2 手把',
      ['需使用 Chrome 或 Edge（電腦或 Android）；iPhone／iPad 不支援 Web Bluetooth',
       '控制板經藍牙 UART（BLE 透傳，例如 ESP32 的 Nordic UART 服務、HM-10／JDY 模組的 FFE0／FFE1）送出「左X,左Y,右X,右Y」（0～255）；'
       '每筆可用換行結尾，也可以一次通知送一筆不加換行',
+      '可再加送按鍵「,R1,R2,L1」（只認 1 為按下，可不送）：R1 起飛、R2 降落、L1 教練接管',
       '只支援 BLE 低功耗藍牙，HC-05／HC-06 這類傳統藍牙模組無法使用',
       '進入遊戲後點「手把」→「連接控制板」選擇裝置',
       'PS2 手把需開啟 ANALOG 類比模式（紅燈亮）',
@@ -69,6 +71,7 @@ FOLDERS = [
      '控制板（Arduino、ESP32 等，USB 連接電腦）＋ PS2 手把',
      ['需使用電腦版 Chrome 或 Edge',
       '控制板每行送出「左X,左Y,右X,右Y」（0～255），傳輸速率 115200',
+      '可再加送按鍵「,R1,R2,L1」（只認 1 為按下，可不送）：R1 起飛、R2 降落、L1 教練接管',
       'PS2 手把需開啟 ANALOG 類比模式（紅燈亮）',
       '美國手／日本手在「搖桿設定」面板切換：切成日本手時，收到的「左X,左Y,右X,右Y」自動對調成「左X,右Y,右X,左Y」，控制板程式不用改']),
 ]
@@ -82,7 +85,7 @@ PS2_EXAMPLES = {
 PS2_PROMPTS = {'WebBluetooth': 'PS2/PS2_WebBluetooth/Claude 改寫遊戲提示詞.txt', 'WebSerial': 'PS2/PS2_WebSerial/Claude 改寫遊戲提示詞.txt'}
 PS2_FILES = '每個範例資料夾內有 .ino（Arduino 程式，需安裝 PS2X_lib 函式庫）、.xml（積木程式檔，可匯入積木編輯器）、.png（積木程式截圖）'
 DATA_FORMAT = [
-    '每筆資料：左X,左Y,右X,右Y（文字，逗號分隔），範例程式每 10 毫秒送一筆',
+    '每筆資料：左X,左Y,右X,右Y,R1,R2（文字，逗號分隔），範例程式每 10 毫秒送一筆；R1、R2 用 ButtonPressed()，按下的那一筆是 1，其他都是 0',
     'X：0（左）～127（中）～255（右）；Y：0（上）～128（中）～255（下）',
     '控制板一律照實際搖桿送「左X,左Y,右X,右Y」；日本手玩家在遊戲的「搖桿設定」切到日本手，網頁收到後自動對調成「左X,右Y,右X,左Y」',
     '左搖桿：上下控制升降、左右偏航旋轉；右搖桿：前後左右移動',
@@ -97,6 +100,8 @@ WIRING = [
     ['Arduino NANO', 'GND', '5V', 'D12 (PB4)', 'D11 (PB3)', 'D10 (PB2)', 'D13 (PB5)'],
     ['Raspberry Pi Pico W', 'GND', '3V3 (OUT)', 'GP16', 'GP19', 'GP17', 'GP18'],
     ['BBC micro:bit', 'GND', '3V', 'P14', 'P15', 'P16（用 MakeCode 擴充時接 P12）', 'P13'],
+    ['AMB82-mini', 'GND', 'V_USB', '14', '13', '12', '15'],
+    ['HUB 8735 Ultra', 'GND', '5V', '5', '4', '3', '6'],
 ]
 WIRING_PINS = [
     'DAT：手把 → 開發板的資料線（對應 SPI 的 MISO）',
@@ -115,7 +120,7 @@ WIRING_STEPS = [
     'Pico W 改寫 GP 後面的數字，並改用上方 Pico W 的函式庫（指令不同，程式要改寫）。'
     'micro:bit 沒有附範例程式，接線照上表，讀取程式需另外撰寫（例如在 MakeCode 加入上方的 pxt-ps2-controller 擴充），送出的資料格式要與下方相同',
     '上傳程式後打開 PS2 手把電源，等手把與接收器配對完成（指示燈由閃爍變恆亮），再按 ANALOG 鍵讓紅燈亮起（類比模式）',
-    '打開序列埠監控視窗（115200）確認：出現「連接成功」表示開發板已讀到接收器。序列埠版範例接著會一直送出 4 個數字，推動搖桿時數字跟著變化；'
+    '打開序列埠監控視窗（115200）確認：出現「連接成功」表示開發板已讀到接收器。序列埠版範例接著會一直送出 6 個數字（4 個搖桿值和 R1、R2），推動搖桿時數字跟著變化，按 R1、R2 時那一筆會出現 1；'
     '藍牙版範例的搖桿數值只經藍牙送出，監控視窗不會出現數字，直接開遊戲連接即可',
     '確認後關閉序列埠監控視窗（序列埠版遊戲才能開啟同一個序列埠），再開遊戲連接控制板',
 ]
@@ -143,16 +148,19 @@ PS2_LIBS = [
 PS2_LIBS_NOTE = 'makerviet 的 Arduino-PS2X-ESP32-Makerbot 分支是為 VIA Makerbot ESP32 板修改，頁面沒有寫支援 ESP32-C3／S3，所以不列入建議'
 
 EXTEND_NOTES = [
-    '控制板可以在 4 個搖桿值後面再加欄位，例如把「左X,左Y,右X,右Y」擴充為「左X,左Y,右X,右Y,R1,R2」（按鈕按下送 1、放開送 0）',
-    '遊戲只讀前 4 個搖桿值，後面多出來的欄位會自動略過，不會被當成錯誤資料，所以先改控制板程式也不影響現有遊戲',
-    '要讓 R1 起飛、R2 降落，除了控制板程式，也要修改遊戲網頁讀取第 5、6 個值：可把 PS2 資料夾內「Claude 改寫遊戲提示詞.txt」'
-    '的資料格式改成擴充後的格式，再加上按鈕要做的動作，連同遊戲網頁一起交給 Claude 改寫',
+    '控制板可以在 4 個搖桿值後面加上按鍵：「LX,LY,RX,RY,R1,R2,L1」，R1 起飛、R2 降落、L1 教練接管（教練機模式，按一下切換）；所有遊戲都已內建',
+    '第 5、6、7 個值可有可無，看燒錄的程式：只送 4 個值照常使用，只送到 R1 就只有起飛；沒有傳的值會忽略',
+    'R1、R2（和 L1）的值只會是 1（按下）或 0（放開）',
+    '按下一次只觸發一次：範例程式用 PS2X 的 ButtonPressed()，按下時只送一次 1；R1、R2 同時為 1 視為沒按',
+    '剛連上控制板時，要先收到一次 0 才開始計，避免燒錄程式寫反或按鍵卡住時一連上就自己起飛',
+    '多人遊戲中每塊控制板只起降自己那台無人機；區網連線版由玩家電腦送起飛／降落指令給主機',
+    '「搖桿設定」面板有「按鍵」狀態燈，可確認控制板有沒有送對；USB 手把版的 R1、R2、L1（RB、RT、LB）規則相同',
 ]
-EXTEND_ARDUINO = ('Serial.println(String(ps2x.Analog(PSS_LX)) + "," + String(ps2x.Analog(PSS_LY)) + "," +\n'
-                  '               String(ps2x.Analog(PSS_RX)) + "," + String(ps2x.Analog(PSS_RY)) + "," +\n'
-                  '               String(ps2x.Button(PSB_R1) ? 1 : 0) + "," + String(ps2x.Button(PSB_R2) ? 1 : 0));')
-EXTEND_PROMPT = ('資料格式擴充為：左X,左Y,右X,右Y,R1,R2。R1、R2 是按鈕，按下為 1、放開為 0。'
-                 'R1 由 0 變成 1 時一鍵起飛，R2 由 0 變成 1 時一鍵降落。舊的 4 個值格式仍要能使用。')
+EXTEND_ARDUINO = ('// PS2 資料夾範例程式的送法：LX,LY,RX,RY,R1,R2\n'
+                  'Serial.println(String(ps2x.Analog(PSS_LX)) + String(",") + String(ps2x.Analog(PSS_LY)) + String(",") +\n'
+                  '               String(ps2x.Analog(PSS_RX)) + String(",") + String(ps2x.Analog(PSS_RY)) + String(",") +\n'
+                  '               String(ps2x.ButtonPressed(PSB_R1)) + String(",") + String(ps2x.ButtonPressed(PSB_R2)));\n'
+                  '// 教練機模式的教練控制板要接管鍵時，再加第 7 個值：+ String(",") + String(ps2x.ButtonPressed(PSB_L1))')
 
 # 教練機模式（前鋒機挑戰、防守機挑戰）
 COACH_NOTES = [
@@ -167,9 +175,9 @@ COACH_NOTES = [
 ]
 COACH_DEVICES = [
     ('鍵盤／觸控版', '學員用原本鍵位；教練用 G／V 升降、F／B 偏航、U／H 前進後退、Y／J 左右，N 切換接管。開啟教練機模式時，馬達與檔位改按 Shift+B／Shift+G'),
-    ('USB 手把版', '「搖桿設定」的「學員設定」「教練設定」兩頁各選一支手把、各自校正（選到對方的手把會自動對調）；教練按住 LB／RB／LT／RT 任一鍵或按鍵盤 N 接管'),
+    ('USB 手把版', '「搖桿設定」的「學員設定」「教練設定」兩頁各選一支手把、各自校正（選到對方的手把會自動對調）；教練 R1／R2（RB／RT）也能起飛／降落，L1（LB）或鍵盤 N 按一下切換接管'),
     ('藍牙控制板版、序列埠控制板版', '學員連一塊控制板；「教練設定」頁再連第二塊控制板（第二台藍牙控制板／第二個序列埠），或改選一支 USB 手把，各自校正，可一鍵對調學員與教練控制板；'
-     '教練控制板送出第 5 個值為 1（例如「左X,左Y,右X,右Y,R1」按住 R1）、USB 手把按住 LB／RB／LT／RT，或按鍵盤 N 接管'),
+     '教練的 R1／R2 也能起飛／降落；教練控制板 L1（第 7 個值）、USB 手把 L1（LB）或鍵盤 N 按一下切換接管'),
 ]
 
 LAN_NOTES = [
@@ -315,9 +323,8 @@ def section(folder):
                    '<h4>接線與測試步驟</h4><ol>' + ''.join(f'<li>{esc(x)}</li>' for x in WIRING_STEPS) + '</ol>'
                    '<h4>常見問題</h4><ul>' + ''.join(f'<li>{esc(x)}</li>' for x in WIRING_FAQ) + '</ul>'
                    '<h4>資料格式</h4><ul>' + ''.join(f'<li>{esc(x)}</li>' for x in DATA_FORMAT) + '</ul>'
-                   '<h4>擴充資料（例如 R1 起飛、R2 降落）</h4><ul>' + ''.join(f'<li>{esc(x)}</li>' for x in EXTEND_NOTES) + '</ul>'
-                   f'<p>Arduino 送出範例：</p><pre class="mono">{esc(EXTEND_ARDUINO)}</pre>'
-                   f'<p>提示詞補充範例：</p><pre class="mono">{esc(EXTEND_PROMPT)}</pre></details>')
+                   '<h4>按鍵起降（R1 起飛、R2 降落、L1 教練接管）</h4><ul>' + ''.join(f'<li>{esc(x)}</li>' for x in EXTEND_NOTES) + '</ul>'
+                   f'<p>Arduino 送出範例：</p><pre class="mono">{esc(EXTEND_ARDUINO)}</pre></details>')
     for gid, gname, gsub in GROUPS:
         games = [g for g in GAMES if g[5] == gid and exists(key, g[0])]
         if not games:
@@ -431,9 +438,9 @@ def build_readme(count):
           '', '### 資料格式', ''] + [f'- {x}' for x in DATA_FORMAT] + [
           '- 序列埠：傳輸速率 115200，每筆以換行結尾（`Serial.println`）',
           '- 藍牙：BLE UART 以通知（notify）送出，每筆可用換行結尾，也可以一次通知送一筆', '',
-          '### 擴充資料（例如 R1 起飛、R2 降落）', ''] + [f'- {x}' for x in EXTEND_NOTES] + [
+          '### 按鍵起降（R1 起飛、R2 降落、L1 教練接管）', ''] + [f'- {x}' for x in EXTEND_NOTES] + [
           '', 'Arduino 送出範例（序列埠版；藍牙版把同樣的字串交給 `characteristicTX->setValue()` 後 `notify()`）：', '',
-          '```cpp', EXTEND_ARDUINO, '```', '', '提示詞補充範例：', '', '```text', EXTEND_PROMPT, '```', '']
+          '```cpp', EXTEND_ARDUINO, '```', '']
     L += ['## 共通操控（鍵盤）', '',
           '| 按鍵 | 功能 |', '|---|---|',
           '| W／S | 油門上升／下降（放開維持高度） |', '| A／D | 向左／向右偏航旋轉 |', '| 方向鍵 | 前進、後退、左右側滾 |',

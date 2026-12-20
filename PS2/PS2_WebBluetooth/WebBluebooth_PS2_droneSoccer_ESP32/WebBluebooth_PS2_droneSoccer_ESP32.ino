@@ -1,4 +1,4 @@
-//Generated Date: Fri, 06 Nov 2026 07:08:20 GMT
+//Generated Date: Sun, 20 Dec 2026 11:32:24 GMT
 
 String Feedback="",bleData="",Command="",cmd="",p1="",p2="",p3="",p4="",p5="",p6="",p7="",p8="",p9="";
 byte receiveState=0,cmdState=1,pState=1,questionState=0,equalState=0,semicolonState=0;
@@ -136,7 +136,7 @@ void loop()
     ps2x.read_gamepad();
   else
     ps2x.read_gamepad(false, 0);
-  characteristicTX->setValue(String((String(ps2x.Analog(PSS_LX))+String(",")+String(ps2x.Analog(PSS_LY))+String(",")+String(ps2x.Analog(PSS_RX))+String(",")+String(ps2x.Analog(PSS_RY)))).c_str());
+  characteristicTX->setValue(String((String(ps2x.Analog(PSS_LX))+String(",")+String(ps2x.Analog(PSS_LY))+String(",")+String(ps2x.Analog(PSS_RX))+String(",")+String(ps2x.Analog(PSS_RY))+String(",")+String(ps2x.ButtonPressed(PSB_R1))+String(",")+String(ps2x.ButtonPressed(PSB_R2)))).c_str());
   characteristicTX->notify();
   delay(10);
 }

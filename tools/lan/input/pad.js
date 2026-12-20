@@ -6,7 +6,7 @@ const LAN_INPUT = {
     motorKeys: 'B／G',
     waitHelp: `<div>用<b style="color:#67e8f9">手把（或控制板）</b>操控：左搖桿＝油門／偏航，右搖桿＝前後左右</div>
                     <div>畫面上的<b style="color:#67e8f9">「手把」</b>按鈕可選擇手把、對應搖桿軸與校正（只需設定這台電腦的一支手把）</div>
-                    <div><kbd>T</kbd> 起飛　<kbd>L</kbd> 降落　<kbd>C</kbd> 切換視角　<kbd>[</kbd><kbd>]</kbd> 視野　<kbd>M</kbd> 靜音</div>`,
+                    <div><kbd>T</kbd>／R1 起飛　<kbd>L</kbd>／R2 降落　<kbd>C</kbd> 切換視角　<kbd>[</kbd><kbd>]</kbd> 視野　<kbd>M</kbd> 靜音</div>`,
     localSetup() { },   // 單機模式：維持原本的手把設定畫面
     hostSetup() {
         // 主機不接手把：各機的搖桿值都來自網路，本機不讀手把（否則會把玩家送來的數值蓋成 0）

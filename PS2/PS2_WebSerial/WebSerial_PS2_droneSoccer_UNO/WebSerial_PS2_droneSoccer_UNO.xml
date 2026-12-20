@@ -98,41 +98,63 @@
                   <shadow type="text" id="XzBbQ0ixYI2!{9lXmo]n">
                     <field name="TEXT"></field>
                   </shadow>
-                  <block type="text_join" id="e*sP77I.8U$vxS3V!ouR">
-                    <mutation items="7"></mutation>
+                  <block type="text_join" id="UP,,yTu4c719}6`spIlq">
+                    <mutation items="11"></mutation>
                     <value name="ADD0">
-                      <block type="ps2_analog_read" id="j(YQ-}Vgry$5Nnl!+_7v">
+                      <block type="ps2_analog_read" id="8f7gtu0,=rt:q=;E9MK!">
                         <field name="analog">PSS_LX</field>
                       </block>
                     </value>
                     <value name="ADD1">
-                      <block type="text" id="NxC1f3XB?WP?vbc:.mV-">
+                      <block type="text" id="{9K8}zO*]k8Bhi*a2MJz">
                         <field name="TEXT">,</field>
                       </block>
                     </value>
                     <value name="ADD2">
-                      <block type="ps2_analog_read" id="3oFxJ8}Y/{jxOPh5ReH8">
+                      <block type="ps2_analog_read" id="X6S+pMq=gzq[KEuJlp~^">
                         <field name="analog">PSS_LY</field>
                       </block>
                     </value>
                     <value name="ADD3">
-                      <block type="text" id="=tFI99xx#mGmq?joZ]3[">
+                      <block type="text" id="9L~D?I*rZ/F6$sStJ8iU">
                         <field name="TEXT">,</field>
                       </block>
                     </value>
                     <value name="ADD4">
-                      <block type="ps2_analog_read" id="X$cs7Vic!$af~apdj/`B">
+                      <block type="ps2_analog_read" id="xbYS-1(jh!8rO)8f]5^T">
                         <field name="analog">PSS_RX</field>
                       </block>
                     </value>
                     <value name="ADD5">
-                      <block type="text" id="!Y61X!O!|%w36Go%4Dwh">
+                      <block type="text" id="H9@V1+ZML^RG=6R8J;zb">
                         <field name="TEXT">,</field>
                       </block>
                     </value>
                     <value name="ADD6">
-                      <block type="ps2_analog_read" id="rSwA.%}YJ(.|d]UbT})0">
+                      <block type="ps2_analog_read" id="ydPyZsY#{,FaVV7`_C3C">
                         <field name="analog">PSS_RY</field>
+                      </block>
+                    </value>
+                    <value name="ADD7">
+                      <block type="text" id="_{kstE_sENV5N}:iZ/51">
+                        <field name="TEXT">,</field>
+                      </block>
+                    </value>
+                    <value name="ADD8">
+                      <block type="ps2_button_event" id="wTBDZiLSSQeH.0?w,LUb">
+                        <field name="button">PSB_R1</field>
+                        <field name="event">press_just</field>
+                      </block>
+                    </value>
+                    <value name="ADD9">
+                      <block type="text" id="C_[rY.I$/{L_ffQ$`KoI">
+                        <field name="TEXT">,</field>
+                      </block>
+                    </value>
+                    <value name="ADD10">
+                      <block type="ps2_button_event" id="n$Qj8_dZx;bq`sOn2w)|">
+                        <field name="button">PSB_R2</field>
+                        <field name="event">press_just</field>
                       </block>
                     </value>
                   </block>

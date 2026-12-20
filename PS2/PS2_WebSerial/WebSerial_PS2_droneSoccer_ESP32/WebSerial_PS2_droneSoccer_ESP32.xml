@@ -1,4 +1,4 @@
-<xml version="F2" board="ESP32 Dev Module" xmlns="https://developers.google.com/blockly/xml">
+<xml xmlns="https://developers.google.com/blockly/xml">
   <block type="board_initializes_setup" id="0" x="90" y="30">
     <field name="BOARD_TYPE">ESP32</field>
     <statement name="CONTENT">
@@ -98,41 +98,63 @@
                   <shadow type="text" id="XzBbQ0ixYI2!{9lXmo]n">
                     <field name="TEXT"></field>
                   </shadow>
-                  <block type="text_join" id="e*sP77I.8U$vxS3V!ouR">
-                    <mutation items="7"></mutation>
+                  <block type="text_join" id="c7{)G@==JsRC]n4SJy@e">
+                    <mutation items="11"></mutation>
                     <value name="ADD0">
-                      <block type="ps2_analog_read" id="j(YQ-}Vgry$5Nnl!+_7v">
+                      <block type="ps2_analog_read" id="Tz]$B~S%Ef6VN8],8zfT">
                         <field name="analog">PSS_LX</field>
                       </block>
                     </value>
                     <value name="ADD1">
-                      <block type="text" id="NxC1f3XB?WP?vbc:.mV-">
+                      <block type="text" id="[_v7h#?;EoMScd^+H.in">
                         <field name="TEXT">,</field>
                       </block>
                     </value>
                     <value name="ADD2">
-                      <block type="ps2_analog_read" id="3oFxJ8}Y/{jxOPh5ReH8">
+                      <block type="ps2_analog_read" id="hZrzs~r[j)jqwr-)VSz0">
                         <field name="analog">PSS_LY</field>
                       </block>
                     </value>
                     <value name="ADD3">
-                      <block type="text" id="=tFI99xx#mGmq?joZ]3[">
+                      <block type="text" id="fL^c3AXc)]SOEcQf)A`/">
                         <field name="TEXT">,</field>
                       </block>
                     </value>
                     <value name="ADD4">
-                      <block type="ps2_analog_read" id="X$cs7Vic!$af~apdj/`B">
+                      <block type="ps2_analog_read" id="}(MzC5n]md6MRn(;FeJD">
                         <field name="analog">PSS_RX</field>
                       </block>
                     </value>
                     <value name="ADD5">
-                      <block type="text" id="!Y61X!O!|%w36Go%4Dwh">
+                      <block type="text" id="HEz(oDyf-Kv|~XQKmRlQ">
                         <field name="TEXT">,</field>
                       </block>
                     </value>
                     <value name="ADD6">
-                      <block type="ps2_analog_read" id="rSwA.%}YJ(.|d]UbT})0">
+                      <block type="ps2_analog_read" id="(l.]uVDdAobMlfGAAR$.">
                         <field name="analog">PSS_RY</field>
+                      </block>
+                    </value>
+                    <value name="ADD7">
+                      <block type="text" id="2fe]9Al{omI,baR1/k;+">
+                        <field name="TEXT">,</field>
+                      </block>
+                    </value>
+                    <value name="ADD8">
+                      <block type="ps2_button_event" id="@FW!1kH)sT7YmbS8??%|">
+                        <field name="button">PSB_R1</field>
+                        <field name="event">press_just</field>
+                      </block>
+                    </value>
+                    <value name="ADD9">
+                      <block type="text" id="8;+wk,(4#wrwR,~kl}Kz">
+                        <field name="TEXT">,</field>
+                      </block>
+                    </value>
+                    <value name="ADD10">
+                      <block type="ps2_button_event" id="AQUL)FInf,V@LNbhH~Jp">
+                        <field name="button">PSB_R2</field>
+                        <field name="event">press_just</field>
                       </block>
                     </value>
                   </block>
