@@ -12,6 +12,7 @@
     <link rel="icon" href="data:,">
     <script src="lang/i18n.js"></script>
     <script src="lang/en.js"></script>
+    <script src="lib/qrcode/qrcode.js"></script>
     <style>
         * { box-sizing: border-box; }
         html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1220; font-family: system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif; color: #0f172a; }
@@ -70,7 +71,7 @@
         #result .big { font: 900 40px/1.1 ui-monospace, Consolas, monospace; color: #0f172a; }
         #result table { margin: 8px auto 4px; border-collapse: collapse; font-size: 13px; text-align: left; }
         #result td { padding: 2px 8px; }
-        #toast { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); z-index: 30; background: rgba(255, 255, 255, .96); color: #831843; border: 1px solid #f9a8d4; border-radius: 10px; padding: 7px 14px; font-size: 13px; font-weight: 700; box-shadow: 0 4px 16px rgba(157, 23, 77, .2); opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 80%; text-align: center; }
+        #toast { position: absolute; left: 50%; top: 178px; transform: translateX(-50%); z-index: 30; background: rgba(255, 255, 255, .96); color: #831843; border: 1px solid #f9a8d4; border-radius: 10px; padding: 7px 14px; font-size: 13px; font-weight: 700; box-shadow: 0 4px 16px rgba(157, 23, 77, .2); opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 80%; text-align: center; }
         #toast.show { opacity: 1; }
         #flash { position: absolute; inset: 0; z-index: 8; pointer-events: none; box-shadow: inset 0 0 120px rgba(239, 68, 68, .9); opacity: 0; transition: opacity .3s; }
         /* 浮動視窗：設定、控制板、軌跡、說明 */
@@ -85,6 +86,34 @@
         .ok { color: #15803d; font-weight: 700; } .err { color: #b91c1c; font-weight: 700; }
         #help ul { margin: 4px 0 8px; padding-left: 1.2em; font-size: 13px; line-height: 1.65; color: #4a1030; }
         kbd { font: 700 11px ui-monospace, Consolas, monospace; background: #fdf2f8; border: 1px solid #f9a8d4; border-radius: 4px; padding: 0 4px; color: #9d174d; }
+        #flash.good { box-shadow: inset 0 0 110px rgba(74, 222, 128, .85); }
+        #splitInfo { font: 700 13px ui-monospace, Consolas, monospace; margin-top: 2px; color: #e2e8f0; }
+        #splitInfo.fast { color: #4ade80; } #splitInfo.slow { color: #fca5a5; }
+        #penInfo { font-size: 12px; color: #fca5a5; font-weight: 800; }
+        #splitInfo:empty, #penInfo:empty { display: none; }
+        #guide { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(244, 114, 182, .35); }
+        #guideArrow { width: 30px; height: 30px; flex: none; transition: transform .12s linear; color: #facc15; }
+        #guideArrow.ok { color: #4ade80; }
+        #guideText { font-size: 12.5px; font-weight: 800; color: #fef9c3; white-space: nowrap; }
+        #miniMap { left: 10px; top: 40px; width: min(220px, 24vw); aspect-ratio: 1; border-radius: 12px; border: 1px solid rgba(244, 114, 182, .6); }
+        #preview { left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 26; width: min(920px, 96%); max-height: calc(100% - 16px); overflow-y: auto; padding: 12px 14px; }
+        #preview h3 { margin: 0 0 8px; color: #9d174d; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+        #preview h3 .x { margin-left: auto; }
+        .pvBody { display: flex; gap: 14px; align-items: stretch; }
+        #pvMap { flex: 1; min-width: 0; aspect-ratio: 1; max-height: min(560px, calc(100vh - 170px)); border-radius: 12px; }
+        #pvSide { width: 270px; flex: none; display: flex; flex-direction: column; font-size: 13px; color: #4a1030; }
+        .pvRow { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; border-bottom: 1px dashed #fce7f3; }
+        .pvSub { margin: 10px 0 2px; font-weight: 900; color: #be185d; font-size: 12px; }
+        .pvOrder { margin-top: 6px; font: 700 12px ui-monospace, Consolas, monospace; color: #9d174d; background: #fdf2f8; border-radius: 8px; padding: 5px 7px; line-height: 1.5; word-break: break-word; }
+        #pvGo { margin-top: auto; font-size: 15px; padding: 9px; }
+        #result table.splits { margin-top: 2px; font-size: 12px; }
+        #result table.splits th { font-weight: 800; color: #9d174d; padding: 1px 8px; text-align: left; }
+        #boardTable, #shareTbl { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; }
+        #boardTable th, #boardTable td { border-bottom: 1px solid #fce7f3; padding: 3px 6px; text-align: left; white-space: nowrap; }
+        #shareCode, #shareInput { width: 100%; height: 64px; font: 11px/1.4 ui-monospace, Consolas, monospace; border: 1px solid #f9a8d4; border-radius: 8px; padding: 5px; resize: vertical; word-break: break-all; }
+        #shareQr { text-align: center; margin: 6px 0; }
+        #shareQr canvas { border: 1px solid #fbcfe8; border-radius: 8px; }
+        @media (max-width: 760px) { .pvBody { flex-direction: column; } #pvSide { width: auto; } }
         [hidden] { display: none !important; }
         body.fly #palette, body.fly #props, body.fly #edHint { display: none; }
         body.edit .hud { display: none; }
@@ -102,7 +131,11 @@
         <button id="btnNew" class="btn" title="新增空白場景（只有起飛與降落地標）">🆕 新增</button>
         <button id="btnImport" class="btn" title="載入場景檔（.json）">📂 載入</button>
         <button id="btnExport" class="btn" title="把目前場景存成檔案（.json）">💾 匯出</button>
+        <button id="btnShare" class="btn" title="把場景做成分享碼、連結或 QR Code；也可以貼上分享碼載入">🔗 分享</button>
+        <button id="btnPreview" class="btn" title="競賽路線預覽：起飛 → 各號門 → 降落（P）">🗺 路線</button>
         <span class="grow"></span>
+        <input id="playerName" class="txt" type="text" maxlength="16" placeholder="玩家名稱" title="玩家名稱（記在排行榜上）" style="width:104px">
+        <button id="btnBoard" class="btn" title="這個場景的排行榜（前 10 名）與幽靈機">🏆 排行榜</button>
         <button id="btnSettings" class="btn" title="限高、限遠、地面與鏡頭設定">⚙ 設定</button>
         <button id="btnSerial" class="btn" title="連接 PS2 控制板（Web Serial）">🎮 控制板</button>
         <button id="btnTrace" class="btn" title="飛行軌跡紀錄（可匯出 CSV）">〰 軌跡</button>
@@ -118,7 +151,8 @@
         <div id="props" class="panel"></div>
         <div id="edHint" class="panel">選取後拖曳控制點：<b style="color:#f97316">● 橘色</b> 旋轉　<b style="color:#2563eb">■ 藍色</b> 放大縮小　<b style="color:#16a34a">▲ 綠色</b> 升降（或 Shift＋拖曳物件）　Alt＝不貼齊　拖曳物件移動　方向鍵微調　<kbd>Q</kbd>/<kbd>E</kbd> 旋轉　<kbd>PgUp</kbd>/<kbd>PgDn</kbd> 升降　<kbd>Del</kbd> 刪除　<kbd>Ctrl</kbd>+<kbd>D</kbd> 複製　<kbd>Ctrl</kbd>+<kbd>Z</kbd> 復原　右鍵拖曳／滾輪：轉動與縮放視角</div>
 
-        <div id="timerBox" class="hud"><div id="timer">00:00.00</div><div id="timerState">待命：按 T 起飛，一離地就開始計時</div><div id="gateInfo"></div></div>
+        <div id="timerBox" class="hud"><div id="timer">00:00.00</div><div id="timerState">待命：按 T 起飛，一離地就開始計時</div><div id="gateInfo"></div><div id="splitInfo"></div><div id="penInfo"></div><div id="guide"><svg id="guideArrow" viewBox="0 0 30 30"><path d="M15 2 L26 24 L15 18 L4 24 Z" fill="currentColor" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/></svg><span id="guideText"></span></div></div>
+        <canvas id="miniMap" class="hud" hidden></canvas>
         <div id="tele" class="hud"></div>
         <div id="keys" class="hud">
             <div><span>↑ ↓</span> 前進／後退　<span>← →</span> 左右平移</div>
@@ -126,6 +160,7 @@
             <div><span>T</span> 起飛　<span>L</span> 降落　<span>R</span> 回到起飛地標</div>
             <div><span>B</span> 有刷／無刷　<span>G</span> 速度檔位　<span>C</span> 切換視角</div>
             <div><span>V</span> 前鏡頭小畫面　<span>M</span> 音效</div>
+            <div><span>H</span> 幽靈機　<span>N</span> 小地圖　<span>P</span> 路線預覽</div>
         </div>
         <div id="camLabel" class="hud"></div>
         <div id="pipLabel" class="hud">前鏡頭 FPV</div>
@@ -141,6 +176,13 @@
             <div class="prow"><label>天空</label><select id="setSky"><option value="day">白天</option><option value="dusk">黃昏</option></select></div>
             <div class="prow"><label>FPV 鏡頭上仰角</label><select id="setTilt"><option value="0">0°（與模擬器相同）</option><option value="15">15°</option><option value="25">25°</option><option value="35">35°</option></select></div>
             <div class="muted">真實 FPV 競速機的鏡頭通常上仰 20°～35°，速度快時機身前傾，畫面才不會只看到地面。</div>
+            <div class="prow"><label>門的導引</label><input id="setGuide" type="checkbox"><span class="muted">方向箭頭、下一道門的黃色光框</span></div>
+            <div class="prow"><label>飛行小地圖</label><input id="setMini" type="checkbox"><span class="muted">左上角顯示路線與目前位置（N）</span></div>
+            <div style="margin:8px 0 2px;font-weight:900;color:#be185d;font-size:13px">罰秒規則（跟著場景存檔與分享）</div>
+            <div class="prow"><label>碰撞一次（秒）</label><input id="ruleCol" type="number" min="0" max="30" step="0.5"></div>
+            <div class="prow"><label>門的順序錯一次（秒）</label><input id="ruleWrong" type="number" min="0" max="30" step="0.5"></div>
+            <div class="prow"><label>碰到限高或限遠一次（秒）</label><input id="ruleFence" type="number" min="0" max="30" step="0.5"></div>
+            <div class="muted">成績＝飛行時間＋罰秒。依序通過所有關卡、降落在降落地標上才算完賽，才會列入排行榜。</div>
             <div class="prow"><label>貼齊格線（設計）</label><select id="setSnap"><option value="0">不貼齊</option><option value="0.1">0.1 公尺</option><option value="0.25">0.25 公尺</option><option value="0.5">0.5 公尺</option><option value="1">1 公尺</option></select></div>
         </div>
 
@@ -161,6 +203,39 @@
             <div class="pbtns"><button id="traceCsv" class="btn pri">匯出選取的 CSV</button><button id="traceCsvAll" class="btn">匯出全部 CSV</button><button id="traceClear" class="btn">清除紀錄</button></div>
         </div>
 
+        <div id="boardPanel" class="panel dlg" hidden>
+            <h3>🏆 排行榜：<span id="boardCourse" style="margin-left:4px"></span><button class="btn x" data-close="boardPanel">✕</button></h3>
+            <div class="muted">每個場景各自保留前 10 名（存在這台電腦的瀏覽器）。成績＝飛行時間＋罰秒；場景改過就是新的排行榜。</div>
+            <table id="boardTable"><thead><tr><th>名次</th><th>玩家</th><th>成績</th><th>飛行時間</th><th>罰秒</th><th>日期</th></tr></thead><tbody></tbody></table>
+            <div class="prow"><label>幽靈機（H）</label><input id="ghostOn" type="checkbox"><span class="muted">起飛後重播第 1 名的飛行（半透明藍色無人機）</span></div>
+            <div class="pbtns"><button id="boardCsv" class="btn pri">匯出排行榜 CSV</button><button id="boardClear" class="btn">清除這個場景的排行榜</button></div>
+        </div>
+
+        <div id="sharePanel" class="panel dlg" hidden>
+            <h3>🔗 場景分享碼<button class="btn x" data-close="sharePanel">✕</button></h3>
+            <div id="shareLen" class="muted"></div>
+            <textarea id="shareCode" readonly></textarea>
+            <div class="pbtns"><button id="shareCopy" class="btn pri">📋 複製分享碼</button><button id="shareCopyLink" class="btn">🔗 複製分享連結</button></div>
+            <div id="shareQr"></div>
+            <div style="margin-top:8px;font-weight:900;color:#be185d;font-size:13px">載入別人的場景</div>
+            <textarea id="shareInput" placeholder="把分享碼（FPV1. 開頭）或分享連結貼在這裡"></textarea>
+            <div class="pbtns"><button id="shareLoad" class="btn pri">📥 載入分享碼</button></div>
+            <div class="muted">分享碼包含整個場景（物件、關卡順序、限高限遠、罰秒規則）。用了「自訂圖片」的場景分享碼會很長，可能做不成 QR Code。載入前，目前的場景會先備份在瀏覽器。</div>
+        </div>
+
+        <div id="preview" class="panel" hidden>
+            <h3>🗺 路線預覽：<span id="pvTitle"></span><button id="pvClose" class="btn x">✕</button></h3>
+            <div class="pvBody">
+                <canvas id="pvMap"></canvas>
+                <div id="pvSide">
+                    <div id="pvInfo"></div>
+                    <label class="muted" style="margin:8px 0 6px;display:flex;align-items:center;gap:4px"><input id="pvAuto" type="checkbox">每次開始飛行先顯示路線預覽</label>
+                    <button id="pvGo" class="btn pri">▶ 開始挑戰（Enter）</button>
+                </div>
+            </div>
+            <div class="muted" style="margin-top:6px">俯視圖：黃色光點沿路線示範飛行順序；粉紅粗線＝門的開口、圓圈數字＝穿越順序；紅色＝起飛地標、黑白格＝降落地標；粉紅虛線圓＝限遠。飛行中按 <kbd>P</kbd> 可以再打開，左上角的小地圖會顯示目前位置。</div>
+        </div>
+
         <div id="help" class="panel dlg" hidden>
             <h3>❓ 操作說明<button class="btn x" data-close="help">✕</button></h3>
             <b>設計場景</b>
@@ -179,6 +254,16 @@
                 <li>無人機足球的設定整套沿用：有刷／無刷馬達（<kbd>B</kbd>）、低／中／高速檔（<kbd>G</kbd>）、慣性、空氣阻力、定高。</li>
                 <li><kbd>C</kbd> 切換視角（跟隨、FPV 第一人稱、高空、自由），<kbd>V</kbd> 開關右上角的前鏡頭小畫面。</li>
                 <li>場地沒有籠子，但有限高與限遠（⚙ 設定）；撞到物件會反彈並記錄碰撞。</li>
+            </ul>
+            <b>競賽</b>
+            <ul>
+                <li><b>路線預覽</b>：開始飛行前會先顯示俯視的路線圖（起飛 → 各號門 → 降落），按 Enter 開始；飛行中左上角的小地圖顯示目前位置與路線進度（<kbd>N</kbd> 開關，<kbd>P</kbd> 再看一次預覽）。</li>
+                <li><b>門的導引</b>：計時框下方的箭頭指向下一道門（對準時變綠色），並顯示距離與要升高或降低多少；下一道門有閃爍的黃色光框。可在 ⚙ 設定關掉。</li>
+                <li><b>分段計時</b>：每通過一道門記一次時間，並和排行榜第 1 名比較（綠色 −＝比較快、紅色 ＋＝比較慢）。</li>
+                <li><b>罰秒</b>：成績＝飛行時間＋罰秒（碰撞、門的順序錯、碰到限高或限遠），秒數在 ⚙ 設定調整，跟著場景存檔。</li>
+                <li><b>排行榜</b>：在上方輸入玩家名稱，完賽就會記錄；每個場景保留前 10 名，可匯出 CSV。</li>
+                <li><b>幽靈機</b>：起飛後會出現半透明的藍色無人機，重播第 1 名的飛行（<kbd>H</kbd> 開關）。</li>
+                <li><b>分享碼</b>：「🔗 分享」把場景變成一串文字、連結或 QR Code；別人貼上分享碼或打開連結就能載入同一個場景。</li>
             </ul>
         </div>
     </div>
@@ -1173,7 +1258,7 @@ function nextGateOrd() { return course.items.filter(isGate).reduce((m, g) => Mat
 // 舊檔或手寫檔：補齊欄位、起飛與降落地標各留一個
 function normalizeCourse(c) {
     if (!c || typeof c !== 'object' || !Array.isArray(c.items)) throw new Error(L('不是 FPV 場景檔'));
-    const out = { format: COURSE_FMT, version: 1, name: String(c.name || L('我的場景')).slice(0, 40), ground: c.ground || 'grass', sky: c.sky || 'day', limits: { alt: clamp(+((c.limits || {}).alt) || 6, 2, 50), radius: clamp(+((c.limits || {}).radius) || 15, 5, 100) }, items: [] };
+    const out = { format: COURSE_FMT, version: 1, name: String(c.name || L('我的場景')).slice(0, 40), ground: c.ground || 'grass', sky: c.sky || 'day', limits: { alt: clamp(+((c.limits || {}).alt) || 6, 2, 50), radius: clamp(+((c.limits || {}).radius) || 15, 5, 100) }, rules: normRules(c.rules), items: [] };
     let hasStart = false, hasFinish = false;
     c.items.forEach(s => {
         if (!s || !TYPES[s.type]) return;
@@ -1564,6 +1649,7 @@ function readSticks() {
     return kbAny || spAny;
 }
 function takeoff() {
+    if (MAP.previewOpen) { MAP.closePreview(); return; }   // 路線預覽開著：先關掉預覽
     if (!drone.support) return;
     drone.autoFlightState = 'takingoff'; drone.takeoffTo = drone.position.y + 1.0;
     toast(L('🛫 自動起飛到離地 1 公尺'));
@@ -1691,8 +1777,8 @@ function collisionStep(touch) {
         COLL.contact[k] = true;
         const sp = touch[k];
         if (k === 'floor') { if (sp > 1.2 && RUN.phase === 'air') onHit(L('地面'), sp, true); return; }
-        if (k === 'fenceR') { RUN.event('geofence', L('限遠')); toast(L('⚠ 已到限遠邊界（電子圍籬）')); return; }
-        if (k === 'fenceH') { RUN.event('geofence', L('限高')); toast(L('⚠ 已到限高')); return; }
+        if (k === 'fenceR') { if (RUN.phase === 'air') RUN.fence++; RUN.event('geofence', L('限遠')); toast(L('⚠ 已到限遠邊界（電子圍籬）')); return; }
+        if (k === 'fenceH') { if (RUN.phase === 'air') RUN.fence++; RUN.event('geofence', L('限高')); toast(L('⚠ 已到限高')); return; }
         if (sp < 0.05) return;
         const o = objs.get(k.slice(2)); if (!o) return;
         if (Ny_support(o) && sp < 0.6) return;   // 輕輕停到平台上不算碰撞
@@ -1714,9 +1800,9 @@ function onHit(name, sp, floor) {
 // ============================================================
 const RUN = {
     phase: 'ground', t0: 0, elapsed: 0, simTime: 0, airT: 0, groundT: 0,
-    nextGate: 1, passed: [], wrong: 0, collisions0: 0, cur: null, best: {},
+    nextGate: 1, passed: [], wrong: 0, fence: 0, collisions0: 0, cur: null, best: {}, lastRes: null,
     event(kind, text) { if (this.cur) this.cur.events.push({ t: r2(this.simTime - this.t0), kind, text: text || '' }), this.cur.pending.push(kind + (text ? ':' + text : '')); },
-    reset() { this.phase = 'ground'; this.elapsed = 0; this.airT = 0; this.groundT = 0; this.nextGate = 1; this.passed = []; this.wrong = 0; this.cur = null; updateGateLabels(); $('result').hidden = true; }
+    reset() { this.phase = 'ground'; this.elapsed = 0; this.airT = 0; this.groundT = 0; this.nextGate = 1; this.passed = []; this.wrong = 0; this.fence = 0; this.cur = null; this.lastRes = null; GHOST.hide(); updateGateLabels(); $('result').hidden = true; }
 };
 function totalGates() { return course.items.filter(isGate).length; }
 function runStep(dt) {
@@ -1731,11 +1817,13 @@ function runStep(dt) {
         if (grounded) { RUN.groundT += dt; if (RUN.groundT > 0.35) { endRun(); return; } } else RUN.groundT = 0;
         gateStep();
         TRACE.tick(dt);
+        GHOST.tick(RUN.elapsed);
     }
 }
 function startRun() {
     RUN.phase = 'air'; RUN.t0 = RUN.simTime; RUN.elapsed = 0; RUN.groundT = 0;
-    RUN.nextGate = 1; RUN.passed = []; RUN.wrong = 0; RUN.collisions0 = COLL.count;
+    RUN.nextGate = 1; RUN.passed = []; RUN.wrong = 0; RUN.fence = 0; RUN.collisions0 = COLL.count; RUN.lastRes = null;
+    SPLIT.start(); GHOST.begin();
     gatePrev.clear();
     RUN.cur = TRACE.begin();
     RUN.event('takeoff', '');
@@ -1757,6 +1845,11 @@ function endRun(aborted) {
     const res = { time: r2(RUN.elapsed), gates: inOrder, total, wrong: RUN.wrong, collisions: COLL.count - RUN.collisions0, onPad, inPond, aborted: !!aborted };
     res.failed = !aborted && !onPad;            // 沒有降落在降落地標上：遊戲失敗
     res.finished = !aborted && onPad && inOrder === total;
+    res.fence = RUN.fence; res.pen = penaltyOf(res); res.score = r2(res.time + res.pen);
+    res.splits = SPLIT.times.slice(); res.ref = SPLIT.ref;
+    // 完賽才上排行榜；拿到第 1 名就把這次的飛行存成幽靈機
+    if (res.finished) { const b = BOARD.add(res, res.splits); res.rank = b.rank; res.count = b.count; if (b.rank === 1) GHOST.store(RUN.cur, res); }
+    RUN.lastRes = res; GHOST.hide();
     RUN.event(aborted ? 'reset' : res.failed ? 'fail' : 'landing', aborted ? '' : onPad ? L('降落地標') : inPond ? L('水池') : L('不在降落地標上'));
     if (res.failed) SOUND.thud();
     TRACE.end(res);
@@ -1767,24 +1860,38 @@ function endRun(aborted) {
 // 小工具：場地向量轉到物件的「右、前」座標
 function rotLocal(dx, dy, hdg) { const h = (+hdg || 0) * DEG; return [dx * Math.cos(h) - dy * Math.sin(h), dx * Math.sin(h) + dy * Math.cos(h)]; }
 function fmtTime(s) { s = Math.max(0, s); const m = Math.floor(s / 60), r = s - m * 60; return String(m).padStart(2, '0') + ':' + r.toFixed(2).padStart(5, '0'); }
-function bestKey() { return 'fpvBest:' + course.name + ':' + course.items.length; }
 function showResult(res) {
-    let best = null; try { best = JSON.parse(localStorage.getItem(bestKey()) || 'null'); } catch (e) { }
-    let newBest = false;
-    if (res.finished && (!best || res.time < best)) { newBest = true; try { localStorage.setItem(bestKey(), JSON.stringify(res.time)); } catch (e) { } best = res.time; }
     const yes = t => `<span class="ok">✔ ${t}</span>`, no = t => `<span class="err">✘ ${t}</span>`;
-    $('result').innerHTML = `<h2>${res.finished ? (newBest ? L('🏆 完賽！新紀錄') : L('🏁 完賽！')) : res.failed ? (res.inPond ? L('💦 失敗：掉進水池') : L('✘ 失敗：沒有降落在降落地標上')) : L('🛬 已降落')}</h2>
-        <div class="big">${fmtTime(res.time)}</div>
+    const best = BOARD.best(), R = course.rules || RULE_DEF;
+    const title = res.finished ? (res.rank === 1 ? L('🏆 完賽！新紀錄') : L('🏁 完賽！')) : res.failed ? (res.inPond ? L('💦 失敗：掉進水池') : L('✘ 失敗：沒有降落在降落地標上')) : L('🛬 已降落');
+    const penParts = [];
+    if (res.collisions) penParts.push(LT`碰撞 ${res.collisions}×${R.col}`);
+    if (res.wrong) penParts.push(LT`順序錯 ${res.wrong}×${R.wrong}`);
+    if (res.fence) penParts.push(LT`限高限遠 ${res.fence}×${R.fence}`);
+    // 分段：每道門的時間、與第 1 名比較
+    let splitHtml = '';
+    if (res.splits.length) {
+        splitHtml = `<table class="splits"><tr><th>${L('門')}</th><th>${L('分段時間')}</th><th>${L('與第 1 名比')}</th></tr>` + res.splits.map((t, i) => {
+            const d = res.ref && res.ref[i] != null && t != null ? r2(t - res.ref[i]) : null;
+            return `<tr><td>${i + 1}</td><td>${t != null ? fmtTime(t) : '—'}</td><td>${d == null ? '—' : `<span class="${d <= 0 ? 'ok' : 'err'}">${SPLIT.fmtDelta(d)}</span>`}</td></tr>`;
+        }).join('') + '</table>';
+    }
+    $('result').innerHTML = `<h2>${title}</h2>
+        <div class="big">${fmtTime(res.finished ? res.score : res.time)}</div>
+        ${res.finished && res.pen ? `<div class="muted">${LT`飛行 ${fmtTime(res.time)} ＋ 罰秒 ${res.pen.toFixed(1)} 秒（${penParts.join('、')}）`}</div>` : res.finished ? `<div class="muted">${L('零罰秒，漂亮！')}</div>` : ''}
         <table>
         <tr><td>${LX('關卡', 'Gates')}</td><td>${res.total ? (res.gates === res.total ? yes(LT`依序通過 ${res.gates}／${res.total}`) : no(LT`依序通過 ${res.gates}／${res.total}`)) : L('（這個場景沒有關卡門）')}${res.wrong ? LT`，順序錯 ${res.wrong} 次` : ''}</td></tr>
         <tr><td>${LX('降落', 'Landing')}</td><td>${res.onPad ? yes(L('在降落地標上')) : res.inPond ? no(L('掉進水池')) : no(L('不在降落地標上'))}</td></tr>
-        <tr><td>${LX('碰撞', 'Collisions')}</td><td>${res.collisions ? `<span class="err">${res.collisions}</span>` : '<span class="ok">0</span>'}</td></tr>
-        <tr><td>${L('最佳完賽')}</td><td>${best != null ? fmtTime(best) : '—'}</td></tr>
-        </table>
-        <div class="pbtns" style="justify-content:center"><button id="resTrace" class="btn">${L('〰 查看這次軌跡')}</button></div>
+        <tr><td>${LX('碰撞', 'Collisions')}</td><td>${res.collisions ? `<span class="err">${res.collisions}</span>` : '<span class="ok">0</span>'}${res.fence ? LT`　限高限遠 ${res.fence} 次` : ''}</td></tr>
+        <tr><td>${L('排名')}</td><td>${res.finished ? LT`第 ${res.rank} 名（共 ${res.count} 筆）` : L('沒有完賽，不列入排行榜')}</td></tr>
+        <tr><td>${L('最佳成績')}</td><td>${best ? `${fmtTime(best.score)}　${escapeHtml(best.name)}` : '—'}</td></tr>
+        </table>${splitHtml}
+        <div class="pbtns" style="justify-content:center"><button id="resTrace" class="btn">${L('〰 查看這次軌跡')}</button><button id="resBoard" class="btn">${L('🏆 排行榜')}</button><button id="resMap" class="btn">${L('🗺 路線預覽')}</button></div>
         <div class="muted">${res.failed ? L('按 R 回到起飛地標重新開始') : L('按 T 或推油門再飛一次；按 R 回到起飛地標')}</div>`;
     $('result').hidden = false;
     $('resTrace').addEventListener('click', () => { $('result').hidden = true; TRACE.show(TRACE._s.runs.length ? TRACE._s.runs[TRACE._s.runs.length - 1].id : null); });
+    $('resBoard').addEventListener('click', () => { $('result').hidden = true; BOARD.open(); });
+    $('resMap').addEventListener('click', () => { $('result').hidden = true; MAP.openPreview(); });
 }
 // 關卡門：中心從門的一側穿到另一側，且穿越點在開口內
 const gatePrev = new Map();
@@ -1807,7 +1914,10 @@ function gateStep() {
         if (ord === RUN.nextGate) {
             RUN.nextGate++; RUN.passed.push(ord);
             RUN.event('gate', String(ord));
-            toast(RUN.nextGate > totalGates() ? LT`✅ 通過 ${ord} 號門！全部關卡完成，請降落在降落地標` : LT`✅ 通過 ${ord} 號門`);
+            // 分段計時：和排行榜第 1 名同一道門的時間比較（−＝比較快）
+            const st = RUN.simTime - RUN.t0, d = SPLIT.pass(ord, st), sp = `　${fmtTime(st)}${d != null ? '（' + SPLIT.fmtDelta(d) + '）' : ''}`;
+            toast((RUN.nextGate > totalGates() ? LT`✅ 通過 ${ord} 號門！全部關卡完成，請降落在降落地標` : LT`✅ 通過 ${ord} 號門`) + sp);
+            const fl = $('flash'); fl.classList.add('good'); fl.style.opacity = 1; setTimeout(() => { fl.style.opacity = 0; setTimeout(() => fl.classList.remove('good'), 300); }, 160);
             SOUND.ding();
         } else if (!RUN.passed.includes(ord)) {
             RUN.wrong++; RUN.event('gate_wrong', String(ord));
@@ -1832,7 +1942,7 @@ function updateNextMarker(t) {
         nextMarker = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.3, 16), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
         nextMarker.rotation.x = Math.PI; scene.add(nextMarker);
     }
-    const g = MODE === 'fly' ? [...objs.values()].find(o => o.gateLabel && o.it.ord === RUN.nextGate) : null;
+    const g = MODE === 'fly' && GUIDE.on ? [...objs.values()].find(o => o.gateLabel && o.it.ord === RUN.nextGate) : null;
     nextMarker.visible = !!g;
     if (g) { const p = g.gateLabel.getWorldPosition(new THREE.Vector3()); nextMarker.position.set(p.x, p.y + 0.45 + Math.sin(t * 4) * 0.08, p.z); nextMarker.rotation.y = t * 2; }
 }
@@ -2329,7 +2439,7 @@ function loadCourse(c, msg) {
     course = normalizeCourse(c);
     ED.undo = []; ED.redo = []; ED.sel = null;
     rebuildAll(); placeDroneAtStart(); select(null);
-    $('courseName').value = course.name; syncSettingsUI();
+    $('courseName').value = course.name; syncSettingsUI(); MAP.shapes = null;
     if (MODE === 'fly') { prepareColliders(); RUN.reset(); }
     frameCourse(); autosave(); TRACE.redraw();
     if (msg) toast(msg);
@@ -2359,6 +2469,7 @@ function confirmReplace() { return !ED.dirty || confirm(L('目前的場景會被
 function syncSettingsUI() {
     $('setAlt').value = course.limits.alt; $('setRadius').value = course.limits.radius;
     $('setGround').value = course.ground; $('setSky').value = course.sky;
+    if ($('ruleCol')) syncRulesUI();
 }
 function setupEditorUI() {
     renderPalette(); renderProps();
@@ -2508,6 +2619,486 @@ const BUILTIN_COURSES = (function () {
 })();
 
 // ============================================================
+// 競賽功能：罰秒規則、分段計時、排行榜、幽靈機重播、門的導引、路線預覽與小地圖、場景分享碼
+// ============================================================
+
+// ---------------- 罰秒規則（存在場景裡，跟著場景一起匯出、分享） ----------------
+const RULE_DEF = { col: 1, wrong: 2, fence: 1 };
+function normRules(r) {
+    r = r || {};
+    const v = (k) => { const n = parseFloat(r[k]); return isFinite(n) ? clamp(Math.round(n * 10) / 10, 0, 30) : RULE_DEF[k]; };
+    return { col: v('col'), wrong: v('wrong'), fence: v('fence') };
+}
+function penaltyOf(res) {
+    const R = course.rules || RULE_DEF;
+    return r2(res.collisions * R.col + res.wrong * R.wrong + (res.fence || 0) * R.fence);
+}
+
+// ---------------- 場景識別：名稱＋內容（改過場景就是新的排行榜） ----------------
+function courseKey() {
+    const s = JSON.stringify({ n: course.name, l: course.limits, r: course.rules, i: course.items.map(i => [i.type, i.x, i.y, i.z, i.hdg, i.ord, i.p, i.solid]) });
+    let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+    return course.name + '#' + h.toString(36);
+}
+
+// ---------------- 玩家名稱 ----------------
+function playerName() { const v = ($('playerName').value || '').trim(); return v || L('玩家'); }
+
+// ---------------- 排行榜：每個場景前 10 名（存在這台電腦的瀏覽器） ----------------
+const BOARD = {
+    MAX: 10,
+    key() { return 'fpvBoard:' + courseKey(); },
+    list() { try { const a = JSON.parse(localStorage.getItem(this.key()) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } },
+    save(a) { try { localStorage.setItem(this.key(), JSON.stringify(a)); } catch (e) { } },
+    best() { return this.list()[0] || null; },
+    // 完賽才上榜；回傳名次（1 起算）與是否進前 10
+    add(res, splits) {
+        const a = this.list();
+        const e = { name: playerName(), score: res.score, time: res.time, pen: res.pen, col: res.collisions, wrong: res.wrong, fence: res.fence, splits: splits.slice(), date: new Date().toISOString() };
+        a.push(e); a.sort((x, y) => x.score - y.score || x.time - y.time);
+        const rank = a.indexOf(e) + 1, count = a.length;
+        this.save(a.slice(0, this.MAX));
+        return { rank, count: Math.min(count, this.MAX), inTop: rank <= this.MAX };
+    },
+    clear() { try { localStorage.removeItem(this.key()); localStorage.removeItem(GHOST.key()); } catch (e) { } this.render(); },
+    render() {
+        const tb = $('boardTable').querySelector('tbody'); tb.innerHTML = '';
+        $('boardCourse').textContent = course.name;
+        const a = this.list();
+        if (!a.length) { tb.innerHTML = `<tr><td colspan="6" class="muted">${L('還沒有成績：依序通過所有關卡、降落在降落地標上就會上榜')}</td></tr>`; return; }
+        a.forEach((e, i) => {
+            const tr = document.createElement('tr');
+            const d = new Date(e.date), ds = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+            tr.innerHTML = `<td>${['🥇', '🥈', '🥉'][i] || i + 1}</td><td>${escapeHtml(e.name)}</td><td><b>${fmtTime(e.score)}</b></td><td>${fmtTime(e.time)}</td><td>${e.pen ? '+' + e.pen.toFixed(1) : '0'}</td><td>${ds}</td>`;
+            tb.appendChild(tr);
+        });
+    },
+    exportCsv() {
+        const a = this.list(); if (!a.length) { toast(L('排行榜還沒有成績')); return; }
+        const q = s => /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+        const rows = ['rank,name,score,time,penalty,collisions,wrong_order,geofence,date,splits'];
+        a.forEach((e, i) => rows.push([i + 1, q(e.name), e.score, e.time, e.pen, e.col, e.wrong, e.fence, e.date, q((e.splits || []).join(' '))].join(',')));
+        download('fpv_leaderboard_' + course.name.replace(/[\\/:*?"<>|,\s]+/g, '_') + '.csv', '\ufeff' + rows.join('\n'), 'text/csv');
+    },
+    open() { ['settings', 'serialPanel', 'tracePanel', 'help', 'sharePanel'].forEach(x => { $(x).hidden = true; }); $('boardPanel').hidden = false; $('ghostOn').checked = GHOST.on; this.render(); }
+};
+
+// ---------------- 分段計時：每通過一道門記一次，和排行榜第 1 名比較 ----------------
+const SPLIT = {
+    times: [], ref: null, lastDelta: null, lastOrd: 0,
+    start() { this.times = []; this.lastDelta = null; this.lastOrd = 0; const b = BOARD.best(); this.ref = b && Array.isArray(b.splits) ? b.splits : null; },
+    pass(ord, t) {
+        this.times[ord - 1] = r2(t); this.lastOrd = ord;
+        this.lastDelta = this.ref && this.ref[ord - 1] != null ? r2(t - this.ref[ord - 1]) : null;
+        return this.lastDelta;
+    },
+    fmtDelta(d) { return d == null ? '' : (d <= 0 ? '−' : '+') + Math.abs(d).toFixed(2); }
+};
+
+// ---------------- 幽靈機：重播排行榜第 1 名的飛行 ----------------
+const GHOST = {
+    on: true, data: null, mesh: null, label: null,
+    key() { return 'fpvGhost:' + courseKey(); },
+    load() { try { this.data = JSON.parse(localStorage.getItem(this.key()) || 'null'); } catch (e) { this.data = null; } return this.data; },
+    // 新的第 1 名：把這次的軌跡存成幽靈機
+    store(run, res) {
+        if (!run || !run.samples || run.samples.length < 3) return;
+        const d = { name: playerName(), score: res.score, time: res.time, s: run.samples.map(s => [s.t, s.x, s.y, s.alt, s.hd]) };
+        try { localStorage.setItem(this.key(), JSON.stringify(d)); } catch (e) { }
+    },
+    build() {
+        if (this.mesh) return;
+        const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.35, depthWrite: false });
+        drone.visualParts.forEach(p => { const c = p.clone(true); c.traverse(o => { if (o.isMesh || o.isLine || o.isLineSegments) o.material = m; o.castShadow = false; }); g.add(c); });
+        this.label = labelSprite('GHOST', { color: '#a5f3fc', scale: 0.55 }); this.label.position.set(0, 0.42, 0); g.add(this.label);
+        g.visible = false; g.renderOrder = 4; scene.add(g); this.mesh = g;
+    },
+    setLabel(text) {
+        if (this.label) { this.mesh.remove(this.label); this.label.material.map.dispose(); }
+        this.label = labelSprite(text, { color: '#a5f3fc', scale: 0.5 }); this.label.position.set(0, 0.36, 0); this.mesh.add(this.label);
+    },
+    begin() {
+        this.build(); this.load();
+        this.mesh.visible = !!(this.on && this.data);
+        if (this.data) this.setLabel('👻 ' + String(this.data.name).slice(0, 10));
+    },
+    hide() { if (this.mesh) this.mesh.visible = false; },
+    // 依目前的飛行時間內插出幽靈機的位置
+    sampleAt(t) {
+        const s = this.data && this.data.s; if (!s || !s.length) return null;
+        if (t <= s[0][0]) return s[0];
+        if (t >= s[s.length - 1][0]) return s[s.length - 1];
+        let lo = 0, hi = s.length - 1;
+        while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (s[mid][0] <= t) lo = mid; else hi = mid; }
+        const a = s[lo], b = s[hi], k = (t - a[0]) / Math.max(1e-6, b[0] - a[0]);
+        let dh = b[4] - a[4]; if (dh > 180) dh -= 360; if (dh < -180) dh += 360;
+        return [t, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k, a[4] + dh * k];
+    },
+    pos: null,
+    tick(t) {
+        this.pos = null;
+        if (!this.mesh || !this.on || !this.data || MODE !== 'fly' || RUN.phase !== 'air') { if (this.mesh && RUN.phase !== 'air') this.mesh.visible = false; return; }
+        const p = this.sampleAt(t); if (!p) return;
+        const w = toWorld(p[1], p[2]);
+        this.mesh.visible = true;
+        this.mesh.position.set(w.x, p[3] + DRONE_R, w.z); this.mesh.rotation.set(0, -p[4] * DEG, 0);
+        // 幽靈機貼近鏡頭時不顯示名字，免得擋住畫面
+        const cam = MODE === 'fly' && camMode === 1 ? drone.position : camera.position;
+        if (this.label) this.label.visible = this.mesh.position.distanceTo(cam) > 1.2;
+        this.pos = { x: p[1], y: p[2], hd: p[4] };
+    },
+    toggle(v) {
+        this.on = v == null ? !this.on : !!v;
+        try { localStorage.setItem('fpvGhostOn', this.on ? '1' : '0'); } catch (e) { }
+        if ($('ghostOn')) $('ghostOn').checked = this.on;
+        if (!this.on) this.hide(); else if (RUN.phase === 'air') this.begin();
+        toast(this.on ? (this.load() ? L('👻 幽靈機：開（重播第 1 名的飛行）') : L('👻 幽靈機：開（這個場景還沒有完賽紀錄）')) : L('👻 幽靈機：關'));
+    }
+};
+
+// ---------------- 路線：起飛地標 → 1、2、3… 號門 → 降落地標 ----------------
+function gateCenterLocalY(z) { return z.shape === 'rect' ? z.y0 + z.h / 2 : z.shape === 'circle' ? z.cy : z.b / 2; }
+function gateObjByOrd(ord) { for (const o of objs.values()) if (o.zone && isGate(o.it) && o.it.ord === ord) return o; return null; }
+function routePoints() {
+    const pts = [], s = startItem(), f = finishItem();
+    pts.push({ x: s.x, y: s.y, kind: 'start' });
+    gatesSorted().forEach(g => pts.push({ x: g.x, y: g.y, kind: 'gate', ord: g.ord }));
+    pts.push({ x: f.x, y: f.y, kind: 'finish' });
+    let L0 = 0; pts.forEach((p, i) => { if (i) L0 += Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y); p.d = L0; });
+    return pts;
+}
+// 目前在路線上的進度（0～1）：已完成的段落＋目前這段投影的位置
+function routeProgress(pts, fx, fy) {
+    const total = pts[pts.length - 1].d || 1;
+    if (RUN.phase !== 'air') return RUN.phase === 'done' && RUN.lastRes && RUN.lastRes.finished ? 1 : 0;
+    const seg = Math.min(RUN.nextGate - 1, pts.length - 2);     // 第 seg 段：pts[seg] → pts[seg+1]
+    const a = pts[seg], b = pts[seg + 1], vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy || 1;
+    const k = clamp(((fx - a.x) * vx + (fy - a.y) * vy) / l2, 0, 1);
+    return clamp((a.d + k * Math.sqrt(l2)) / total, 0, 1);
+}
+
+// ---------------- 小地圖與路線預覽（同一支繪圖程式） ----------------
+const MAP = {
+    shapes: null, pref: true, mini: true, previewOpen: false, acc: 0, animT: 0,
+    // 物件的俯視外形：在物件自己的座標系量出大小，再轉成場地座標的四邊形
+    collect() {
+        const list = [], inv = new THREE.Matrix4(), m = new THREE.Matrix4(), box = new THREE.Box3(), tmp = new THREE.Box3();
+        objs.forEach(o => {
+            const it = o.it, T = TYPES[it.type]; if (!T) return;
+            if (it.type === 'hill') { list.push({ kind: 'hill', x: it.x, y: it.y, r: it.p.r }); return; }
+            if (it.type === 'pond') { list.push({ kind: 'pond', x: it.x, y: it.y, r: it.p.r }); return; }
+            if (it.type === 'start' || it.type === 'finish') { list.push({ kind: it.type, x: it.x, y: it.y, s: +it.p.size || 1, hdg: +it.hdg || 0 }); return; }
+            o.group.updateMatrixWorld(true); inv.copy(o.group.matrixWorld).invert(); box.makeEmpty();
+            o.group.traverse(c => {
+                if (!c.isMesh || c.isSprite || c.userData.pickOnly || !c.geometry) return;
+                if (!c.geometry.boundingBox) c.geometry.computeBoundingBox();
+                m.multiplyMatrices(inv, c.matrixWorld); tmp.copy(c.geometry.boundingBox).applyMatrix4(m); box.union(tmp);
+            });
+            if (box.isEmpty()) return;
+            const poly = [[box.min.x, box.min.z], [box.max.x, box.min.z], [box.max.x, box.max.z], [box.min.x, box.max.z]].map(([lx, lz]) => {
+                const w = new THREE.Vector3(lx, 0, lz).applyMatrix4(o.group.matrixWorld); return toField(w.x, w.z);
+            });
+            const sh = { kind: isGate(it) ? 'gate' : T.cat === 'land' ? 'land' : T.cat === 'deco' ? 'deco' : 'obs', poly, color: it.color || T.color };
+            if (sh.kind === 'gate' && o.zone) {
+                const z = o.zone, hw = z.shape === 'rect' ? z.w / 2 : z.shape === 'circle' ? z.r : z.a;
+                sh.ends = [-hw, hw].map(lx => { const w = new THREE.Vector3(lx, 0, 0).applyMatrix4(o.group.matrixWorld); return toField(w.x, w.z); });
+                sh.ord = it.ord; sh.cx = it.x; sh.cy = it.y;
+            }
+            list.push(sh);
+        });
+        this.shapes = list; this.route = routePoints();
+    },
+    // 視野：涵蓋所有物件（含山丘、水池）再留一點邊，最大到限遠圓
+    view(w, h, pad) {
+        let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+        const add = (x, y) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
+        this.shapes.forEach(s => { if (s.poly) s.poly.forEach(p => add(p.x, p.y)); else { const r = s.r || s.s / 2 || 0.5; add(s.x - r, s.y - r); add(s.x + r, s.y + r); } });
+        const R = course.limits.radius;
+        x0 = Math.max(x0 - 1.5, -R); x1 = Math.min(x1 + 1.5, R); y0 = Math.max(y0 - 1.5, -R); y1 = Math.min(y1 + 1.5, R);
+        const sc = Math.min((w - pad * 2) / Math.max(2, x1 - x0), (h - pad * 2) / Math.max(2, y1 - y0));
+        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+        // 俯視：場地 +X 向右、+Y 向上（與設計模式一開始的視角相同）
+        return { sc, P: (x, y) => [w / 2 + (x - cx) * sc, h / 2 - (y - cy) * sc] };
+    },
+    draw(cv, opts) {
+        if (!this.shapes) this.collect();
+        const dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+        if (!W || !H) return;
+        if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+        const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+        const big = !!opts.big, pad = big ? 26 : 12, v = this.view(W, H, pad), P = v.P, sc = v.sc;
+        c.fillStyle = 'rgba(15,23,42,.78)'; c.fillRect(0, 0, W, H);
+        // 限遠圓
+        const o0 = P(0, 0); c.strokeStyle = 'rgba(244,114,182,.55)'; c.setLineDash([6, 5]); c.lineWidth = 1.5;
+        c.beginPath(); c.arc(o0[0], o0[1], course.limits.radius * sc, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
+        // 地貌與障礙物
+        const poly = (pts) => { c.beginPath(); pts.forEach((p, i) => { const q = P(p.x, p.y); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }); c.closePath(); };
+        this.shapes.forEach(s => {
+            if (s.kind === 'hill' || s.kind === 'pond') {
+                const q = P(s.x, s.y); c.beginPath(); c.arc(q[0], q[1], s.r * sc, 0, Math.PI * 2);
+                c.fillStyle = s.kind === 'pond' ? 'rgba(56,189,248,.55)' : 'rgba(132,204,22,.22)'; c.fill();
+                if (s.kind === 'hill') { c.strokeStyle = 'rgba(163,230,53,.45)'; c.lineWidth = 1; c.stroke(); }
+            }
+        });
+        this.shapes.forEach(s => {
+            if (!s.poly || s.kind === 'gate') return;
+            poly(s.poly); c.fillStyle = s.kind === 'land' ? 'rgba(120,113,108,.7)' : s.kind === 'deco' ? 'rgba(203,213,225,.35)' : 'rgba(203,213,225,.7)'; c.fill();
+        });
+        // 起飛、降落地標
+        this.shapes.forEach(s => {
+            if (s.kind !== 'start' && s.kind !== 'finish') return;
+            const q = P(s.x, s.y), r = Math.max(5, s.s / 2 * sc);
+            c.fillStyle = s.kind === 'start' ? '#ef4444' : '#f8fafc'; c.fillRect(q[0] - r, q[1] - r, r * 2, r * 2);
+            if (s.kind === 'finish') { c.fillStyle = '#111827'; const n = 4, cs = r * 2 / n; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if ((i + j) % 2) c.fillRect(q[0] - r + i * cs, q[1] - r + j * cs, cs, cs); }
+            c.fillStyle = '#fff'; c.font = `900 ${big ? 12 : 9}px system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'top';
+            c.strokeStyle = 'rgba(15,23,42,.9)'; c.lineWidth = 3; const tx = s.kind === 'start' ? 'START' : 'FINISH';
+            c.strokeText(tx, q[0], q[1] + r + 2); c.fillText(tx, q[0], q[1] + r + 2);
+        });
+        // 路線（虛線＋箭頭）：已完成＝綠、目前這段＝黃、之後＝白
+        const pts = this.route, flying = MODE === 'fly' && (RUN.phase === 'air' || RUN.phase === 'done'), done = flying ? RUN.nextGate - 1 : 0;
+        for (let i = 0; i < pts.length - 1; i++) {
+            const a = P(pts[i].x, pts[i].y), b = P(pts[i + 1].x, pts[i + 1].y);
+            const st = !flying ? 'todo' : i < done ? 'done' : i === done && RUN.phase === 'air' ? 'now' : 'todo';
+            c.strokeStyle = st === 'done' ? '#4ade80' : st === 'now' ? '#facc15' : 'rgba(255,255,255,.75)';
+            c.lineWidth = st === 'now' ? (big ? 4 : 3) : (big ? 2.5 : 1.8); c.setLineDash(st === 'todo' ? [7, 5] : []);
+            c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.setLineDash([]);
+            const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, ang = Math.atan2(b[1] - a[1], b[0] - a[0]), al = big ? 9 : 6;
+            if (Math.hypot(b[0] - a[0], b[1] - a[1]) > al * 3) {
+                c.fillStyle = c.strokeStyle; c.beginPath();
+                c.moveTo(mx + Math.cos(ang) * al, my + Math.sin(ang) * al);
+                c.lineTo(mx + Math.cos(ang + 2.5) * al, my + Math.sin(ang + 2.5) * al);
+                c.lineTo(mx + Math.cos(ang - 2.5) * al, my + Math.sin(ang - 2.5) * al); c.closePath(); c.fill();
+            }
+        }
+        // 關卡門：門的開口畫成粗線，旁邊標序號
+        this.shapes.forEach(s => {
+            if (s.kind !== 'gate') return;
+            poly(s.poly); c.fillStyle = 'rgba(236,72,153,.18)'; c.fill();
+            const st = !flying ? 'todo' : s.ord < RUN.nextGate ? 'done' : s.ord === RUN.nextGate ? 'now' : 'todo';
+            const col = st === 'done' ? '#4ade80' : st === 'now' ? '#facc15' : '#f472b6';
+            if (s.ends) { const a = P(s.ends[0].x, s.ends[0].y), b = P(s.ends[1].x, s.ends[1].y); c.strokeStyle = col; c.lineWidth = big ? 5 : 3.5; c.lineCap = 'round'; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.lineCap = 'butt'; }
+            // 序號圓圈放在門的一端外側，不擋住路線
+            const r = big ? 10 : 7; let q = P(s.cx, s.cy); q = [q[0], q[1] - r - 4];
+            if (s.ends) { const a = P(s.ends[0].x, s.ends[0].y), e = P(s.ends[1].x, s.ends[1].y), L1 = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1; q = [e[0] + (e[0] - a[0]) / L1 * (r + 4), e[1] + (e[1] - a[1]) / L1 * (r + 4)]; }
+            c.beginPath(); c.arc(q[0], q[1], r, 0, Math.PI * 2); c.fillStyle = col; c.fill();
+            c.fillStyle = '#0f172a'; c.font = `900 ${big ? 12 : 9}px system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+            c.fillText(String(s.ord), q[0], q[1] + 0.5);
+        });
+        // 預覽動畫：一顆光點沿路線跑
+        if (opts.anim && pts.length > 1) {
+            const total = pts[pts.length - 1].d || 1, d = (this.animT * Math.max(2, total / 6)) % (total + 2);
+            if (d <= total) {
+                let i = 1; while (i < pts.length - 1 && pts[i].d < d) i++;
+                const a = pts[i - 1], b = pts[i], k = (d - a.d) / Math.max(1e-6, b.d - a.d), q = P(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k);
+                c.beginPath(); c.arc(q[0], q[1], 6, 0, Math.PI * 2); c.fillStyle = '#facc15'; c.shadowColor = '#facc15'; c.shadowBlur = 12; c.fill(); c.shadowBlur = 0;
+            }
+        }
+        // 這次飛過的路徑
+        if (opts.live && RUN.cur && RUN.cur.samples.length > 1) {
+            c.strokeStyle = 'rgba(244,114,182,.8)'; c.lineWidth = 1.5; c.beginPath();
+            RUN.cur.samples.forEach((s, i) => { const q = P(s.x, s.y); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }); c.stroke();
+        }
+        // 幽靈機
+        if (opts.live && GHOST.pos) { const q = P(GHOST.pos.x, GHOST.pos.y); c.beginPath(); c.arc(q[0], q[1], 5, 0, Math.PI * 2); c.fillStyle = 'rgba(103,232,249,.85)'; c.fill(); }
+        // 無人機：三角形指向機頭方向（超出地圖時貼在邊緣）
+        if (opts.live) {
+            const f = toField(drone.position.x, drone.position.z); let q = P(f.x, f.y);
+            q = [clamp(q[0], 6, W - 6), clamp(q[1], 6, H - 6)];
+            const yaw = drone.rotation.y, dx = -Math.sin(yaw), dy = -Math.cos(yaw), r = big ? 11 : 8;
+            c.save(); c.translate(q[0], q[1]); c.rotate(Math.atan2(dy, dx) + Math.PI / 2);
+            c.beginPath(); c.moveTo(0, -r); c.lineTo(r * 0.7, r * 0.75); c.lineTo(0, r * 0.35); c.lineTo(-r * 0.7, r * 0.75); c.closePath();
+            c.fillStyle = '#ff4f9a'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke(); c.restore();
+            const pr = routeProgress(pts, f.x, f.y);
+            c.fillStyle = 'rgba(15,23,42,.8)'; c.fillRect(0, H - 18, W, 18);
+            c.fillStyle = '#facc15'; c.fillRect(0, H - 4, W * pr, 4);
+            c.fillStyle = '#fff'; c.font = '700 11px system-ui,sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
+            c.fillText(LT`路線 ${Math.round(pr * 100)}%`, 6, H - 11);
+            c.textAlign = 'right'; c.fillText(RUN.nextGate > totalGates() ? L('→ 降落地標') : LT`→ ${RUN.nextGate} 號門`, W - 6, H - 11);
+        }
+    },
+    // 飛行中的小地圖（約每秒 12 次）
+    tick(dt) {
+        const cv = $('miniMap');
+        cv.hidden = !(MODE === 'fly' && this.mini && !this.previewOpen);
+        if (cv.hidden) return;
+        this.acc += dt; if (this.acc < 0.08) return; this.acc = 0;
+        this.draw(cv, { live: true });
+    },
+    toggleMini() { this.mini = !this.mini; try { localStorage.setItem('fpvMiniMap', this.mini ? '1' : '0'); } catch (e) { } toast(this.mini ? L('🗺 小地圖：開') : L('🗺 小地圖：關')); },
+    // 賽前路線預覽
+    openPreview() {
+        this.collect(); this.previewOpen = true; this.animT = 0;
+        ['settings', 'serialPanel', 'tracePanel', 'help', 'boardPanel', 'sharePanel'].forEach(x => { $(x).hidden = true; });
+        const pts = this.route, R = course.rules, b = BOARD.list(), g = GHOST.load();
+        $('pvTitle').textContent = course.name;
+        const tg = totalGates();
+        const order = tg ? 'START → ' + gatesSorted().map(x => x.ord).join(' → ') + ' → FINISH' : 'START → FINISH';
+        $('pvInfo').innerHTML = `<div class="pvRow"><span>${L('關卡門')}</span><b>${tg}</b></div>
+            <div class="pvRow"><span>${L('路線長度（直線）')}</span><b>${pts[pts.length - 1].d.toFixed(1)} m</b></div>
+            <div class="pvRow"><span>${L('限高／限遠')}</span><b>${course.limits.alt} m／${course.limits.radius} m</b></div>
+            <div class="pvOrder">${order}</div>
+            <div class="pvSub">${L('罰秒規則')}</div>
+            <div class="pvRow"><span>${L('碰撞一次')}</span><b>+${R.col} s</b></div>
+            <div class="pvRow"><span>${L('門的順序錯一次')}</span><b>+${R.wrong} s</b></div>
+            <div class="pvRow"><span>${L('碰到限高或限遠一次')}</span><b>+${R.fence} s</b></div>
+            <div class="pvSub">${L('排行榜')}</div>
+            ${b.length ? b.slice(0, 3).map((e, i) => `<div class="pvRow"><span>${['🥇', '🥈', '🥉'][i]} ${escapeHtml(e.name)}</span><b>${fmtTime(e.score)}</b></div>`).join('') : `<div class="muted">${L('還沒有成績，搶第一！')}</div>`}
+            <div class="muted" style="margin-top:6px">${g && GHOST.on ? L('👻 起飛後會出現第 1 名的幽靈機') : ''}</div>`;
+        $('pvAuto').checked = this.pref;
+        $('preview').hidden = false;
+        const loop = () => { if (!this.previewOpen) return; this.animT += 1 / 60; this.draw($('pvMap'), { big: true, anim: true, live: MODE === 'fly' && RUN.phase !== 'ground' }); requestAnimationFrame(loop); };
+        requestAnimationFrame(loop);
+    },
+    closePreview() { if (!this.previewOpen) return; this.previewOpen = false; $('preview').hidden = true; if (MODE === 'fly') toast(L('🚁 按 T 起飛（或按住 W），一離地就開始計時')); }
+};
+
+// ---------------- 門的導引：畫面上方的方向箭頭、下一道門的發光框 ----------------
+const GUIDE = {
+    on: true, halo: null, haloFor: null,
+    makeHalo(o) {
+        const z = o.zone, pts = [];
+        if (z.shape === 'rect') { const w = z.w / 2 + 0.06, y0 = z.y0 - 0.04, y1 = z.y0 + z.h + 0.06; pts.push([-w, y0], [w, y0], [w, y1], [-w, y1], [-w, y0]); }
+        else if (z.shape === 'circle') { for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2; pts.push([Math.cos(a) * (z.r + 0.06), z.cy + Math.sin(a) * (z.r + 0.06)]); } }
+        else { for (let i = 0; i <= 32; i++) { const a = i / 32 * Math.PI; pts.push([Math.cos(a) * (z.a + 0.06), Math.sin(a) * (z.b + 0.06)]); } }
+        const g = new THREE.Group();
+        // 兩層細框（前後各一）讓光框從斜的角度也看得到
+        [-0.03, 0.03].forEach(dz => {
+            const geo = new THREE.BufferGeometry().setFromPoints(pts.map(p => new THREE.Vector3(p[0], p[1], dz)));
+            g.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.9, depthTest: false })));
+        });
+        g.renderOrder = 6;
+        return g;
+    },
+    update(t) {
+        const o = MODE === 'fly' && this.on && RUN.phase !== 'done' ? gateObjByOrd(RUN.nextGate) : null;
+        if (this.haloFor !== o) {
+            if (this.halo) { this.halo.parent && this.halo.parent.remove(this.halo); this.halo.traverse(c => { if (c.geometry) c.geometry.dispose(); }); this.halo = null; }
+            if (o) { this.halo = this.makeHalo(o); o.group.add(this.halo); }
+            this.haloFor = o;
+        }
+        if (this.halo) { const a = 0.45 + 0.45 * (0.5 + 0.5 * Math.sin(t * 6)); this.halo.traverse(c => { if (c.material) c.material.opacity = a; }); }
+        // 方向箭頭
+        const box = $('guide');
+        const show = MODE === 'fly' && this.on && !MAP.previewOpen && RUN.phase !== 'done';
+        box.hidden = !show; if (!show) return;
+        let target, name;
+        if (o) { target = new THREE.Vector3(0, gateCenterLocalY(o.zone), 0).applyMatrix4(o.group.matrixWorld); name = LT`${o.it.ord} 號門`; }
+        else { const f = finishItem(), w = toWorld(f.x, f.y); target = new THREE.Vector3(w.x, groundH(f.x, f.y) + (+f.z || 0) + DRONE_R, w.z); name = L('降落地標'); }
+        const p = drone.position, dx = target.x - p.x, dz = target.z - p.z, yaw = drone.rotation.y;
+        const fwd = dx * Math.sin(yaw) + dz * Math.cos(yaw), right = -dx * Math.cos(yaw) + dz * Math.sin(yaw);
+        const ang = Math.atan2(right, fwd) / DEG, dist = Math.hypot(dx, dz), dh = target.y - p.y;
+        $('guideArrow').style.transform = `rotate(${ang.toFixed(1)}deg)`;
+        const hTxt = Math.abs(dh) < 0.25 ? L('高度剛好') : dh > 0 ? LT`再升高 ${dh.toFixed(1)} m` : LT`再降低 ${(-dh).toFixed(1)} m`;
+        const t2 = `${name}　${dist.toFixed(1)} m　${hTxt}`;
+        if ($('guideText').textContent !== t2) $('guideText').textContent = t2;
+        $('guideArrow').classList.toggle('ok', Math.abs(ang) < 15);
+    },
+    toggle(v) { this.on = v == null ? !this.on : !!v; try { localStorage.setItem('fpvGuideOn', this.on ? '1' : '0'); } catch (e) { } if ($('setGuide')) $('setGuide').checked = this.on; toast(this.on ? L('🧭 門的導引：開') : L('🧭 門的導引：關')); }
+};
+
+// ---------------- 場景分享碼：壓縮成一串文字（也可做成連結或 QR Code） ----------------
+const SHARE = {
+    b64u(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },
+    unb64u(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; },
+    async pipe(bytes, stream) { const r = new Response(new Blob([bytes]).stream().pipeThrough(stream)); return new Uint8Array(await r.arrayBuffer()); },
+    // 只保留重建場景需要的欄位，數字取到小數 3 位
+    slim() {
+        const r3 = n => Math.round((+n || 0) * 1000) / 1000;
+        return { name: course.name, ground: course.ground, sky: course.sky, limits: course.limits, rules: course.rules,
+            items: course.items.map(i => { const o = { type: i.type, x: r3(i.x), y: r3(i.y) }; if (+i.z) o.z = r3(i.z); if (+i.hdg) o.hdg = r3(i.hdg); if (i.ord) o.ord = i.ord; if (i.color && i.color !== (TYPES[i.type] || {}).color) o.color = i.color; if (i.solid === false) o.solid = false; if (i.label) o.label = i.label; if (i.p && Object.keys(i.p).length) o.p = i.p; return o; }) };
+    },
+    async encode() {
+        const bytes = new TextEncoder().encode(JSON.stringify(this.slim()));
+        if (window.CompressionStream) { try { return 'FPV1.' + this.b64u(await this.pipe(bytes, new CompressionStream('deflate-raw'))); } catch (e) { } }
+        return 'FPV0.' + this.b64u(bytes);
+    },
+    async decode(code) {
+        code = String(code || '').trim();
+        const m = code.match(/#c=([^&\s]+)/); if (m) code = decodeURIComponent(m[1]);
+        code = code.replace(/\s+/g, '');
+        const mm = code.match(/^FPV([01])\.([A-Za-z0-9_-]+)$/); if (!mm) throw new Error(L('分享碼格式不對（應該是 FPV1. 開頭）'));
+        let bytes = this.unb64u(mm[2]);
+        if (mm[1] === '1') { if (!window.DecompressionStream) throw new Error(L('這個瀏覽器不支援解壓縮，請改用 Chrome 或 Edge')); bytes = await this.pipe(bytes, new DecompressionStream('deflate-raw')); }
+        return JSON.parse(new TextDecoder().decode(bytes));
+    },
+    link(code) { return location.href.split('#')[0].split('?')[0] + '#c=' + code; },
+    async open() {
+        ['settings', 'serialPanel', 'tracePanel', 'help', 'boardPanel'].forEach(x => { $(x).hidden = true; });
+        $('sharePanel').hidden = false;
+        const code = await this.encode(); this.code = code;
+        $('shareCode').value = code;
+        $('shareLen').textContent = LT`「${course.name}」：${course.items.length} 個物件，分享碼 ${code.length} 個字元`;
+        this.qr(this.link(code));
+    },
+    qr(text) {
+        const box = $('shareQr'); box.innerHTML = '';
+        if (typeof qrcode !== 'function') { box.textContent = ''; return; }
+        try {
+            const q = qrcode(0, 'L'); q.addData(text, 'Byte'); q.make();
+            const n = q.getModuleCount(), cell = Math.max(2, Math.floor(220 / (n + 8))), size = (n + 8) * cell;
+            const cv = document.createElement('canvas'); cv.width = cv.height = size; const c = cv.getContext('2d');
+            c.fillStyle = '#fff'; c.fillRect(0, 0, size, size); c.fillStyle = '#000';
+            for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) c.fillRect((k + 4) * cell, (r + 4) * cell, cell, cell);
+            box.appendChild(cv);
+            const cap = document.createElement('div'); cap.className = 'muted'; cap.textContent = L('用手機或平板掃描，開啟這個場景的連結'); box.appendChild(cap);
+        } catch (e) { box.innerHTML = `<div class="muted">${L('場景太大，做不成 QR Code，請改用分享碼或連結')}</div>`; }
+    },
+    async copy(text, msg) {
+        try { await navigator.clipboard.writeText(text); toast(msg); }
+        catch (e) { const t = $('shareCode'); t.value = text; t.select(); try { document.execCommand('copy'); toast(msg); } catch (er) { toast(L('請手動選取後複製')); } }
+    },
+    async loadCode(code, fromLink) {
+        try {
+            const c = await this.decode(code);
+            if (!fromLink && !confirmReplace()) return;
+            try { localStorage.setItem('fpvCourseBackup', localStorage.getItem(SAVE_KEY) || ''); } catch (e) { }
+            if (MODE === 'fly') setMode('edit');
+            loadCourse(c, LT`🔗 已載入分享的場景「${c.name || ''}」`); ED.dirty = false;
+            $('sharePanel').hidden = true;
+            return true;
+        } catch (e) { toast('✖ ' + (e.message || e)); return false; }
+    },
+    setup() {
+        $('btnShare').addEventListener('click', () => { if ($('sharePanel').hidden) this.open(); else $('sharePanel').hidden = true; });
+        $('shareCopy').addEventListener('click', () => this.copy(this.code || $('shareCode').value, L('📋 已複製分享碼')));
+        $('shareCopyLink').addEventListener('click', () => this.copy(this.link(this.code || $('shareCode').value), L('📋 已複製分享連結')));
+        $('shareLoad').addEventListener('click', () => this.loadCode($('shareInput').value, false));
+        // 網址帶著 #c=分享碼：直接載入（原本的場景先備份）
+        const m = location.hash.match(/#c=([^&]+)/);
+        if (m) this.loadCode(decodeURIComponent(m[1]), true).then(ok => { if (ok) history.replaceState(null, '', location.href.split('#')[0]); });
+    }
+};
+
+// ---------------- 介面接線 ----------------
+function setupRace() {
+    try { const v = localStorage.getItem('fpvPlayer'); if (v) $('playerName').value = v; } catch (e) { }
+    $('playerName').addEventListener('change', e => { e.target.value = e.target.value.trim().slice(0, 16); try { localStorage.setItem('fpvPlayer', e.target.value); } catch (er) { } });
+    try {
+        GHOST.on = localStorage.getItem('fpvGhostOn') !== '0'; GUIDE.on = localStorage.getItem('fpvGuideOn') !== '0';
+        MAP.mini = localStorage.getItem('fpvMiniMap') !== '0'; MAP.pref = localStorage.getItem('fpvPreviewAuto') !== '0';
+    } catch (e) { }
+    $('btnBoard').addEventListener('click', () => { if ($('boardPanel').hidden) BOARD.open(); else $('boardPanel').hidden = true; });
+    $('boardCsv').addEventListener('click', () => BOARD.exportCsv());
+    $('boardClear').addEventListener('click', () => { if (confirm(L('確定清除這個場景的排行榜與幽靈機嗎？'))) BOARD.clear(); });
+    $('ghostOn').addEventListener('change', e => GHOST.toggle(e.target.checked));
+    $('btnPreview').addEventListener('click', () => { if (MAP.previewOpen) MAP.closePreview(); else MAP.openPreview(); });
+    $('pvGo').addEventListener('click', () => { if (MODE !== 'fly') setMode('fly'); MAP.closePreview(); });
+    $('pvClose').addEventListener('click', () => MAP.closePreview());
+    $('pvAuto').addEventListener('change', e => { MAP.pref = e.target.checked; try { localStorage.setItem('fpvPreviewAuto', MAP.pref ? '1' : '0'); } catch (er) { } });
+    $('setGuide').checked = GUIDE.on; $('setGuide').addEventListener('change', e => GUIDE.toggle(e.target.checked));
+    $('setMini').checked = MAP.mini; $('setMini').addEventListener('change', e => { if (e.target.checked !== MAP.mini) MAP.toggleMini(); });
+    const applyRules = () => {
+        const before = snapshot();
+        course.rules = normRules({ col: $('ruleCol').value, wrong: $('ruleWrong').value, fence: $('ruleFence').value });
+        syncRulesUI(); commit(before);
+    };
+    ['ruleCol', 'ruleWrong', 'ruleFence'].forEach(id => $(id).addEventListener('change', applyRules));
+    syncRulesUI();
+    SHARE.setup();
+}
+function syncRulesUI() { const R = course.rules || RULE_DEF; $('ruleCol').value = R.col; $('ruleWrong').value = R.wrong; $('ruleFence').value = R.fence; }
+
+// ============================================================
 // 主程式：畫面、模式切換、鏡頭、HUD、主迴圈
 // ============================================================
 let MODE = 'edit';
@@ -2547,10 +3138,12 @@ function setMode(m) {
         $('traceShow').checked = false; TRACE.redraw();
         Object.keys(KEYS).forEach(k => { KEYS[k] = false; });
         MODE = 'fly'; setCamMode(0);
-        toast(L('🚁 飛行模式：按 T 起飛（或按住 W），一離地就開始計時'));
+        MAP.shapes = null; MAP.collect();
+        // 賽前路線預覽（可在預覽視窗取消「每次都顯示」）
+        if (MAP.pref) MAP.openPreview(); else toast(L('🚁 飛行模式：按 T 起飛（或按住 W），一離地就開始計時'));
     } else {
         if (RUN.phase === 'air') endRun(true);
-        MODE = 'edit'; orbit.enabled = true; RUN.reset(); placeDroneAtStart(); frameCourse();
+        MODE = 'edit'; orbit.enabled = true; MAP.closePreview(); RUN.reset(); placeDroneAtStart(); frameCourse();
     }
     document.body.className = MODE;
     $('mEdit').classList.toggle('on', MODE === 'edit'); $('mFly').classList.toggle('on', MODE === 'fly');
@@ -2587,6 +3180,12 @@ function updateHUD(dt) {
     set('timer', fmtTime(RUN.phase === 'air' ? RUN.elapsed : RUN.phase === 'done' ? RUN.elapsed : 0));
     set('timerState', RUN.phase === 'air' ? L('⏱ 計時中：降落在降落地標上才算完成，降落在別處＝失敗') : RUN.phase === 'done' ? L('已結束：再起飛會重新計時') : L('待命：按 T 起飛，一離地就開始計時'));
     const tg = totalGates();
+    // 分段與罰秒
+    let spl = '';
+    if (SPLIT.lastOrd && RUN.phase === 'air') spl = LT`分段 ${SPLIT.lastOrd} 號門 ${fmtTime(SPLIT.times[SPLIT.lastOrd - 1])}` + (SPLIT.lastDelta != null ? '　' + SPLIT.fmtDelta(SPLIT.lastDelta) : '');
+    set('splitInfo', spl); $('splitInfo').className = SPLIT.lastDelta == null ? '' : SPLIT.lastDelta <= 0 ? 'fast' : 'slow';
+    const pen = RUN.phase === 'air' ? penaltyOf({ collisions: COLL.count - RUN.collisions0, wrong: RUN.wrong, fence: RUN.fence }) : 0;
+    set('penInfo', pen ? LT`罰秒 +${pen.toFixed(1)} 秒` : '');
     set('gateInfo', !tg ? L('這個場景沒有關卡門：起飛後直接降落在降落地標') : RUN.nextGate > tg ? L('✅ 關卡全部完成 → 降落在降落地標') : LT`關卡 ${RUN.nextGate - 1}／${tg}　下一個：${RUN.nextGate} 號門`);
     const p = drone.position, sp = drone.velocity.length(), agl = p.y - DRONE_R - groundW(p.x, p.z), dist = Math.hypot(p.x, p.z);
     const R = course.limits.radius, H = course.limits.alt;
@@ -2627,7 +3226,7 @@ let tAll = 0;
 function animate() {
     requestAnimationFrame(animate);
     const dt = Math.min(clock.getDelta(), 0.05); tAll += dt;
-    if (MODE === 'fly') {
+    if (MODE === 'fly' && !MAP.previewOpen) {
         MOTOR.apply(drone);
         flightControl(dt);
         const n = MOTOR.subSteps(dt);
@@ -2642,6 +3241,7 @@ function animate() {
     // 隨風擺動的旗子
     itemRoot.traverse(o => { if (o.userData.wave) o.rotation.y = Math.sin(tAll * 3 + o.id) * 0.25; });
     updateNextMarker(tAll);
+    GUIDE.update(tAll); MAP.tick(dt);
     if (boundary) { const d = Math.hypot(drone.position.x, drone.position.z), wall = boundary.userData.wall; wall.material.opacity = MODE === 'fly' ? clamp(0.03 + (1 - (course.limits.radius - d) / 3) * 0.25, 0.03, 0.28) : 0.06; }
     SOUND.update();
     render();
@@ -2651,9 +3251,11 @@ function animate() {
 const isTyping = t => t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 function setupKeys() {
     window.addEventListener('keydown', e => {
-        if (e.key === 'Escape') { ['settings', 'serialPanel', 'tracePanel', 'help'].forEach(id => { $(id).hidden = true; }); }
+        if (e.key === 'Escape') { ['settings', 'serialPanel', 'tracePanel', 'help', 'boardPanel', 'sharePanel'].forEach(id => { $(id).hidden = true; }); MAP.closePreview(); }
         if (isTyping(e.target)) return;
         const k = e.key.toLowerCase();
+        // 路線預覽開著：Enter、空白鍵或 T 關掉預覽，其他鍵不動作
+        if (MAP.previewOpen) { if (k === 'enter' || k === ' ' || k === 't') { e.preventDefault(); if (MODE !== 'fly') setMode('fly'); MAP.closePreview(); } return; }
         if (!e.repeat && k === 'm') { SOUND.toggle(); return; }
         if (MODE === 'edit') { editorKey(e); return; }
         if (e.ctrlKey && k !== 'control') return;
@@ -2665,6 +3267,9 @@ function setupKeys() {
         else if (k === 'r') { if (RUN.phase === 'air') endRun(true); RUN.reset(); COLL.contact = {}; placeDroneAtStart(); toast(L('↺ 回到起飛地標')); }
         else if (k === 'c') setCamMode((camMode + 1) % 4);
         else if (k === 'v') { pipOn = !pipOn; }
+        else if (k === 'h') GHOST.toggle();
+        else if (k === 'n') MAP.toggleMini();
+        else if (k === 'p') MAP.openPreview();
     });
     window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (k in KEYS) KEYS[k] = false; if (k === 'control') e.preventDefault(); });
     window.addEventListener('blur', () => { Object.keys(KEYS).forEach(k => { KEYS[k] = false; }); });
@@ -2672,7 +3277,7 @@ function setupKeys() {
 function setupTopbar() {
     $('mEdit').addEventListener('click', () => setMode('edit'));
     $('mFly').addEventListener('click', () => setMode('fly'));
-    const dlg = id => { const show = $(id).hidden; ['settings', 'serialPanel', 'tracePanel', 'help'].forEach(x => { $(x).hidden = true; }); $(id).hidden = !show; };
+    const dlg = id => { const show = $(id).hidden; ['settings', 'serialPanel', 'tracePanel', 'help', 'boardPanel', 'sharePanel'].forEach(x => { $(x).hidden = true; }); $(id).hidden = !show; };
     $('btnSettings').addEventListener('click', () => dlg('settings'));
     $('btnSerial').addEventListener('click', () => { dlg('serialPanel'); updateSerialUI(); });
     $('btnTrace').addEventListener('click', () => { dlg('tracePanel'); TRACE.renderPanel(); });
@@ -2697,7 +3302,7 @@ function init() {
     try { course = saved ? normalizeCourse(saved) : normalizeCourse(BUILTIN_COURSES[0]); } catch (e) { course = normalizeCourse(BUILTIN_COURSES[0]); }
     $('courseName').value = course.name;
     rebuildAll(); placeDroneAtStart();
-    setupEditorUI(); setupTopbar(); setupKeys(); setupSerial();
+    setupEditorUI(); setupTopbar(); setupKeys(); setupSerial(); setupRace();
     MOTOR.setup({ mode: 'single' });
     frameCourse();
     updateGateLabels();
