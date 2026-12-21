@@ -34,6 +34,7 @@ BLOCKS = {
     'coach':        ('coach.js',          'script'),
     'stick-mode':   ('stick_mode.js',     'script'),
     'pad-buttons':  ('pad_buttons.js',    'script'),
+    'pilot-pos':    ('pilot_pos.js',      'script'),
     'models':       ('models.js',         'script'),
     'tailwind':     ('tailwind.css',      'style'),
 }
