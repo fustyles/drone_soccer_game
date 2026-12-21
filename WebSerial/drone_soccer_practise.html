@@ -410,7 +410,7 @@ html.touch-device #gameClockPanel {
                 <div class="flex justify-between"><span>起飛／降落／鏡頭／重設：</span><span class="tech-font text-slate-300">右上角按鈕</span></div>
                 <div class="flex justify-between"><span>搖桿設定與校正：</span><span class="tech-font text-yellow-300">「手把」按鈕（連接控制板）</span></div>
                 <div class="flex justify-between"><span>定高／手動油門模式：</span><span class="tech-font text-cyan-300">「模式」按鈕</span></div>
-                <div class="flex justify-between"><span>定中視野縮小／放大，到底再按則往網後退：</span><span class="tech-font text-cyan-300">鍵盤 [ / ]</span></div>
+                <div class="flex justify-between"><span>操控手視野縮小／放大；Ctrl＋Shift＋方向鍵 移動操控手站位（Ctrl＋Shift＋Home 回到預設）：</span><span class="tech-font text-cyan-300">鍵盤 [ / ]</span></div>
             </div>
         </footer>
 
@@ -1556,6 +1556,227 @@ window.GOAL_VIEW = (function () {
 })();
     </script>
     <!-- shared:goal-view:end -->
+    <!-- shared:pilot-pos:begin 共用區塊（由 tools/sync_shared.py 從 tools/shared/pilot_pos.js 產生，請勿直接修改） -->
+    <script>
+// ============================================================
+// PILOT_POS：操控手站位（取代原本的定中／定左／定右，合併成一個「操控手」視角）
+//   操控手站在己方短邊球網後，可依個人習慣自由調整站立位置（眼睛高度固定 1.53 公尺）：
+//     · 左右：中線左右各 1.5 公尺（範圍等於場地寬度 3 公尺）
+//     · 前後：貼網 0 公尺～網後 1 公尺
+//   預設：前鋒機站在網邊正中央（原定中）；防守機站在原本定左／定右的位置（網後 1 公尺、偏離中線 0.9 公尺）
+//   調整方式：
+//     · 單人頁：Ctrl＋Shift＋方向鍵（↑ 往網前、↓ 往後、← → 左右），Ctrl＋Shift＋Home 回到預設位置
+//       （鍵盤版按住 Ctrl＋Shift 時暫停 Ctrl 下降與方向鍵飛行，放開 Shift 後恢復）
+//     · USB 手把：十字鍵（標準配置按鍵 12～15），多人頁各玩家用自己手把的十字鍵
+//     · 每個畫面鏡頭按鈕旁的「站位」按鈕：按住箭頭移動、「回中」回到預設位置（多人共用鍵盤、手機平板用）
+//   站位只影響自己的畫面（區網連線也不傳給主機），並記在瀏覽器裡，下次開啟沿用
+// ============================================================
+const PILOT_POS = (function () {
+    const LAT_MAX = 1.5, BACK_MAX = 1.0;
+    const SPEED = 1.0;          // 按住時每秒移動 1 公尺
+    const TAP = 0.1;            // 按一下至少移動 10 公分
+    const STORE = 'pilotPos2:';
+    const PAGE = (location.pathname.split('/').pop() || 'page').replace(/\.html?$/i, '');
+    const defs = {}, pos = {}, notifiers = {};
+    let cfg = { notify: null, keyboard: null };
+
+    function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+    function load(key) {
+        if (pos[key]) return pos[key];
+        const d = defs[key] || { lat: 0, back: 0 };
+        let p = { lat: d.lat, back: d.back };
+        try {
+            const s = JSON.parse(localStorage.getItem(STORE + key));
+            if (s && isFinite(s.lat) && isFinite(s.back)) p = { lat: clamp(+s.lat, -LAT_MAX, LAT_MAX), back: clamp(+s.back, 0, BACK_MAX) };
+        } catch (e) {}
+        pos[key] = p;
+        return p;
+    }
+    function save(key) { try { localStorage.setItem(STORE + key, JSON.stringify(pos[key])); } catch (e) {} }
+
+    // 設定某個站位的預設值（lat：面向球場時右手邊為正；back：離網距離）
+    function define(key, d) { defs[key] = { lat: clamp(d.lat || 0, -LAT_MAX, LAT_MAX), back: clamp(d.back || 0, 0, BACK_MAX) }; }
+    function lat(key) { return load(key).lat; }
+    function back(key) { return load(key).back; }
+    // 世界座標 X：endSign 為操控手所站那一端（+1＝+Z 端，面向 -Z，右手邊是 +X）
+    function x(key, endSign) { return load(key).lat * endSign; }
+    // 多人頁每位玩家的站位名稱（依網頁分開記）
+    function rigKey(id) { return 'm:' + PAGE + ':' + id; }
+
+    function describe(p) {
+        const side = Math.abs(p.lat) < 0.05 ? '中線上' : `中線${p.lat < 0 ? '左' : '右'} ${Math.abs(p.lat).toFixed(1)} 公尺`;
+        const b = p.back < 0.05 ? '貼網' : `網後 ${p.back.toFixed(1)} 公尺`;
+        return `操控手站位：${side}、${b}`;
+    }
+    let lastMsgAt = 0, msgTimer = null;
+    function say(key, force) {
+        const n = notifiers[key] || cfg.notify;
+        if (!n) return;
+        const now = performance.now();
+        clearTimeout(msgTimer);
+        if (force || now - lastMsgAt > 250) { lastMsgAt = now; n(describe(load(key))); }
+        else msgTimer = setTimeout(() => { lastMsgAt = performance.now(); n(describe(load(key))); }, 260);
+    }
+    function move(key, dLat, dBack) {
+        const p = load(key);
+        const nl = clamp(p.lat + dLat, -LAT_MAX, LAT_MAX), nb = clamp(p.back + dBack, 0, BACK_MAX);
+        if (nl === p.lat && nb === p.back) return;
+        p.lat = Math.round(nl * 100) / 100; p.back = Math.round(nb * 100) / 100;
+        save(key);
+        say(key);
+    }
+    function reset(key) {
+        const d = defs[key] || { lat: 0, back: 0 };
+        pos[key] = { lat: d.lat, back: d.back };
+        save(key);
+        say(key, true);
+    }
+
+    // ---- 按住連續移動：dir 為 [左右, 前後]（右＋、往後＋） ----
+    const held = new Map();   // 來源 → { key, dl, db, since }
+    let rafOn = false, lastT = 0;
+    function press(src, key, dl, db) {
+        if (held.has(src)) return;
+        held.set(src, { key, dl, db, since: performance.now() });
+        move(key, dl * TAP, db * TAP);
+        if (!rafOn) { rafOn = true; lastT = performance.now(); requestAnimationFrame(tick); }
+    }
+    function release(src) { held.delete(src); }
+    function tick(t) {
+        const dt = Math.min(0.1, (t - lastT) / 1000);
+        lastT = t;
+        held.forEach(h => { if (t - h.since > 300) move(h.key, h.dl * SPEED * dt, h.db * SPEED * dt); });
+        if (held.size) requestAnimationFrame(tick); else rafOn = false;
+    }
+    const ARROWS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+
+    // ---- 鍵盤：Ctrl＋Shift＋方向鍵（單人頁） ----
+    let ctrlHeldForGame = false;
+    function synth(type) {
+        const ev = new KeyboardEvent(type, { key: 'Control', code: 'ControlLeft', bubbles: true });
+        ev.__pilotSynth = true;
+        document.dispatchEvent(ev);
+    }
+    function keyOf() { return cfg.keyboard ? cfg.keyboard() : null; }
+    function onKeyDown(e) {
+        if (e.__pilotSynth || !cfg.keyboard) return;
+        const tag = e.target && e.target.tagName;
+        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+        if (!(e.ctrlKey && e.shiftKey) || e.altKey || e.metaKey) return;
+        const key = keyOf();
+        if (!key) return;
+        // 剛形成 Ctrl＋Shift：讓遊戲以為 Ctrl 已放開（暫停下降），放開 Shift 後再補回
+        if (e.key === 'Shift' || e.key === 'Control') {
+            if (e.key === 'Shift' && !ctrlHeldForGame) { ctrlHeldForGame = true; synth('keyup'); }
+            if (e.key === 'Control') e.stopImmediatePropagation();
+            return;
+        }
+        if (ARROWS[e.key]) {
+            e.preventDefault(); e.stopImmediatePropagation();
+            const [dl, db] = ARROWS[e.key];
+            press('kb:' + e.key, key, dl, db);
+        } else if (e.key === 'Home') {
+            e.preventDefault(); e.stopImmediatePropagation();
+            reset(key);
+        }
+    }
+    function onKeyUp(e) {
+        if (e.__pilotSynth) return;
+        if (ARROWS[e.key]) release('kb:' + e.key);
+        if ((e.key === 'Shift' || e.key === 'Control') && ctrlHeldForGame) {
+            Object.keys(ARROWS).forEach(k => release('kb:' + k));
+            ctrlHeldForGame = false;
+            if (e.key === 'Shift' && e.ctrlKey) synth('keydown');   // Ctrl 還按著：恢復下降
+        }
+    }
+
+    // ---- USB 手把十字鍵（標準配置：12 上、13 下、14 左、15 右） ----
+    const PAD_DIRS = [[12, 0, -1], [13, 0, 1], [14, -1, 0], [15, 1, 0]];
+    function pad(key, p, blocked) {
+        PAD_DIRS.forEach(([b, dl, db]) => {
+            const src = 'pad:' + key + ':' + b;
+            const x2 = p && !blocked && p.buttons && p.buttons[b];
+            const on = !!(x2 && (x2.pressed || x2.value > 0.5));
+            if (on) press(src, key, dl, db); else release(src);
+        });
+    }
+
+    // ---- 「站位」按鈕：放在鏡頭按鈕旁，點開後按住箭頭移動 ----
+    function attachButton(camTextId, keyOrFn, notifier) {
+        const keyFn = typeof keyOrFn === 'function' ? keyOrFn : () => keyOrFn;
+        const run = () => {
+            const camText = document.getElementById(camTextId);
+            const camBtn = camText && camText.closest('button');
+            if (!camBtn || camBtn.dataset.pilotPosDone) return !!camBtn;
+            camBtn.dataset.pilotPosDone = '1';
+            if (notifier) notifiers[keyFn()] = notifier;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = camBtn.className;
+            btn.style.width = 'auto'; btn.style.paddingLeft = '8px'; btn.style.paddingRight = '8px'; btn.style.whiteSpace = 'nowrap';
+            btn.title = '操控手站位：調整站立位置（Ctrl＋Shift＋方向鍵或手把十字鍵也可以）';
+            btn.innerHTML = `<span style="font-size:10px;font-weight:600" class="tech-font">站位</span>`;
+            camBtn.parentNode.insertBefore(btn, camBtn.nextSibling);
+            const panel = document.createElement('div');
+            panel.style.cssText = 'position:fixed;z-index:80;display:none;padding:8px;border-radius:12px;background:rgba(2,6,23,.88);' +
+                'border:1px solid rgba(103,232,249,.35);box-shadow:0 10px 30px rgba(0,0,0,.45);touch-action:none;user-select:none;-webkit-user-select:none;' +
+                "font:600 12px system-ui,'Noto Sans TC','Microsoft JhengHei',sans-serif;color:#e2e8f0";
+            const b = (d, t) => `<button type="button" data-pp="${d}" style="width:44px;height:36px;border-radius:9px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font:inherit;touch-action:none">${t}</button>`;
+            panel.innerHTML = `<div style="display:grid;grid-template-columns:repeat(3,44px);gap:5px;justify-items:center">` +
+                `<span></span>${b('up', '▲')}<span></span>${b('left', '◀')}${b('home', '回中')}${b('right', '▶')}<span></span>${b('down', '▼')}<span></span></div>` +
+                `<div style="margin-top:6px;text-align:center;color:#94a3b8;font-weight:500;font-size:11px">▲ 往網前　▼ 往後</div>`;
+            document.body.appendChild(panel);
+            const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+            const src = 'ui:' + camTextId;
+            panel.addEventListener('pointerdown', (e) => {
+                const t = e.target.closest('[data-pp]');
+                if (!t) return;
+                e.preventDefault();
+                const d = t.dataset.pp;
+                if (d === 'home') { reset(keyFn()); return; }
+                try { t.setPointerCapture(e.pointerId); } catch (er) {}
+                press(src, keyFn(), DIRS[d][0], DIRS[d][1]);
+            });
+            ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => panel.addEventListener(ev, () => release(src)));
+            const place = () => {
+                const r = btn.getBoundingClientRect();
+                const w = 160, h = 150;
+                let left = Math.min(window.innerWidth - w - 6, Math.max(6, r.left + r.width / 2 - w / 2));
+                let top = r.bottom + 6;
+                if (top + h > window.innerHeight) top = Math.max(6, r.top - h - 6);
+                panel.style.left = left + 'px'; panel.style.top = top + 'px';
+            };
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const open = panel.style.display === 'none';
+                panel.style.display = open ? 'block' : 'none';
+                if (open) { place(); say(keyFn(), true); }
+                btn.blur();
+            });
+            document.addEventListener('pointerdown', (e) => {
+                if (panel.style.display !== 'none' && !panel.contains(e.target) && e.target !== btn && !btn.contains(e.target)) panel.style.display = 'none';
+            }, true);
+            return true;
+        };
+        if (!run()) {
+            const retry = () => { if (!run()) setTimeout(run, 800); };
+            if (document.readyState === 'complete') setTimeout(retry, 0); else window.addEventListener('load', retry);
+        }
+    }
+
+    function setup(options) {
+        cfg = Object.assign(cfg, options || {});
+        if (cfg.keyboard) {
+            window.addEventListener('keydown', onKeyDown, true);
+            window.addEventListener('keyup', onKeyUp, true);
+            window.addEventListener('blur', () => { held.clear(); ctrlHeldForGame = false; });
+        }
+    }
+
+    return { define, lat, back, x, rigKey, move, reset, pad, attachButton, setup, describe: (k) => describe(load(k)) };
+})();
+    </script>
+    <!-- shared:pilot-pos:end -->
 <!-- shared:models:begin 共用區塊（由 tools/sync_shared.py 從 tools/shared/models.js 產生，請勿直接修改） -->
 <script>
 // ============================================================
@@ -2555,43 +2776,41 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
 
         // 6. 攝影機模式 (0: Chase, 1: Cockpit, 2: Free)
         let cameraMode = 0; // 進入遊戲預設為「追蹤視角」
-        const CAMERA_MODES_ZH = ['追蹤', '座艙', '自由', '定中', '定左', '定右']; // 對應 CAMERA_MODES 的索引順序
-        const CAMERA_CYCLE_ORDER = [0, 3, 4, 5, 1, 2]; // 鏡頭按鈕的切換順序：追蹤、定中、定左、定右、座艙、自由
+        const CAMERA_MODES_ZH = ['追蹤', '座艙', '自由', '操控手', '（未使用）', '（未使用）']; // 對應 CAMERA_MODES 的索引順序
+        const CAMERA_CYCLE_ORDER = [0, 3, 1, 2]; // 鏡頭切換順序（操控手站位可自由調整）
+        // 操控手站位（Ctrl＋Shift＋方向鍵、手把十字鍵或「站位」按鈕調整，記在瀏覽器）：
+        // 前鋒機預設網邊正中央（原本的定中）；防守機預設原本定左的位置（網後 1 公尺、偏左 0.9 公尺）
+        PILOT_POS.define('role:attack', { lat: 0, back: 0 });
+        PILOT_POS.define('role:defense', { lat: -0.9, back: 1.0 });
+        function pilotKey() { return isDefenderRole() ? 'role:defense' : 'role:attack'; }
+        function pilotStand() { return PILOT_POS.back(pilotKey()); }          // 離網距離 0～1 公尺
+        function pilotLateral(endSign) { return PILOT_POS.x(pilotKey(), endSign); } // 世界座標 X
 
-        // 定中視角（遊戲預設，原「競賽視角」）：模擬真實比賽中操控手的位置
+        // 操控手視角（遊戲預設，原「競賽視角」）：模擬真實比賽中操控手的位置
         // 練習模式：貼著紅方這一端的短邊球網站立、位於場地正中央，眼睛正對藍方球門（無人機起始機頭方向）；
         // 身高約 165 公分，眼睛高度約 1.53 公尺；人原地不動、視線固定
         const PILOT_NET_Z = 3.0;            // 短邊球網位置（場地長 6 公尺）
-        const PILOT_DIST_FROM_NET = 0;      // 貼著球網站（0 公分）
         const PILOT_NET_CLEARANCE = 0.06;   // 鏡頭最近可視距離 0.05 公尺，留 6 公分避免球網被鏡頭切掉閃爍
         const PILOT_EYE_HEIGHT = 1.53;      // 165 公分身高的眼睛高度
-        // 定中視角的鏡頭視野（度）：螢幕在眼中只佔約 30 度，視野開太寬會把遠方球門縮得很小、顯得很遠。
+        // 操控手視角的鏡頭視野（度）：螢幕在眼中只佔約 30 度，視野開太寬會把遠方球門縮得很小、顯得很遠。
         // 預設 45 度（距離感與可見範圍的折衷）；按 [ / ] 縮小／放大視野（30～74 度），會記住上次的設定
         const PILOT_FOV_DEFAULT = 45, PILOT_FOV_MIN = 30, PILOT_FOV_MAX = 74, PILOT_FOV_STEP = 5;
         let PILOT_FOV = PILOT_FOV_DEFAULT;
         try { const v = parseFloat(localStorage.getItem('pilotFov1')); if (v >= PILOT_FOV_MIN && v <= PILOT_FOV_MAX) PILOT_FOV = v; } catch (e) {}
-        // 視野放大到最寬（74°）後再按 ]，操控手往網後退，每次 0.5 公尺、最多 2 公尺（定中／定左／定右共用同一個站位）；
-        // 按縮小鍵時先往前走回網邊，回到網邊後才開始縮小視野。後退距離同樣會記住
-        const PILOT_BACK_STEP = 0.5, PILOT_BACK_MAX = 2.0;
-        let pilotBack = 0;
-        try { const v = parseFloat(localStorage.getItem('pilotBack1')); if (v > 0 && v <= PILOT_BACK_MAX) pilotBack = v; } catch (e) {}
         // ---- 練習角色：前鋒機／防守機（兩者只差操控手視角，記在瀏覽器中） ----
-        //  前鋒機：操控手貼著己方球網站立，定中視野 45°（[ ] 可調），可切換追蹤視角
-        //  防守機：操控手站在己方球網後方 1 公尺，定中視野固定 74°，鏡頭順序 定中 → 定左 → 定右 → 座艙 → 自由，
+        //  前鋒機：操控手貼著己方球網站立，操控手視野 45°（[ ] 可調），可切換追蹤視角
+        //  防守機：操控手站在己方球網後方 1 公尺，操控手視野固定 74°，鏡頭順序 操控手 → 座艙 → 自由，
         //          離網較遠，眼前球網與自家球門照常顯示，方便看清楚要守的球門全景
         const PRACTICE_ROLE_KEY = 'practiceRole1';
-        const DEFENDER_DIST_FROM_NET = 1.0;
         const DEFENDER_FOV = 74;
-        const DEFENDER_CYCLE_ORDER = [3, 4, 5, 1, 2];
+        const DEFENDER_CYCLE_ORDER = [3, 1, 2];
         let practiceRole = 'attack';
         try { if (localStorage.getItem(PRACTICE_ROLE_KEY) === 'defense') practiceRole = 'defense'; } catch (e) {}
         function isDefenderRole() { return practiceRole === 'defense'; }
-        // 操控手離網的額外距離：防守機固定 1 公尺，再加上 ] 往後退的距離
-        function pilotStandExtra() { return (isDefenderRole() ? DEFENDER_DIST_FROM_NET : 0) + pilotBack; }
         function roleCycleOrder() { return isDefenderRole() ? DEFENDER_CYCLE_ORDER : CAMERA_CYCLE_ORDER; }
         const ROLE_DESC = {
-            attack: '前鋒機練習：操控手貼著球網站立，定中視野 45°（[ ] 可調，放大到底再按 ] 往網後退）',
-            defense: '防守機練習：操控手站在球網後方 1 公尺，定中視野固定 74°，看得到自家球門全景（] / [ 可再往後退／往前）',
+            attack: '前鋒機練習：操控手預設貼網站在正中央，視野 45°（[ ] 可調）；站位用 Ctrl＋Shift＋方向鍵或「站位」按鈕調整',
+            defense: '防守機練習：操控手預設站在網後 1 公尺、偏左 0.9 公尺，視野固定 74°；站位用 Ctrl＋Shift＋方向鍵或「站位」按鈕調整',
         };
         function updateRoleUI() {
             // 選中狀態用行內樣式上色（不依賴額外的 Tailwind 類別）
@@ -2613,7 +2832,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
         function setPracticeRole(role, notify) {
             practiceRole = role === 'defense' ? 'defense' : 'attack';
             try { localStorage.setItem(PRACTICE_ROLE_KEY, practiceRole); } catch (e) {}
-            // 防守機沒有追蹤視角：目前在追蹤時改到定中
+            // 防守機沒有追蹤視角：目前在追蹤時改到操控手視角
             if (!roleCycleOrder().includes(cameraMode)) cameraMode = roleCycleOrder()[0];
             if (typeof orbitControls !== 'undefined' && orbitControls) orbitControls.enabled = cameraMode === 2;
             const ct = document.getElementById('camText');
@@ -2629,28 +2848,16 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             if (!dir) return;
             e.preventDefault();
             let MSG;
-            if (isDefenderRole() && dir < 0 && pilotBack <= 0) {
-                MSG = `防守機練習：視野固定 ${DEFENDER_FOV}°，已站在網後 ${DEFENDER_DIST_FROM_NET} 公尺`;
-            } else if (dir > 0 && (isDefenderRole() || PILOT_FOV >= PILOT_FOV_MAX)) {
-                pilotBack = Math.min(PILOT_BACK_MAX, pilotBack + PILOT_BACK_STEP);
-                MSG = pilotBack >= PILOT_BACK_MAX ? `操控手已退到最遠：網後 ${pilotStandExtra()} 公尺` : `操控手後退：網後 ${pilotStandExtra()} 公尺`;
-            } else if (dir < 0 && pilotBack > 0) {
-                pilotBack = Math.max(0, pilotBack - PILOT_BACK_STEP);
-                MSG = pilotBack > 0 ? `操控手往前：網後 ${pilotStandExtra()} 公尺` : (isDefenderRole() ? `操控手回到網後 ${DEFENDER_DIST_FROM_NET} 公尺` : `操控手回到網邊（再按縮小視野）`);
+            if (isDefenderRole()) {
+                MSG = `防守機練習：視野固定 ${DEFENDER_FOV}°（站位用 Ctrl＋Shift＋方向鍵、手把十字鍵或「站位」按鈕調整）`;
             } else {
                 PILOT_FOV = Math.max(PILOT_FOV_MIN, Math.min(PILOT_FOV_MAX, PILOT_FOV + dir * PILOT_FOV_STEP));
-                MSG = PILOT_FOV >= PILOT_FOV_MAX ? `定中視野：${PILOT_FOV}°（最寬；再按 ] 人往網後退）` : `定中視野：${PILOT_FOV}°`;
+                MSG = `操控手視野：${PILOT_FOV}°`;
             }
-            try { localStorage.setItem('pilotFov1', String(PILOT_FOV)); localStorage.setItem('pilotBack1', String(pilotBack)); } catch (e2) {}
+            try { localStorage.setItem('pilotFov1', String(PILOT_FOV)); } catch (e2) {}
             showSystemNotification(MSG);
         });
         const DEFAULT_FOV = 60;
-        // 定左／定右視角（定左即原「場邊視角」）：操控手站在己方短邊球網外、偏向左手邊或右手邊（場地寬度 30%），
-        // 身高 165 公分的視線高度；人不移動、只轉頭追著無人機看，且視線至少微微上仰 6 度（不會低頭俯視）
-        const SIDE_EYE_HEIGHT = 1.65;
-        const SIDE_OFFSET_X = 3.0 * 0.3;   // 偏離中線 0.9 公尺
-        const SIDE_DIST_FROM_NET = 0;      // 貼著球網站
-        const SIDE_MIN_UP_DEG = 6;
         const pilotLook = new THREE.Vector3(0, 1.2, 0);
         // 兩端球網：操控手貼網站立時，眼前球網的網線會被放大成粗白條，所以在競賽視角下隱藏該面
         const endNets = { neg: null, pos: null };
@@ -3852,7 +4059,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
 
         // 循環視角切換
         function cycleCameraMode() {
-            // 切換順序：追蹤 → 定中 → 定左 → 定右 → 座艙 → 自由
+            // 切換順序：追蹤 → 操控手 → 座艙 → 自由
             const order = roleCycleOrder(); // 防守機沒有追蹤視角
             cameraMode = order[(order.indexOf(cameraMode) + 1) % order.length];
 
@@ -3867,15 +4074,13 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             showSystemNotification(`鏡頭視角：${CAMERA_MODES_ZH[cameraMode]}`);
         }
 
-        // 操控手所站的那一端：練習模式固定站在紅方（-Z）這一端
-        function pilotOwnEndSign() { return -1; }
         // 操控手眼前的球門：紅方球門（-Z 端）
         function pilotOwnGoal() { return goalRings.find(r => r.team === 'red'); }
 
         // 攝影機動態平滑追蹤
         const CHASE_CAM_MAX_Y = 2.55;   // 追蹤視角鏡頭最高高度（公尺），低於頂部充氣橫管（底緣約 2.775 公尺），避免視線被橫管遮住
         const viewAimState = {};          // 操控手視角目前的視線方向（自動低頭用）
-        // 操控手視角的「視線跟隨」：平常維持該視角的預設視線（定中直視對方球門、定左／定右轉頭看無人機），
+        // 操控手視角的「視線跟隨」：平常維持該視角的預設視線（看向對方球門），
         // 一旦無人機會跑出畫面（例如降到眼前下方），就只轉頭／低頭「剛好夠」的角度，讓無人機留在畫面內側 70% 範圍；
         // 無人機回到視野內後，視線再平順地回到預設方向。
         const VIEW_KEEP_MARGIN = 0.7;        // 無人機至少留在半個視野的 70% 以內（含機身大小的餘裕）
@@ -3915,7 +4120,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
         function updateCamera(delta) {
             if (!drone.mesh) return;
             setCameraFov(cameraMode === 3 ? (isDefenderRole() ? DEFENDER_FOV : PILOT_FOV) : DEFAULT_FOV);
-            if (cameraMode < 3) setEndNetsVisible(0); // 定中、定左、定右都是貼網站立，其餘視角顯示兩端球網
+            if (cameraMode < 3) setEndNetsVisible(0); // 操控手視角站在網邊，其餘視角顯示兩端球網
             goalRings.forEach(r => setGoalVisible(r, true));
 
             if (cameraMode === 0) {
@@ -3958,33 +4163,15 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
                 orbitControls.target.lerp(drone.position, 0.1);
                 orbitControls.update();
             } else if (cameraMode === 3) {
-                // 定中視角：貼著紅方短邊球網、站在正中央，固定直視藍方球門
+                // 操控手視角：貼著紅方短邊球網、站在正中央，固定直視藍方球門
                 drone.mesh.visible = true;
-                if (pilotStandExtra() < 0.3) setGoalVisible(pilotOwnGoal(), false); // 隱藏眼前的紅方球門，避免遮蔽視線
+                if (pilotStand() < 0.3) setGoalVisible(pilotOwnGoal(), false); // 隱藏眼前的紅方球門，避免遮蔽視線
                 const target = goalRings.find(r => r.team === 'blue');
                 const dir = target && target.pos.z < 0 ? -1 : 1;
-                camera.position.set(0, PILOT_EYE_HEIGHT, -dir * (PILOT_NET_Z + Math.max(PILOT_DIST_FROM_NET + pilotStandExtra(), PILOT_NET_CLEARANCE)));
+                camera.position.set(pilotLateral(-dir), PILOT_EYE_HEIGHT, -dir * (PILOT_NET_Z + Math.max(pilotStand(), PILOT_NET_CLEARANCE)));
                 if (target) pilotLook.copy(target.pos); else pilotLook.set(0, PILOT_EYE_HEIGHT, dir * 3);
                 lookKeepingDrone(camera, drone.position, pilotLook, viewAimState, delta); // 平常看預設方向；無人機跑出畫面時才低頭／轉頭跟著看
-                setEndNetsVisible(pilotStandExtra() < 0.3 ? -dir : 0); // 隱藏操控手所站那一端的球網
-            } else if (cameraMode === 4 || cameraMode === 5) {
-                const ownGoalAhead = pilotOwnGoal();
-                if (ownGoalAhead && pilotStandExtra() < 0.3) setGoalVisible(ownGoalAhead, false); // 隱藏眼前的自家球門，避免遮蔽視線
-                // 定左／定右視角：貼著己方短邊球網、偏向左手邊（定左）或右手邊（定右）站立，人不動、轉頭追蹤無人機
-                drone.mesh.visible = true;
-                const endSign = pilotOwnEndSign(); // 操控手所站那一端：-1 = -Z 端，1 = +Z 端
-                const lateral = cameraMode === 4 ? -1 : 1; // 面向球場時：-1 = 左手邊，1 = 右手邊
-                const sidePos = new THREE.Vector3(
-                    lateral * endSign * SIDE_OFFSET_X,
-                    SIDE_EYE_HEIGHT,
-                    endSign * (PILOT_NET_Z + Math.max(SIDE_DIST_FROM_NET + pilotStandExtra(), PILOT_NET_CLEARANCE))
-                );
-                camera.position.lerp(sidePos, 0.15);
-                const horizontalDist = Math.max(0.5, Math.hypot(drone.position.x - camera.position.x, drone.position.z - camera.position.z));
-                const minLookY = camera.position.y + horizontalDist * Math.tan(THREE.MathUtils.degToRad(SIDE_MIN_UP_DEG));
-                // 平常視線至少微微上仰；無人機降到眼前下方時，允許低頭到剛好看得到無人機
-                lookKeepingDrone(camera, drone.position, new THREE.Vector3(drone.position.x, Math.max(drone.position.y, minLookY), drone.position.z), viewAimState, delta);
-                setEndNetsVisible(pilotStandExtra() < 0.3 ? endSign : 0); // 貼網站立：隱藏眼前的球網
+                setEndNetsVisible(pilotStand() < 0.3 ? -dir : 0); // 隱藏操控手所站那一端的球網
             }
         }
 
@@ -4181,6 +4368,8 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
 
         // 啟動馬達模組（單人版：B／G 切換）
         MOTOR.setup({ mode: 'single', notify: (t) => showSystemNotification(t) });
+        PILOT_POS.setup({ keyboard: () => pilotKey(), notify: (t) => showSystemNotification(t) }); // Ctrl＋Shift＋方向鍵調整操控手站位
+        PILOT_POS.attachButton('camText', () => pilotKey());
 </script>
 </body>
 </html>
