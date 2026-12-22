@@ -122,7 +122,7 @@
               <block type="esp32_webbluetooth_sendtext" id="!HaRJZ:i?!ju|]4c@5.`">
                 <value name="cmd_">
                   <block type="text_join" id="y?CJhoS^FBeGnLdPf%cU">
-                    <mutation items="11"></mutation>
+                    <mutation items="15"></mutation>
                     <value name="ADD0">
                       <block type="ps2_analog_read" id="MMzUQW8IO!6HX2}M)pV3">
                         <field name="analog">PSS_LX</field>
@@ -177,6 +177,28 @@
                     <value name="ADD10">
                       <block type="ps2_button_event" id="owQ/q@`9Tj3a)pUq%|aZ">
                         <field name="button">PSB_R2</field>
+                        <field name="event">press_just</field>
+                      </block>
+                    </value>
+                    <value name="ADD11">
+                      <block type="text" id="ayGh]pmE*`3=Y9Go#]^H">
+                        <field name="TEXT">,</field>
+                      </block>
+                    </value>
+                    <value name="ADD12">
+                      <block type="ps2_button_event" id="nQ^5hX+Bnzvg3GT7)7NC">
+                        <field name="button">PSB_L1</field>
+                        <field name="event">press_just</field>
+                      </block>
+                    </value>
+                    <value name="ADD13">
+                      <block type="text" id="x|q!/#moU!JpE^^}kUX!">
+                        <field name="TEXT">,</field>
+                      </block>
+                    </value>
+                    <value name="ADD14">
+                      <block type="ps2_button_event" id="a?|0RHAep2U-T2Z`BvU-">
+                        <field name="button">PSB_L2</field>
                         <field name="event">press_just</field>
                       </block>
                     </value>

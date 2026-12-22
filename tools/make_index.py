@@ -62,7 +62,7 @@ FOLDERS = [
      ['需使用 Chrome 或 Edge（電腦或 Android）；iPhone／iPad 不支援 Web Bluetooth',
       '控制板經藍牙 UART（BLE 透傳，例如 ESP32 的 Nordic UART 服務、HM-10／JDY 模組的 FFE0／FFE1）送出「左X,左Y,右X,右Y」（0～255）；'
       '每筆可用換行結尾，也可以一次通知送一筆不加換行',
-      '可再加送按鍵「,R1,R2,L1」（只認 1 為按下，可不送）：R1 起飛、R2 降落、L1 教練接管',
+      '可再加送按鍵「,R1,R2,L1,L2」（只認 1 為按下，可不送）：R1 起飛、R2 降落、L1 教練接管，L2 目前沒有用到',
       '只支援 BLE 低功耗藍牙，HC-05／HC-06 這類傳統藍牙模組無法使用',
       '進入遊戲後點「手把」→「連接控制板」選擇裝置',
       'PS2 手把需開啟 ANALOG 類比模式（紅燈亮）',
@@ -71,7 +71,7 @@ FOLDERS = [
      '控制板（Arduino、ESP32 等，USB 連接電腦）＋ PS2 手把',
      ['需使用電腦版 Chrome 或 Edge',
       '控制板每行送出「左X,左Y,右X,右Y」（0～255），傳輸速率 115200',
-      '可再加送按鍵「,R1,R2,L1」（只認 1 為按下，可不送）：R1 起飛、R2 降落、L1 教練接管',
+      '可再加送按鍵「,R1,R2,L1,L2」（只認 1 為按下，可不送）：R1 起飛、R2 降落、L1 教練接管，L2 目前沒有用到',
       'PS2 手把需開啟 ANALOG 類比模式（紅燈亮）',
       '美國手／日本手在「搖桿設定」面板切換：切成日本手時，收到的「左X,左Y,右X,右Y」自動對調成「左X,右Y,右X,左Y」，控制板程式不用改']),
 ]
@@ -85,7 +85,7 @@ PS2_EXAMPLES = {
 PS2_PROMPTS = {'WebBluetooth': 'PS2/PS2_WebBluetooth/Claude 改寫遊戲提示詞.txt', 'WebSerial': 'PS2/PS2_WebSerial/Claude 改寫遊戲提示詞.txt'}
 PS2_FILES = '每個範例資料夾內有 .ino（Arduino 程式，需安裝 PS2X_lib 函式庫）、.xml（積木程式檔，可匯入積木編輯器）、.png（積木程式截圖）'
 DATA_FORMAT = [
-    '每筆資料：左X,左Y,右X,右Y,R1,R2（文字，逗號分隔），範例程式每 10 毫秒送一筆；R1、R2 用 ButtonPressed()，按下的那一筆是 1，其他都是 0',
+    '每筆資料：左X,左Y,右X,右Y,R1,R2,L1,L2（文字，逗號分隔），範例程式每 10 毫秒送一筆；按鍵用 ButtonPressed()，按下的那一筆是 1，其他都是 0',
     'X：0（左）～127（中）～255（右）；Y：0（上）～128（中）～255（下）',
     '控制板一律照實際搖桿送「左X,左Y,右X,右Y」；日本手玩家在遊戲的「搖桿設定」切到日本手，網頁收到後自動對調成「左X,右Y,右X,左Y」',
     '左搖桿：上下控制升降、左右偏航旋轉；右搖桿：前後左右移動',
@@ -120,7 +120,7 @@ WIRING_STEPS = [
     'Pico W 改寫 GP 後面的數字，並改用上方 Pico W 的函式庫（指令不同，程式要改寫）。'
     'micro:bit 沒有附範例程式，接線照上表，讀取程式需另外撰寫（例如在 MakeCode 加入上方的 pxt-ps2-controller 擴充），送出的資料格式要與下方相同',
     '上傳程式後打開 PS2 手把電源，等手把與接收器配對完成（指示燈由閃爍變恆亮），再按 ANALOG 鍵讓紅燈亮起（類比模式）',
-    '打開序列埠監控視窗（115200）確認：出現「連接成功」表示開發板已讀到接收器。序列埠版範例接著會一直送出 6 個數字（4 個搖桿值和 R1、R2），推動搖桿時數字跟著變化，按 R1、R2 時那一筆會出現 1；'
+    '打開序列埠監控視窗（115200）確認：出現「連接成功」表示開發板已讀到接收器。序列埠版範例接著會一直送出 8 個數字（4 個搖桿值和 R1、R2、L1、L2），推動搖桿時數字跟著變化，按下按鍵時那一筆會出現 1；'
     '藍牙版範例的搖桿數值只經藍牙送出，監控視窗不會出現數字，直接開遊戲連接即可',
     '確認後關閉序列埠監控視窗（序列埠版遊戲才能開啟同一個序列埠），再開遊戲連接控制板',
 ]
@@ -148,19 +148,19 @@ PS2_LIBS = [
 PS2_LIBS_NOTE = 'makerviet 的 Arduino-PS2X-ESP32-Makerbot 分支是為 VIA Makerbot ESP32 板修改，頁面沒有寫支援 ESP32-C3／S3，所以不列入建議'
 
 EXTEND_NOTES = [
-    '控制板可以在 4 個搖桿值後面加上按鍵：「LX,LY,RX,RY,R1,R2,L1」，R1 起飛、R2 降落、L1 教練接管（教練機模式，按一下切換）；所有遊戲都已內建',
-    '第 5、6、7 個值可有可無，看燒錄的程式：只送 4 個值照常使用，只送到 R1 就只有起飛；沒有傳的值會忽略',
-    'R1、R2（和 L1）的值只會是 1（按下）或 0（放開）',
+    'PS2 範例程式預設送 8 個值「LX,LY,RX,RY,R1,R2,L1,L2」：R1 起飛、R2 降落、L1 教練接管（教練機模式，按一下切換），L2 目前沒有用到；所有遊戲都已內建',
+    '也相容只送 4 個值「LX,LY,RX,RY」或 6 個值「LX,LY,RX,RY,R1,R2」：沒有傳的值不處理，遊戲沒用到的值（例如 L2，或更多的值）直接略過，不會出錯',
+    'R1、R2、L1、L2 的值只會是 1（按下）或 0（放開）',
     '按下一次只觸發一次：範例程式用 PS2X 的 ButtonPressed()，按下時只送一次 1；R1、R2 同時為 1 視為沒按',
     '剛連上控制板時，要先收到一次 0 才開始計，避免燒錄程式寫反或按鍵卡住時一連上就自己起飛',
     '多人遊戲中每塊控制板只起降自己那台無人機；區網連線版由玩家電腦送起飛／降落指令給主機',
     '「搖桿設定」面板有「按鍵」狀態燈，可確認控制板有沒有送對；USB 手把版的 R1、R2、L1（RB、RT、LB）規則相同',
 ]
-EXTEND_ARDUINO = ('// PS2 資料夾範例程式的送法：LX,LY,RX,RY,R1,R2\n'
+EXTEND_ARDUINO = ('// 預設送法：LX,LY,RX,RY,R1,R2,L1,L2（只要搖桿可刪掉後 4 個；只要起降可只送到 R2）\n'
                   'Serial.println(String(ps2x.Analog(PSS_LX)) + String(",") + String(ps2x.Analog(PSS_LY)) + String(",") +\n'
                   '               String(ps2x.Analog(PSS_RX)) + String(",") + String(ps2x.Analog(PSS_RY)) + String(",") +\n'
-                  '               String(ps2x.ButtonPressed(PSB_R1)) + String(",") + String(ps2x.ButtonPressed(PSB_R2)));\n'
-                  '// 教練機模式的教練控制板要接管鍵時，再加第 7 個值：+ String(",") + String(ps2x.ButtonPressed(PSB_L1))')
+                  '               String(ps2x.ButtonPressed(PSB_R1)) + String(",") + String(ps2x.ButtonPressed(PSB_R2)) + String(",") +\n'
+                  '               String(ps2x.ButtonPressed(PSB_L1)) + String(",") + String(ps2x.ButtonPressed(PSB_L2)));')
 
 # 教練機模式（前鋒機挑戰、防守機挑戰）
 COACH_NOTES = [

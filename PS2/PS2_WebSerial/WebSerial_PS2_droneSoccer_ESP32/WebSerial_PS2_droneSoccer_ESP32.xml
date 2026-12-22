@@ -99,7 +99,7 @@
                     <field name="TEXT"></field>
                   </shadow>
                   <block type="text_join" id="c7{)G@==JsRC]n4SJy@e">
-                    <mutation items="11"></mutation>
+                    <mutation items="15"></mutation>
                     <value name="ADD0">
                       <block type="ps2_analog_read" id="Tz]$B~S%Ef6VN8],8zfT">
                         <field name="analog">PSS_LX</field>
@@ -154,6 +154,28 @@
                     <value name="ADD10">
                       <block type="ps2_button_event" id="AQUL)FInf,V@LNbhH~Jp">
                         <field name="button">PSB_R2</field>
+                        <field name="event">press_just</field>
+                      </block>
+                    </value>
+                    <value name="ADD11">
+                      <block type="text" id="Z6`YX*(dVDu-TfqY5w:n">
+                        <field name="TEXT">,</field>
+                      </block>
+                    </value>
+                    <value name="ADD12">
+                      <block type="ps2_button_event" id="*L8G$hSpUZ)/fOc)fupd">
+                        <field name="button">PSB_L1</field>
+                        <field name="event">press_just</field>
+                      </block>
+                    </value>
+                    <value name="ADD13">
+                      <block type="text" id="w#EHRdR#vf(j8Mf]aZUm">
+                        <field name="TEXT">,</field>
+                      </block>
+                    </value>
+                    <value name="ADD14">
+                      <block type="ps2_button_event" id="+Se{/MoW]icyO^!y[/p,">
+                        <field name="button">PSB_L2</field>
                         <field name="event">press_just</field>
                       </block>
                     </value>
