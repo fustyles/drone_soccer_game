@@ -1996,5 +1996,17 @@
  "開啟磁力吸盤，對準中心就會吸住；飛到目標區再按": "to turn on the magnet; centered, it picks the cargo up. Fly to the drop zone and press",
  "放下。載重會讓起飛、爬升、煞車變慢；易碎貨物從高處落下會摔壞，撞到東西太用力貨物會掉。有貨物的場景要全部送達才算完賽；停在貨物上不算降落。": "again to put it down. The load makes takeoff, climbing and braking slower; fragile cargo breaks if dropped from high, and hitting things too hard knocks the cargo off. Courses with cargo need every cargo delivered to finish; sitting on a cargo doesn't count as landing.",
  "完整格式「左X,左Y,右X,右Y,R1,R2,L1,L2」，按鈕欄位可省略（1／true＝按下、0／false＝放開）：R1＝起飛、R2＝降落、L1＝磁力吸盤開關、L2 目前不使用。": "Full format \"LX,LY,RX,RY,R1,R2,L1,L2\"; the button fields are optional (1 / true = pressed, 0 / false = released): R1 = take off, R2 = land, L1 = magnet on/off, L2 not used yet.",
- "資料格式與模擬器相同：每行「左X,左Y,右X,右Y」（0～255），完整格式「左X,左Y,右X,右Y,R1,R2,L1,L2」，按鈕欄位可省略（1／true＝按下、0／false＝放開）：R1＝起飛、R2＝降落、L1＝磁力吸盤開關、L2 目前不使用。左搖桿上下＝升降、左右＝轉向；右搖桿上下＝前後、左右＝平移。鍵盤與控制板可以同時使用。": "Same data format as the simulator: one line per sample \"LX,LY,RX,RY\" (0–255), full format \"LX,LY,RX,RY,R1,R2,L1,L2\"; the button fields are optional (1 / true = pressed, 0 / false = released): R1 = take off, R2 = land, L1 = magnet on/off, L2 not used yet. Left stick up/down = climb/descend, left/right = turn; right stick up/down = forward/backward, left/right = strafe. Keyboard and controller can be used together."
+ "資料格式與模擬器相同：每行「左X,左Y,右X,右Y」（0～255），完整格式「左X,左Y,右X,右Y,R1,R2,L1,L2」，按鈕欄位可省略（1／true＝按下、0／false＝放開）：R1＝起飛、R2＝降落、L1＝磁力吸盤開關、L2 目前不使用。左搖桿上下＝升降、左右＝轉向；右搖桿上下＝前後、左右＝平移。鍵盤與控制板可以同時使用。": "Same data format as the simulator: one line per sample \"LX,LY,RX,RY\" (0–255), full format \"LX,LY,RX,RY,R1,R2,L1,L2\"; the button fields are optional (1 / true = pressed, 0 / false = released): R1 = take off, R2 = land, L1 = magnet on/off, L2 not used yet. Left stick up/down = climb/descend, left/right = turn; right stick up/down = forward/backward, left/right = strafe. Keyboard and controller can be used together.",
+ "前鏡頭＋下鏡頭": "Front + down camera",
+ "只有前鏡頭": "Front camera only",
+ "只有下鏡頭": "Down camera only",
+ "關閉鏡頭小畫面": "Camera insets off",
+ "　🔒 比賽中視角鎖定": "　🔒 View locked during the race",
+ "　🖱 可拖曳視角": "　🖱 Drag to change view",
+ "吸盤": "Magnet",
+ "下鏡頭｜{0}離下方 {1} cm": "Down cam | {0} gap {1} cm",
+ "📷 {0}（V 切換）": "📷 {0} (V to switch)",
+ "鏡頭小畫面（前／下）": "Camera insets (front / down)",
+ "切換右上角的鏡頭小畫面：前鏡頭＋下鏡頭、只有前鏡頭、只有下鏡頭、關閉。下鏡頭從機身底部往下看（畫面上方＝機頭方向），十字線就是吸盤的位置，方便對準貨物。": "switches the camera insets at the top right: front + down camera, front only, down only, off. The down camera looks down from the bottom of the body (top of the image = nose direction), and the crosshair marks the magnet, making it easy to line up with cargo.",
+ "比賽計時中（離地到降落）視角跟著無人機、不能用滑鼠轉；待命或結束後可以用滑鼠拖曳、滾輪縮放查看場景，一起飛就回到原本的鏡頭。「自由」視角一直都可以用滑鼠。": "During the race (from takeoff to landing) the view follows the drone and the mouse can't turn it; while waiting or after the race you can drag with the mouse and zoom with the wheel to look around the course, and taking off returns to the original camera. The \"Free\" view can always use the mouse."
 }

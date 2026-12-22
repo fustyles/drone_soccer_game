@@ -64,6 +64,11 @@
         #tele .warn { color: #fca5a5; font-weight: 800; }
         #keys { right: 10px; bottom: 10px; background: rgba(15, 23, 42, .66); color: #cbd5e1; border-radius: 12px; padding: 8px 12px; font-size: 11.5px; line-height: 1.6; }
         #keys span { color: #f9a8d4; font-weight: 800; font-family: ui-monospace, Consolas, monospace; }
+        #pipDown { border: 2px solid #22d3ee; border-radius: 4px; box-sizing: border-box; pointer-events: none; }
+        #pipDown::before, #pipDown::after { content: ''; position: absolute; left: 50%; top: 50%; background: rgba(34, 211, 238, .85); }
+        #pipDown::before { width: 26px; height: 2px; margin: -1px 0 0 -13px; }
+        #pipDown::after { width: 2px; height: 26px; margin: -13px 0 0 -1px; }
+        #pipDownLab { position: absolute; left: 4px; top: 4px; color: #fff; font: 700 11px/1.3 ui-monospace, monospace; background: #0891b2; padding: 2px 5px; border-radius: 5px; }
         #pipLabel { top: 10px; right: 10px; color: #fff; font: 700 11px/1 ui-monospace, monospace; background: #db2777; padding: 3px 6px; border-radius: 6px; }
         #camLabel { top: 10px; left: 10px; color: #fff; font: 700 12px/1 system-ui, sans-serif; background: rgba(15, 23, 42, .7); padding: 5px 8px; border-radius: 8px; }
         #result { left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(255, 255, 255, .97); color: #4a1030; border-radius: 16px; padding: 16px 22px; min-width: 300px; border: 2px solid #f472b6; box-shadow: 0 12px 40px rgba(0, 0, 0, .35); pointer-events: auto; text-align: center; }
@@ -160,12 +165,13 @@
             <div><span>A D</span> 左轉／右轉　<span>W S</span> 上升／下降</div>
             <div><span>T</span> 起飛　<span>L</span> 降落　<span>R</span> 回到起飛地標</div>
             <div><span>B</span> 有刷／無刷　<span>G</span> 速度檔位　<span>C</span> 切換視角</div>
-            <div><span>V</span> 前鏡頭小畫面　<span>M</span> 音效</div>
+            <div><span>V</span> 鏡頭小畫面（前／下）　<span>M</span> 音效</div>
             <div><span>H</span> 幽靈機　<span>N</span> 小地圖　<span>P</span> 路線預覽</div>
             <div><span>K</span> 磁力吸盤（載物）</div>
         </div>
         <div id="camLabel" class="hud"></div>
         <div id="pipLabel" class="hud">前鏡頭 FPV</div>
+        <div id="pipDown" class="hud" hidden><span id="pipDownLab">下鏡頭</span></div>
         <div id="result" class="hud" hidden></div>
         <div id="toast"></div>
 
@@ -256,7 +262,8 @@
                 <li>按「🚁 開始飛行」，無人機停在起飛地標上。<kbd>T</kbd> 起飛（或直接按 <kbd>W</kbd> 推油門），<kbd>L</kbd> 自動降落。</li>
                 <li><b>一離地就開始計時，一降落就結束</b>：降落在降落地標上、而且依序通過所有關卡＝完賽，會記錄最佳成績；降落在別的地方（包括水池）＝遊戲失敗。不論成功或失敗都會留下軌跡紀錄，成績視窗的「查看這次軌跡」或「〰 軌跡」都能查看。</li>
                 <li>無人機足球的設定整套沿用：有刷／無刷馬達（<kbd>B</kbd>）、低／中／高速檔（<kbd>G</kbd>）、慣性、空氣阻力、定高。</li>
-                <li><kbd>C</kbd> 切換視角（跟隨、FPV 第一人稱、高空、自由），<kbd>V</kbd> 開關右上角的前鏡頭小畫面。</li>
+                <li><kbd>C</kbd> 切換視角（跟隨、FPV 第一人稱、高空、自由），<kbd>V</kbd> 切換右上角的鏡頭小畫面：前鏡頭＋下鏡頭、只有前鏡頭、只有下鏡頭、關閉。下鏡頭從機身底部往下看（畫面上方＝機頭方向），十字線就是吸盤的位置，方便對準貨物。</li>
+                <li>比賽計時中（離地到降落）視角跟著無人機、不能用滑鼠轉；待命或結束後可以用滑鼠拖曳、滾輪縮放查看場景，一起飛就回到原本的鏡頭。「自由」視角一直都可以用滑鼠。</li>
                 <li>場地沒有籠子，但有限高與限遠（⚙ 設定）；撞到物件會反彈並記錄碰撞。</li>
             </ul>
             <b>競賽</b>
@@ -1560,6 +1567,8 @@ const CG = {
             const g = new THREE.Group();
             const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.008, 20), new THREE.MeshStandardMaterial({ color: 0x6b7280, metalness: 0.8, roughness: 0.3 }));
             plate.position.y = -DRONE_R + 0.002; g.add(plate); drone.mesh.add(g); m.mesh = g; m.plate = plate;
+            // 吸盤只給主畫面看（圖層 2）：下鏡頭就在吸盤正上方，不能擋住下鏡頭
+            g.traverse(o => o.layers.set(2)); camera.layers.enable(2);
         }
         m.plate.material.emissive.setHex(m.on ? (m.held ? 0x16a34a : 0x0891b2) : 0x000000);
         m.mesh.visible = this.has();
@@ -1884,7 +1893,7 @@ const drone = {
     currentPitch: 0, currentRoll: 0, currentYawRate: 0,
     support: false, supportY: 0
 };
-let camFront = null, fpvCam = null;
+let camFront = null, fpvCam = null, camDown = null;
 function buildDrone() {
     const droneGroup = new THREE.Group(), inner = new THREE.Group();
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.24), new THREE.MeshStandardMaterial({ color: 0x1f1a2e, metalness: 0.7, roughness: 0.25 }));
@@ -1915,6 +1924,8 @@ function buildDrone() {
     // 前鏡頭（跟著機身傾斜，與實機相同）；FPV 主畫面用同一個位置，可加上仰角
     camFront = new THREE.PerspectiveCamera(78, 4 / 3, 0.02, 600); camFront.position.set(0, 0, 0.085); camFront.lookAt(0, 0, 1); droneGroup.add(camFront);
     fpvCam = new THREE.PerspectiveCamera(90, 16 / 9, 0.02, 600); camFront.add(fpvCam);
+    // 下鏡頭：機身底部正中央往下看，畫面上方＝機頭方向（看貨物、目標區、對準吸盤）
+    camDown = new THREE.PerspectiveCamera(80, 4 / 3, 0.01, 200); camDown.position.set(0, -0.06, 0); camDown.up.set(0, 0, 1); camDown.lookAt(0, -1, 0); droneGroup.add(camDown);
     drone.visualParts = [inner, cage];
     scene.add(droneGroup); drone.mesh = droneGroup;
 }
@@ -2309,7 +2320,7 @@ const TRACE = (function () {
             const tr = document.createElement('tr'); if (r.id === S.sel) tr.className = 'sel';
             const res = r.result || {};
             tr.innerHTML = `<td>${r.id}</td><td>${escapeHtml(r.scene)}</td><td>${r.result ? fmtTime(res.time) : L('飛行中')}</td><td>${r.result ? `${res.gates}/${res.total}` : ''}</td><td>${r.result ? res.collisions : ''}</td><td>${resultText(r.result)}</td>`;
-            tr.addEventListener('click', () => { S.sel = r.id; redraw(); renderPanel(); });
+            tr.addEventListener('click', () => { S.sel = r.id; redraw(); renderPanel(); frame(); });
             tb.appendChild(tr);
         });
     }
@@ -2328,12 +2339,21 @@ const TRACE = (function () {
     }
     function clear() { S.runs = []; S.sel = null; redraw(); renderPanel(); }
     // 打開軌跡面板、選取這一筆並畫出軌跡線（看失敗或完賽的路線）
+    // 把鏡頭移到能看到整條軌跡的位置，之後可以用滑鼠拖曳、滾輪縮放仔細看（比賽計時中不動鏡頭）
+    function frame() {
+        if (!S.line || MODE === 'fly' && RUN.phase === 'air') return;
+        S.line.geometry.computeBoundingBox();
+        const b = S.line.geometry.boundingBox, c = b.getCenter(new THREE.Vector3()), r = Math.max(1.5, b.getSize(new THREE.Vector3()).length() / 2);
+        orbit.target.copy(c); camera.position.set(c.x + r * 0.7, c.y + r * 1.1, c.z - r * 1.4); camera.lookAt(c);
+        if (MODE === 'fly') { userView = true; orbit.enabled = true; }
+        orbit.update();
+    }
     function show(id) {
         if (id != null) S.sel = id;
-        $('traceShow').checked = true; redraw(); renderPanel();
+        $('traceShow').checked = true; redraw(); renderPanel(); frame();
         ['settings', 'serialPanel', 'help'].forEach(x => { $(x).hidden = true; }); $('tracePanel').hidden = false;
     }
-    return { begin, tick, end, renderPanel, redraw, exportCsv, clear, show, _s: S };
+    return { begin, tick, end, renderPanel, redraw, exportCsv, clear, show, frame, _s: S };
 })();
 function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function download(name, text, type) {
@@ -3458,7 +3478,8 @@ function syncRulesUI() { const R = course.rules || RULE_DEF; $('ruleCol').value 
 // 主程式：畫面、模式切換、鏡頭、HUD、主迴圈
 // ============================================================
 let MODE = 'edit';
-let camMode = 0, pipOn = true;
+let camMode = 0, pipMode = 0, userView = false;   // pipMode：0＝前＋下鏡頭、1＝只有前鏡頭、2＝只有下鏡頭、3＝關；userView：沒在比賽時用滑鼠拖曳過視角
+const PIP_NAMES = [L('前鏡頭＋下鏡頭'), L('只有前鏡頭'), L('只有下鏡頭'), L('關閉鏡頭小畫面')];
 const CAM_NAMES = [L('跟隨'), L('FPV 第一人稱'), L('高空'), L('自由')];
 let toastTimer = null;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200); }
@@ -3476,6 +3497,7 @@ function initScene() {
     orbit = new THREE.OrbitControls(camera, renderer.domElement);
     orbit.enableDamping = true; orbit.dampingFactor = 0.12; orbit.maxPolarAngle = Math.PI * 0.495; orbit.screenSpacePanning = false;
     orbit.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+    orbit.addEventListener('start', () => { if (MODE === 'fly' && RUN.phase !== 'air' && camMode !== 3) userView = true; });
     clock = new THREE.Clock();
     window.addEventListener('resize', resize); resize();
 }
@@ -3507,15 +3529,27 @@ function setMode(m) {
     updateGateLabels(); needRender = true;
 }
 function setCamMode(i) {
-    camMode = i;
-    orbit.enabled = camMode === 3;
-    if (camMode === 3) { orbit.target.copy(drone.position); }
-    $('camLabel').textContent = LT`🎥 ${CAM_NAMES[camMode]}（C 切換）`;
+    camMode = i; userView = false;
+    orbit.enabled = camMode === 3 || MODE === 'fly' && RUN.phase !== 'air';
+    orbit.target.copy(drone.position);
+    camLabelText();
+}
+// 視角鎖定：比賽計時中（離地後到降落）不能用滑鼠轉視角；待命、結束後可以拖曳（自由視角一直可以）
+function mouseViewFree() { return MODE === 'fly' && (camMode === 3 || RUN.phase !== 'air'); }
+function camLabelText() {
+    const t = LT`🎥 ${CAM_NAMES[camMode]}（C 切換）` + (MODE === 'fly' && camMode !== 3 ? (RUN.phase === 'air' ? L('　🔒 比賽中視角鎖定') : L('　🖱 可拖曳視角')) : '');
+    if ($('camLabel').textContent !== t) $('camLabel').textContent = t;
 }
 const _f = new THREE.Vector3(), _t = new THREE.Vector3();
 function updateCamera(dt) {
     if (MODE !== 'fly') return;
     const p = drone.position, yaw = drone.rotation.y;
+    const free = mouseViewFree();
+    if (orbit.enabled !== free) { orbit.enabled = free; if (free) orbit.target.copy(p); }
+    if (RUN.phase === 'air' && camMode !== 3) userView = false;   // 一起飛就回到原本的鏡頭
+    camLabelText();
+    // 沒在比賽、而且用滑鼠拖曳過：維持滑鼠的視角，目標跟著無人機
+    if (userView && camMode !== 3) { orbit.update(); return; }
     _f.set(Math.sin(yaw), 0, Math.cos(yaw));
     if (camMode === 0) {
         _t.copy(p).addScaledVector(_f, -1.25); _t.y += 0.5;
@@ -3558,7 +3592,14 @@ function updateHUD(dt) {
         <div>${LX('碰撞', 'Collisions')} ${COLL.count}　${serialFresh() ? L('🎮 控制板可用') : ''}</div><div id="motorAnchor"></div>`;
     if (t.__html !== html) { t.innerHTML = html; t.__html = html; }
     MOTOR.hud(drone, $('motorAnchor'), 'after');
-    $('pipLabel').hidden = !(pipOn && camMode !== 1);
+    // 下鏡頭標籤：吸盤（十字線）離下方多遠
+    if (!$('pipDown').hidden) {
+        const m = CG.magnet, hd = m.held;
+        let g;
+        if (hd) { const q = hd.group.position; g = q.y - CG.topUnder(q.x, q.z, q.y + 0.002, hd); }
+        else { const b = p.y - DRONE_R; g = b - CG.topUnder(p.x, p.z, b + 0.03, null); }
+        set('pipDownLab', LT`下鏡頭｜${hd ? L('貨物') : L('吸盤')}離下方 ${Math.max(0, g * 100).toFixed(0)} cm`);
+    }
 }
 // ---------------- 繪製：主畫面＋右上角前鏡頭小畫面 ----------------
 function render() {
@@ -3567,17 +3608,32 @@ function render() {
     const fpv = MODE === 'fly' && camMode === 1;
     drone.visualParts.forEach(o => { o.visible = !fpv; });
     renderer.render(scene, fpv ? fpvCam : camera);
-    if (MODE === 'fly' && !fpv && pipOn) {
-        const pw = Math.round(Math.min(360, w * 0.28)), ph = Math.round(pw * 9 / 16), x = w - pw - 10, y = h - ph - 10;
-        const a = fpvCam.aspect; fpvCam.aspect = pw / ph; fpvCam.updateProjectionMatrix();
+    const showFront = MODE === 'fly' && !fpv && (pipMode === 0 || pipMode === 1);
+    const showDown = MODE === 'fly' && (pipMode === 0 || pipMode === 2);
+    const pw = Math.round(Math.min(360, w * 0.28)), ph = Math.round(pw * 9 / 16);
+    let top = 10;   // 由上往下排：前鏡頭、下鏡頭（CSS 座標）
+    const pip = (cam, x, yTop, cw, chh) => {
+        const a = cam.aspect; cam.aspect = cw / chh; cam.updateProjectionMatrix();
         drone.visualParts.forEach(o => { o.visible = false; });
-        renderer.setScissorTest(true); renderer.setScissor(x, y, pw, ph); renderer.setViewport(x, y, pw, ph);
-        renderer.render(scene, fpvCam);
+        const y = h - yTop - chh;
+        renderer.setScissorTest(true); renderer.setScissor(x, y, cw, chh); renderer.setViewport(x, y, cw, chh);
+        renderer.render(scene, cam);
         renderer.setScissorTest(false);
         drone.visualParts.forEach(o => { o.visible = true; });
-        fpvCam.aspect = a; fpvCam.updateProjectionMatrix();
-        const lab = $('pipLabel'); lab.style.top = (h - y - ph + 6) + 'px'; lab.style.right = '16px';
+        cam.aspect = a; cam.updateProjectionMatrix();
+    };
+    const lab = $('pipLabel'), lab2 = $('pipDown');
+    if (showFront) { pip(fpvCam, w - pw - 10, top, pw, ph); lab.style.top = (top + 6) + 'px'; lab.style.right = '16px'; top += ph + 8; }
+    lab.hidden = !showFront;
+    if (showDown) {
+        const dw = Math.round(pw * 0.62), dh = Math.round(dw * 3 / 4);
+        // 吸著貨物時，下鏡頭畫面先把那件貨物藏起來，才看得到下面要放的位置（十字線＝貨物中心附近）
+        const held = CG.magnet.held; if (held) held.group.visible = false;
+        pip(camDown, w - dw - 10, top, dw, dh);
+        if (held) held.group.visible = true;
+        lab2.style.top = top + 'px'; lab2.style.right = '10px'; lab2.style.width = dw + 'px'; lab2.style.height = dh + 'px';
     }
+    lab2.hidden = !showDown;
 }
 // ---------------- 主迴圈 ----------------
 let tAll = 0;
@@ -3625,7 +3681,7 @@ function setupKeys() {
         else if (k === 'l') land();
         else if (k === 'r') { if (RUN.phase === 'air') endRun(true); RUN.reset(); COLL.contact = {}; placeDroneAtStart(); toast(L('↺ 回到起飛地標')); }
         else if (k === 'c') setCamMode((camMode + 1) % 4);
-        else if (k === 'v') { pipOn = !pipOn; }
+        else if (k === 'v') { pipMode = (pipMode + 1) % 4; toast(LT`📷 ${PIP_NAMES[pipMode]}（V 切換）`); }
         else if (k === 'h') GHOST.toggle();
         else if (k === 'k') CG.toggle('');
         else if (k === 'n') MAP.toggleMini();
@@ -3644,7 +3700,7 @@ function setupTopbar() {
     $('btnHelp').addEventListener('click', () => dlg('help'));
     document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => { $(b.dataset.close).hidden = true; }));
     $('btnSound').addEventListener('click', () => SOUND.toggle());
-    $('traceShow').addEventListener('change', () => TRACE.redraw());
+    $('traceShow').addEventListener('change', () => { TRACE.redraw(); if ($('traceShow').checked) TRACE.frame(); });
     $('traceCsv').addEventListener('click', () => TRACE.exportCsv(false));
     $('traceCsvAll').addEventListener('click', () => TRACE.exportCsv(true));
     $('traceClear').addEventListener('click', () => { if (confirm(L('確定清除所有飛行軌跡紀錄嗎？'))) TRACE.clear(); });
