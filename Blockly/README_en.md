@@ -408,6 +408,11 @@ Programs can also call `SceneManager.setOutdoor(id)` and `SceneManager.setIndoor
 - Uses the browser's built-in Web Speech API: Chrome / Edge, microphone permission and internet; the page must be opened over https or from a local server. The default language follows the interface language. For testing, call `SPEECH.heard('take off')` in the console to simulate hearing a sentence.
 - Example 31: voice commands (take off, forward, turn left, turn right, land).
 
+## View and traces
+
+- While a program runs the view follows the drone and the mouse can't turn it; with no program running and the drone stopped or hovering, the chase and overview views can be dragged, zoomed and panned with the mouse (the free view works as before).
+- Picking A / B or ticking "Show trace" in the trace panel frames the whole trace, ready for close inspection with the mouse. The FPV page works the same way: locked during the race, draggable while waiting or afterwards, and "View this trace" frames the trace.
+
 ## Cargo missions (magnet)
 
 - The "Cargo" category (after Image objects): `📦 Place cargo` (name, position, height above ground, side in cm, weight in g, color, drop zone, normal / fragile), `🎯 Place drop zone`, `🧲 Descend and pick up cargo`, `🧲 Auto-align and pick up cargo`, `🧲 Descend and put down cargo: release N cm above what is below`, `🧲 Magnet on / off`, `🧲 Release cargo now`, plus cargo info, cargo state, drop zone info, payload / total weight / magnet limit / max lift, magnet distances, cargo name list, number of cargo, mission score, `🧲 Cargo settings` (magnet limit, weight effect, fragile max drop), `📦 Mission panel` and `📦 Clear…`.

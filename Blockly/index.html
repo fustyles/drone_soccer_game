@@ -1709,6 +1709,8 @@ function initScene() {
     orbitControls.minDistance = 0.3;                 // 自由視角：繞著無人機看，最近 0.3 公尺、最遠 2.5 公尺
     orbitControls.maxDistance = 2.5;
     orbitControls.enabled = false;
+    // 沒在執行程式時用滑鼠拖曳、滾輪：改成使用者自己的視角（看場景、看軌跡）
+    orbitControls.addEventListener('start', () => { if (cameraMode !== 2 && mouseViewFree()) userView = true; });
 
     onWindowResize();
     window.addEventListener('resize', onWindowResize);
@@ -7764,6 +7766,7 @@ function log(msg, kind, opts) {
 // 9. 攝影機、鏡頭輔助畫面、HUD
 // ============================================================
 function cycleCameraMode() {
+    userView = false;
     if (SceneEditor.active) return;
     cameraMode = (cameraMode + 1) % CAMERA_MODES.length;
     orbitControls.enabled = cameraMode === 2;
@@ -7804,12 +7807,33 @@ function clampInCage(v) {
 const _freeLast = new THREE.Vector3();
 function enterFreeCam() {
     const drone = VIEW.d();
+    orbitControls.maxDistance = 2.5; orbitControls.minDistance = 0.3; userView = false;
     orbitControls.target.copy(drone.position).y += 0.12;            // 看向無人機稍上方，地平線大約在畫面中間
     _v1.set(0.45, 0.22, -1.45).applyAxisAngle(_v2.set(0, 1, 0), drone.rotation.y).add(drone.position);
     camera.position.copy(clampInCage(_v1));
     camera.lookAt(orbitControls.target);
     _freeLast.copy(drone.position);
     orbitControls.update();
+}
+// 滑鼠視角：執行程式時鎖定（鏡頭跟著無人機）；沒在執行、而且無人機停著或懸停時，跟隨、全場視角也能用滑鼠拖曳旋轉、滾輪縮放、右鍵平移
+//   拖曳過就維持使用者的視角，直到開始執行程式或無人機開始移動；「自由」視角照舊一直可以用滑鼠
+let userView = false;
+function mouseViewFree() {
+    if (SceneEditor.active || cameraMode === CAM_FPV) return false;
+    if (cameraMode === 2) return true;
+    const d = VIEW.d();
+    return !Prog.running && d.velocity.length() < 0.15;
+}
+// 看軌跡：把鏡頭移到看得到整條軌跡的位置（之後可以用滑鼠轉、拉近）
+function frameObjects(objs) {
+    if (Prog.running || cameraMode === CAM_FPV || SceneEditor.active || !objs.length) return;
+    const b = new THREE.Box3(); objs.forEach(o => b.expandByObject(o));
+    if (b.isEmpty()) return;
+    const c = b.getCenter(new THREE.Vector3()), r = Math.max(1.2, b.getSize(new THREE.Vector3()).length() / 2);
+    if (cameraMode === 2) return;   // 自由視角：照舊繞著無人機，不自動移動鏡頭
+    orbitControls.enabled = true; orbitControls.maxDistance = 14; orbitControls.minDistance = 0.3;
+    orbitControls.target.copy(c); camera.position.set(c.x + r * 0.8, c.y + r * 1.5, c.z - r * 1.9); camera.lookAt(c);
+    orbitControls.update(); userView = true;
 }
 const CHASE_CAM_MAX_Y = 2.55;
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3();
@@ -7820,6 +7844,15 @@ function updateCamera(dt = 1 / 60) {
     const drone = VIEW.d();   // 跟隨／自由視角跟著「目前鏡頭」那一台
     if (!drone.mesh) return;
     if (SceneEditor.active) { SceneEditor.updateCamera(); return; }
+    if (cameraMode !== 2) {
+        const free = mouseViewFree();
+        if (orbitControls.enabled !== free) {
+            orbitControls.enabled = free;
+            if (free) { orbitControls.maxDistance = 14; orbitControls.minDistance = 0.3; if (!userView) orbitControls.target.copy(drone.position); }
+        }
+        if (!free) userView = false;
+        if (userView) { orbitControls.update(); return; }
+    }
     if (cameraMode === 0 || cameraMode === CAM_FPV) {
         _v1.set(0, 0.55, -1.6).applyAxisAngle(_v2.set(0, 1, 0), drone.rotation.y).add(drone.position);
         const drop = Math.max(0, _v1.y - CHASE_CAM_MAX_Y);
@@ -9079,6 +9112,8 @@ const TRACE = (function () {
     }
     function nearestSample(run, t) { let best = null; for (const p of run.samples) { if (!best || Math.abs(p.t - t) < Math.abs(best.t - t)) best = p; if (p.t > t) break; } return best; }
     function removeLine(id) { const g = S.lines.get(id); if (g) { scene.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); S.lines.delete(id); } }
+    // 鏡頭框住目前畫出來的軌跡線（沒在執行程式時）
+    function frameLines() { frameObjects(Array.from(S.lines.values())); }
     function setShow(on) { S.show = !!on; const cb = document.getElementById('trShow'); if (cb) cb.checked = S.show; redraw(); if (S.live) S.live.line.visible = S.show; }
     function redraw() {
         Array.from(S.lines.keys()).forEach(removeLine);
@@ -9223,8 +9258,8 @@ const TRACE = (function () {
                 const row = document.createElement('div'); row.className = 'tr-row' + (r.id === S.A ? ' a' : '') + (r.id === S.B ? ' b' : '');
                 row.innerHTML = `<input type="radio" name="trA" ${r.id === S.A ? 'checked' : ''}><input type="checkbox" ${r.id === S.B ? 'checked' : ''} ${r.id === S.A ? 'disabled' : ''}><span class="tr-nm"></span><span>${sm ? sm.time.toFixed(2) + ' s' : '—'}</span><span>${sm ? sm.dist.toFixed(2) + ' m' : '—'}</span>`;
                 row.querySelector('.tr-nm').textContent = runTitle(r);
-                row.querySelector('input[type=radio]').addEventListener('change', () => { S.A = r.id; if (S.B === r.id) S.B = null; redraw(); renderPanel(); });
-                row.querySelector('input[type=checkbox]').addEventListener('change', e => { S.B = e.target.checked ? r.id : null; redraw(); renderPanel(); });
+                row.querySelector('input[type=radio]').addEventListener('change', () => { S.A = r.id; if (S.B === r.id) S.B = null; redraw(); renderPanel(); frameLines(); });
+                row.querySelector('input[type=checkbox]').addEventListener('change', e => { S.B = e.target.checked ? r.id : null; redraw(); renderPanel(); frameLines(); });
                 list.appendChild(row);
             });
         }
@@ -9284,7 +9319,7 @@ const TRACE = (function () {
             P.hidden = !P.hidden; renderPanel();
         });
         $t('trClose').addEventListener('click', () => { $t('tracePanel').hidden = true; });
-        $t('trShow').addEventListener('change', e => setShow(e.target.checked));
+        $t('trShow').addEventListener('change', e => { setShow(e.target.checked); if (e.target.checked) frameLines(); });
         $t('trColor').addEventListener('change', e => { S.color = e.target.value; redraw(); });
         $t('trCsvA').addEventListener('click', () => { const A = S.runs.find(r => r.id === S.A); if (!A) return showSystemNotification(L('請先選一筆紀錄（A）')); download(`flight_${A.id}_${stamp(A.started)}.csv`, csvOf([A])); });
         $t('trCsvSeg').addEventListener('click', () => { const A = S.runs.find(r => r.id === S.A); if (!A) return showSystemNotification(L('請先選一筆紀錄（A）')); download(`flight_${A.id}_${stamp(A.started)}_segments.csv`, segCsv(A)); });
@@ -9298,7 +9333,7 @@ const TRACE = (function () {
         $t('trGhostStop').addEventListener('click', () => GHOST.stop());
         setInterval(() => { if (S.cur && !$t('tracePanel').hidden) renderPanel(); }, 1500);
     }
-    return { begin, end, event, unitEvent, step, bind, renderPanel, redraw, setShow, addPacked, title: runTitle, runs: () => S.runs, selected: () => S.runs.find(r => r.id === S.A) || null, get show() { return S.show; }, get cur() { return S.cur; }, _s: S, summary, segmentsOf, csvOf };
+    return { begin, end, event, unitEvent, step, bind, renderPanel, redraw, setShow, frameLines, addPacked, title: runTitle, runs: () => S.runs, selected: () => S.runs.find(r => r.id === S.A) || null, get show() { return S.show; }, get cur() { return S.cur; }, _s: S, summary, segmentsOf, csvOf };
 })();
 
 // ---- 球場畫面全螢幕：按鈕、積木都可以切換；按 Esc 還原 ----
