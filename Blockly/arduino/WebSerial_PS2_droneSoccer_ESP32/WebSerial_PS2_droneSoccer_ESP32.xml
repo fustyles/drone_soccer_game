@@ -1,0 +1,200 @@
+<xml xmlns="https://developers.google.com/blockly/xml">
+  <block type="board_initializes_setup" id="0" x="90" y="30">
+    <field name="BOARD_TYPE">ESP32</field>
+    <statement name="CONTENT">
+      <block type="fu_serial_begin_select" id="*t@U)H|]Z`rp[7Ru0G9i">
+        <field name="serial">Serial</field>
+        <field name="baudrate">115200</field>
+        <next>
+          <block type="ps2_initial" id="QF[Tbd]ElH6ti3nMZ%MV">
+            <field name="pressures">false</field>
+            <field name="rumble">false</field>
+            <value name="CLK">
+              <block type="math_number" id="zHbKs+?+Htx@_iWXY(f(">
+                <field name="NUM">18</field>
+              </block>
+            </value>
+            <value name="CMD">
+              <block type="math_number" id="c$#%uDpD@v(}XNETshv/">
+                <field name="NUM">23</field>
+              </block>
+            </value>
+            <value name="CS">
+              <block type="math_number" id="Jt4p`x*:S}cr*67FzZ`U">
+                <field name="NUM">5</field>
+              </block>
+            </value>
+            <value name="DAT">
+              <block type="math_number" id="IW`5LF?cjC#vKx|j*5qi">
+                <field name="NUM">19</field>
+              </block>
+            </value>
+            <next>
+              <block type="controls_if" id="=rn94qVRe$b9O5KAG17c">
+                <mutation else="1"></mutation>
+                <value name="IF0">
+                  <block type="ps2_state" id=":;~2Y^U.Y~_WuHQ^+;-#"></block>
+                </value>
+                <statement name="DO0">
+                  <block type="fu_serial_println" id="24FKYCG.b4G=Dx$_a$_i">
+                    <field name="serial">Serial</field>
+                    <value name="data">
+                      <shadow type="text">
+                        <field name="TEXT"></field>
+                      </shadow>
+                      <block type="text" id="g=dl$1K.waR,iG2fTpBD">
+                        <field name="TEXT">連接成功</field>
+                      </block>
+                    </value>
+                  </block>
+                </statement>
+                <statement name="ELSE">
+                  <block type="fu_serial_println" id="GA0l#?f+(n!:h:wa*jFz">
+                    <field name="serial">Serial</field>
+                    <value name="data">
+                      <shadow type="text">
+                        <field name="TEXT"></field>
+                      </shadow>
+                      <block type="text" id="j1g,S)(tH-nfh*t_vKw0">
+                        <field name="TEXT">重啟開發板</field>
+                      </block>
+                    </value>
+                    <next>
+                      <block type="delay_custom" id="l?D+F5is_eNG;xO^Ny.y">
+                        <value name="DELAY_TIME">
+                          <block type="math_number" id="=x)6WOJPS.MfO[QWJA/~">
+                            <field name="NUM">3000</field>
+                          </block>
+                        </value>
+                        <next>
+                          <block type="board_restart" id="mWZ(pmy-t]h$dBnw%%1K">
+                            <field name="board">esp</field>
+                          </block>
+                        </next>
+                      </block>
+                    </next>
+                  </block>
+                </statement>
+              </block>
+            </next>
+          </block>
+        </next>
+      </block>
+    </statement>
+    <next>
+      <block type="initializes_loop" id="1">
+        <statement name="CONTENT">
+          <block type="ps2_read" id="ga9Br8W,57+,sBHgDJiS">
+            <field name="vibrate">false</field>
+            <value name="val">
+              <block type="math_number" id="o=z,i,TD/nIx]_`Y?E]K">
+                <field name="NUM">40</field>
+              </block>
+            </value>
+            <next>
+              <block type="fu_serial_println" id="T7y5?3R9W6]O3XIr@|s,">
+                <field name="serial">Serial</field>
+                <value name="data">
+                  <shadow type="text" id="XzBbQ0ixYI2!{9lXmo]n">
+                    <field name="TEXT"></field>
+                  </shadow>
+                  <block type="text_join" id="c7{)G@==JsRC]n4SJy@e">
+                    <mutation items="15"></mutation>
+                    <value name="ADD0">
+                      <block type="ps2_analog_read" id="Tz]$B~S%Ef6VN8],8zfT">
+                        <field name="analog">PSS_LX</field>
+                      </block>
+                    </value>
+                    <value name="ADD1">
+                      <block type="text" id="[_v7h#?;EoMScd^+H.in">
+                        <field name="TEXT">,</field>
+                      </block>
+                    </value>
+                    <value name="ADD2">
+                      <block type="ps2_analog_read" id="hZrzs~r[j)jqwr-)VSz0">
+                        <field name="analog">PSS_LY</field>
+                      </block>
+                    </value>
+                    <value name="ADD3">
+                      <block type="text" id="fL^c3AXc)]SOEcQf)A`/">
+                        <field name="TEXT">,</field>
+                      </block>
+                    </value>
+                    <value name="ADD4">
+                      <block type="ps2_analog_read" id="}(MzC5n]md6MRn(;FeJD">
+                        <field name="analog">PSS_RX</field>
+                      </block>
+                    </value>
+                    <value name="ADD5">
+                      <block type="text" id="HEz(oDyf-Kv|~XQKmRlQ">
+                        <field name="TEXT">,</field>
+                      </block>
+                    </value>
+                    <value name="ADD6">
+                      <block type="ps2_analog_read" id="(l.]uVDdAobMlfGAAR$.">
+                        <field name="analog">PSS_RY</field>
+                      </block>
+                    </value>
+                    <value name="ADD7">
+                      <block type="text" id="2fe]9Al{omI,baR1/k;+">
+                        <field name="TEXT">,</field>
+                      </block>
+                    </value>
+                    <value name="ADD8">
+                      <block type="ps2_button_event" id="@FW!1kH)sT7YmbS8??%|">
+                        <field name="button">PSB_R1</field>
+                        <field name="event">press_just</field>
+                      </block>
+                    </value>
+                    <value name="ADD9">
+                      <block type="text" id="8;+wk,(4#wrwR,~kl}Kz">
+                        <field name="TEXT">,</field>
+                      </block>
+                    </value>
+                    <value name="ADD10">
+                      <block type="ps2_button_event" id="AQUL)FInf,V@LNbhH~Jp">
+                        <field name="button">PSB_R2</field>
+                        <field name="event">press_just</field>
+                      </block>
+                    </value>
+                    <value name="ADD11">
+                      <block type="text" id="Z6`YX*(dVDu-TfqY5w:n">
+                        <field name="TEXT">,</field>
+                      </block>
+                    </value>
+                    <value name="ADD12">
+                      <block type="ps2_button_event" id="*L8G$hSpUZ)/fOc)fupd">
+                        <field name="button">PSB_L1</field>
+                        <field name="event">press_just</field>
+                      </block>
+                    </value>
+                    <value name="ADD13">
+                      <block type="text" id="w#EHRdR#vf(j8Mf]aZUm">
+                        <field name="TEXT">,</field>
+                      </block>
+                    </value>
+                    <value name="ADD14">
+                      <block type="ps2_button_event" id="+Se{/MoW]icyO^!y[/p,">
+                        <field name="button">PSB_L2</field>
+                        <field name="event">press_just</field>
+                      </block>
+                    </value>
+                  </block>
+                </value>
+                <next>
+                  <block type="delay_custom" id="Ls[,~@j{cTv`I|iP^9sQ">
+                    <value name="DELAY_TIME">
+                      <block type="math_number" id="C^e2hEu22u_F8|nduPt0">
+                        <field name="NUM">10</field>
+                      </block>
+                    </value>
+                  </block>
+                </next>
+              </block>
+            </next>
+          </block>
+        </statement>
+      </block>
+    </next>
+  </block>
+</xml>

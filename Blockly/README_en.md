@@ -23,6 +23,7 @@ A single-drone mission simulator (three.js) controlled with Blockly block progra
 Blockly/
 ├── index.html                  Main page
 ├── fpv.html                    FPV gate challenge (course design + timed flight)
+├── arduino/                    PS2 gamepad controller programs (Web Serial for Arduino UNO and ESP32) and wiring table
 ├── README.md / README_en.md
 ├── lang/                       i18n.js (language switch, L/LT/LX), en.js (English table)
 ├── lib/                        Offline libraries (run without internet)
@@ -77,7 +78,8 @@ The workspace can hold several "▶ When Run is pressed" blocks. Each one is an 
 The "Gamepad" button at the top connects a gamepad that sends stick data over a serial port (for example an Arduino / ESP32 reading a PS2 joystick):
 
 - Choose the baud rate (default 115200) and press "Connect (choose COM port)"; only one COM port can be connected. Next time the page opens it reconnects to the authorized port automatically, and also when the USB cable is plugged back in.
-- Data format: one line per sample `LX,LY,RX,RY` (X 0–127–255, Y 0–128–255); it may be followed by `,R1,R2` (optional; `true` / `1` = pressed, `false` / `0` = released): pressing R1 = take off, R2 = land (same as the T / L keys; supported by both the block simulator and the FPV gate challenge); any further fields are ignored. Example: `127,128,127,128,1,0`.
+- Data format: one line per sample `LX,LY,RX,RY` (X 0–127–255, Y 0–128–255); the full format is `LX,LY,RX,RY,R1,R2,L1,L2` and the button fields are optional (`1` / `true` = pressed, `0` / `false` = released; each change to pressed triggers once): R1 = take off, R2 = land (same as the T / L keys), L1 = magnet on/off, L2 not used yet. Sending only 4 or 6 fields also works; missing fields, unrecognized values, extra fields and a trailing `\r` are ignored without errors. Supported by both the block simulator and the FPV gate challenge. Examples: `127,128,127,128`, `127,128,127,128,1,0`, `127,128,127,128,0,0,1,0`.
+- Controller programs: `arduino/WebSerial_PS2_droneSoccer_UNO/` (Arduino UNO) and `arduino/WebSerial_PS2_droneSoccer_ESP32/` (NodeMCU-32S), each with the `.ino` program, the `.xml` block file and a `.png` picture of the blocks; `arduino/PS2_手把接線對照表.xlsx` is a wiring table for various boards.
 - Left stick: up/down = climb/descend, left/right = turn left/right; right stick: up/down = forward/backward, left/right = strafe.
 - No calibration needed: a fixed 5% center dead zone plus a light exponential curve. If no data arrives for over 0.5 s, the sticks return to zero (altitude hold hover).
 - Works together with the keyboard (the two add up); locked like the keyboard while a block program runs.
@@ -404,6 +406,17 @@ Programs can also call `SceneManager.setOutdoor(id)` and `SceneManager.setIndoor
 - "Voice" category: `🎤 Speech language` (中文, English, 日本語), `🎤 Listen for a sentence, up to N s`, `speech result`, `speech result contains X?`, and the hat `🎤 When I hear X` (listens continuously while running and runs when what it hears contains X).
 - Uses the browser's built-in Web Speech API: Chrome / Edge, microphone permission and internet; the page must be opened over https or from a local server. The default language follows the interface language. For testing, call `SPEECH.heard('take off')` in the console to simulate hearing a sentence.
 - Example 31: voice commands (take off, forward, turn left, turn right, land).
+
+## Cargo missions (magnet)
+
+- The "Cargo" category (after Image objects): `📦 Place cargo` (name, position, height above ground, side in cm, weight in g, color, drop zone, normal / fragile), `🎯 Place drop zone`, `🧲 Descend and pick up cargo`, `🧲 Auto-align and pick up cargo`, `🧲 Descend and put down cargo: release N cm above what is below`, `🧲 Magnet on / off`, `🧲 Release cargo now`, plus cargo info, cargo state, drop zone info, payload / total weight / magnet limit / max lift, magnet distances, cargo name list, number of cargo, mission score, `🧲 Cargo settings` (magnet limit, weight effect, fragile max drop), `📦 Mission panel` and `📦 Clear…`.
+- Pickup conditions: magnet within 3 cm of the cargo top, centered (40% of the side, 2–5 cm), speed < 0.3 m/s, within the magnet limit (default 300 g); failures are explained in the log.
+- After pickup the total weight = 300 g drone + cargo: higher hover throttle, slower climbing, longer braking distance, slower turning, faster battery drain; picked up off center, the drone drifts to that side. Brushed motors can't hold about 480 g total, brushless about 1380 g.
+- Release: the cargo falls from where it is (keeping the drone's speed) and rests on the ground, a cube platform or another cargo, sliding off if less than half overlaps; fragile cargo breaks when dropped from too high; hitting something faster than 0.8 m/s knocks held cargo off. The drone can also land on cube platforms or cargo.
+- Mission score: 10 per delivered cargo + 2 per 100 g; −10 per broken, −3 per knock-off. A mission panel is shown on the left.
+- The scene editor can lay out 📦 cargo and 🎯 drop zones; when flying by hand press **K** to toggle the magnet, and a controller can add a 7th value L1. Every follower has its own magnet.
+- Examples 33 (pick up and deliver), 34 (sort by weight), 35 (stack tower).
+- The FPV gate challenge has cargo missions too: the "Cargo mission" palette group (cargo, fragile cargo, drop zone); press K (or L1) in flight to toggle the magnet; sitting on a cargo doesn't count as landing; courses with cargo need every cargo delivered to finish, +5 s per broken cargo, +2 s per knock-off; two built-in courses "Delivery run" and "High platform stack".
 
 ## Gemini
 

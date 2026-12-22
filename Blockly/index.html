@@ -196,6 +196,11 @@
         .tr-hint ul { margin: 3px 0 0 16px; padding: 0; }
         #fleetPanel { position: absolute; left: 10px; bottom: 170px; z-index: 6; padding: 6px 9px; font-size: 11.5px; min-width: 246px; }
         #fleetPanel[hidden] { display: none; }
+        #cargoPanel { position: absolute; left: 10px; top: 140px; z-index: 6; padding: 6px 10px; font-size: 12px; min-width: 210px; pointer-events: none; }
+        #cargoPanel[hidden] { display: none; }
+        .cg-h { font-weight: 800; color: #9a3412; margin-bottom: 2px; }
+        .cg-row { white-space: nowrap; line-height: 1.5; }
+        #simPane.scene-editing #cargoPanel { display: none !important; }
         .fl-h { font-weight: 700; color: #0f766e; margin-bottom: 2px; }
         .fl-row { display: grid; grid-template-columns: 12px 60px 52px 1fr 32px; gap: 5px; align-items: center; }
         .fl-row i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
@@ -608,11 +613,12 @@
             <div id="serialStatus">尚未連接</div>
             <div id="serialRaw"></div>
             <div class="sp-note">資料格式：每行「左X,左Y,右X,右Y」（X 0～127～255、Y 0～128～255），<br>
-                後面可以再加「,R1,R2」（可省略；true／1＝按下、false／0＝放開）：R1＝起飛、R2＝降落。<br>
+                完整格式「左X,左Y,右X,右Y,R1,R2,L1,L2」，按鈕欄位可省略（1／true＝按下、0／false＝放開）：R1＝起飛、R2＝降落、L1＝磁力吸盤開關、L2 目前不使用。<br>
                 左搖桿：上下＝升降、左右＝左轉／右轉；右搖桿：上下＝前進／後退、左右＝左右平移。<br>
                 可與鍵盤同時使用；執行積木程式時鎖定。只能連接一個 COM 埠，需用桌面版 Chrome 或 Edge。</div>
         </div>
         <div id="fleetPanel" class="glass" hidden></div>
+        <div id="cargoPanel" class="glass" hidden></div>
         <div id="fsLog"></div>
         <div id="feeds">
             <div class="feed" id="feedFront">
@@ -644,6 +650,7 @@
                 <b>1 2</b><span>前／下鏡頭截圖</span>
                 <b>V</b><span>鏡頭畫面顯示切換</span>
                 <b>N</b><span>切換鏡頭（主機／副機）</span>
+                <b>K</b><span>磁力吸盤開／關</span>
             </div>
         </div>
         <div id="telemetry" class="glass">
@@ -1158,6 +1165,10 @@ window.MOTOR = (function () {
         c.climbRate = g.climb;
         c.linearDrag = LINEAR_DRAG;
         c.quadDrag = QUAD_DRAG;
+        // 載物：總重量＝機身＋貨物（payload，公斤）；轉向慣性也跟著變大
+        if (e.baseMass === undefined) e.baseMass = c.mass;
+        c.mass = e.baseMass + (e.payload || 0);
+        if (e.payload) c.yawRampSpeed *= e.baseMass / c.mass;
     }
     // 電池壓降後的實際最大推力
     function effectiveMax(e) {
@@ -1170,7 +1181,7 @@ window.MOTOR = (function () {
         const cmd = e.input.throttle * effectiveMax(e);
         const tau = cmd > e.motorThrust ? p.tauUp : p.tauDown;
         e.motorThrust += (cmd - e.motorThrust) * (1 - Math.exp(-dt / tau));
-        if (e.input.throttle > 0.02) e.flightTime += dt;
+        if (e.input.throttle > 0.02) e.flightTime += dt * (1 + (e.payload || 0) / (e.baseMass || 0.3));   // 載物時耗電較快
         return e.motorThrust;
     }
     // 姿態追趕係數（一階時間常數）
@@ -1776,6 +1787,7 @@ const SceneManager = {
     indoorColliders: [],
     rebuildColliders() {
         this.colliders = this.indoorColliders.concat(ImageObjects.colliders());
+        if (CARGO) CARGO.invalidate();
         Object.keys(SURFACES).forEach(k => { if (k.startsWith('obj')) { delete SURFACES[k]; delete COLL.contact[k]; } });
     },
     list(kind) { const R = window.DroneScenes; return R ? R[kind] : []; },
@@ -2040,6 +2052,60 @@ const ImageObjects = (function () {
         disposeItem(items.get(name)); ensureRoot().add(group);
         newItem(o, name, group, { kind: 'box' }, w, h, d);
         return { w, h, d };
+    }
+    // 載物任務的貨物：方形紙箱（邊長 s），頂面中央有鐵片讓吸盤吸住，箱子上印重量
+    const CARGO_HEX = { blue: '#3b82f6', red: '#ef4444', yellow: '#eab308', green: '#22c55e', orange: '#d97706', purple: '#a855f7', pink: '#ec4899', white: '#e5e7eb', black: '#374151' };
+    function cargoTexture(color, grams, fragile) {
+        const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
+        g.fillStyle = CARGO_HEX[color] || CARGO_HEX.orange; g.fillRect(0, 0, 128, 128);
+        g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 0, 128, 7); g.fillRect(0, 121, 128, 7); g.fillRect(0, 0, 7, 128); g.fillRect(121, 0, 7, 128);
+        g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(56, 0, 16, 128);
+        g.beginPath(); g.arc(64, 54, 24, 0, Math.PI * 2); g.fillStyle = '#9ca3af'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#4b5563'; g.stroke();
+        g.fillStyle = '#4b5563'; g.beginPath(); g.arc(64, 54, 6, 0, Math.PI * 2); g.fill();
+        g.font = '900 25px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.lineWidth = 5; g.strokeStyle = 'rgba(0,0,0,.55)'; g.strokeText(grams + ' g', 64, 100); g.fillStyle = '#fff'; g.fillText(grams + ' g', 64, 100);
+        if (fragile) { g.font = '900 20px Arial, sans-serif'; g.fillStyle = '#dc2626'; g.fillText('!', 22, 22); g.fillText('!', 106, 22); }
+        const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t;
+    }
+    function placeCargo(o) {
+        const s = clamp(Math.abs(num(o.s, 0.1)), 0.03, 0.4);
+        const mass = clamp(num(o.mass, 0.05), 0.001, 5);
+        const tex = cargoTexture(o.color, Math.round(mass * 1000), !!o.fragile);
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75, metalness: 0.05 }));
+        mesh.castShadow = true; mesh.receiveShadow = true;
+        const group = new THREE.Group(); group.add(mesh);
+        const name = String(o.name || L('貨物'));
+        const old = items.get(name); disposeItem(old); ensureRoot().add(group);
+        const it = newItem(Object.assign({}, o, { collide: true }), name, group, { kind: 'box' }, s, s, s);
+        it.tex = tex;
+        it.cargo = { mass, fragile: !!o.fragile, target: String(o.target || '').trim(), color: o.color || 'orange', broken: false, heldBy: null, falling: false, vx: 0, vy: 0, vz: 0, lastZone: '', picks: 0 };
+        return it;
+    }
+    function recolorCargo(it) {
+        const m = it.group.children[0]; if (!m) return;
+        if (it.tex) it.tex.dispose();
+        it.tex = cargoTexture(it.cargo.color, Math.round(it.cargo.mass * 1000), it.cargo.fragile);
+        m.material.map = it.tex; m.material.color.setHex(0xffffff); m.material.needsUpdate = true;
+    }
+    // 目標區：地上的方形區域（半透明顏色、外框、名稱），不碰撞
+    function placeZone(o) {
+        const s = clamp(Math.abs(num(o.s, 0.4)), 0.1, 3), col = CARGO_HEX[o.color] || CARGO_HEX.green;
+        const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d');
+        g.fillStyle = col; g.globalAlpha = 0.35; g.fillRect(0, 0, 256, 256); g.globalAlpha = 1;
+        g.lineWidth = 14; g.strokeStyle = col; g.strokeRect(7, 7, 242, 242);
+        g.setLineDash([18, 12]); g.lineWidth = 4; g.strokeStyle = '#fff'; g.strokeRect(26, 26, 204, 204); g.setLineDash([]);
+        const name = String(o.name || L('目標區'));
+        g.font = `900 ${name.length > 4 ? 34 : 46}px 'Microsoft JhengHei', 'PingFang TC', Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.lineWidth = 8; g.strokeStyle = 'rgba(0,0,0,.55)'; g.strokeText(name, 128, 128); g.fillStyle = '#fff'; g.fillText(name, 128, 128);
+        const tex = new THREE.CanvasTexture(cv);
+        const geo = new THREE.PlaneGeometry(s, s); geo.rotateX(-Math.PI / 2);
+        const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+        mesh.renderOrder = 2; mesh.receiveShadow = true;
+        const group = new THREE.Group(); group.add(mesh);
+        disposeItem(items.get(name)); ensureRoot().add(group);
+        const it = newItem(Object.assign({}, o, { collide: false }), name, group, { kind: 'zone' }, s, 0.004, s);
+        it.tex = tex; it.zoneInfo = { color: o.color || 'green' };
+        return it;
     }
     // 3D 圓球體（橢圓球）：寬（左右）× 高 × 長（沿正面方向），三個都一樣就是正圓球
     function placeBall(o) {
@@ -2319,7 +2385,7 @@ const ImageObjects = (function () {
         return { w, h };
     }
     function colliders() { const out = []; items.forEach(it => { if (it.collider) out.push(it.collider); }); return out; }
-    return { checkPass, resetPass, set onPass(f) { onPass = f; }, normalize, place, placeRing, placeArch, placeBox, placeBall, placeCone, placeCylinder, placeGate, apply: applyState, remove, clearAll, colliders, moveTo, rotate, setSpin, update, get, busy, get count() { return items.size; }, names: () => Array.from(items.keys()) };
+    return { checkPass, resetPass, set onPass(f) { onPass = f; }, normalize, place, placeRing, placeArch, placeBox, placeCargo, placeZone, recolorCargo, placeBall, placeCone, placeCylinder, placeGate, apply: applyState, remove, clearAll, colliders, moveTo, rotate, setSpin, update, get, busy, get count() { return items.size; }, names: () => Array.from(items.keys()) };
 })();
 
 // ============================================================
@@ -2340,7 +2406,9 @@ const SCENE_TYPES = {
     number: { label: L('3D 數字'), icon: '🔢', size: [['h', L('字高'), 0.4], ['th', L('厚度'), 0.08]], color: 'yellow', text: true },
     builtin: { label: L('內建圖片'), icon: '🖼', size: [['w', L('寬（0＝預設）'), 0], ['h', L('高（0＝預設）'), 0], ['t', L('厚度'), 0.01]], pic: true },
     image: { label: L('自訂圖片'), icon: '📷', size: [['w', L('寬'), 1], ['h', L('高（0＝依比例）'), 0], ['t', L('厚度'), 0.01]], data: true },
-    gate: { label: L('穿越偵測區'), icon: '🚪', size: [['w', L('開口寬'), 0.8], ['h', L('開口高'), 0.8]], noCollide: true, shape: true }
+    gate: { label: L('穿越偵測區'), icon: '🚪', size: [['w', L('開口寬'), 0.8], ['h', L('開口高'), 0.8]], noCollide: true, shape: true },
+    cargo: { label: L('貨物'), icon: '📦', size: [['s', L('邊長'), 0.1]], color: 'orange', cargo: true, noRot: true },
+    zone: { label: L('目標區'), icon: '🎯', size: [['s', L('邊長'), 0.4]], color: 'green', noCollide: true, noRot: true }
 };
 const SCENE_COLORS = [[L('藍色'), 'blue'], [L('紅色'), 'red'], [L('黃色'), 'yellow'], [L('綠色'), 'green'], [L('橘色'), 'orange'], [L('紫色'), 'purple'], [L('粉紅色'), 'pink'], [L('白色'), 'white'], [L('黑色'), 'black']];
 const builtinImages = () => (window.__BUILTIN_IMAGES ? window.__BUILTIN_IMAGES() : {});
@@ -2379,6 +2447,8 @@ function sanitizeSceneDef(raw) {
         if (T.color) it.color = SCENE_COLORS.some(c => c[1] === o.color) ? o.color : T.color;
         if (T.text) it.text = str(o.text, 12) || '1';
         if (T.shape) it.shape = o.shape === 'ellipse' ? 'ellipse' : 'rect';
+        if (T.cargo) { it.mass = clampN(o.mass, 1, 5000, 50); it.fragile = o.fragile === true; it.target = str(o.target, 30); it.s = clampN(o.s, 0.03, 0.4, 0.1); }
+        if (T.noRot) { it.pitch = 0; it.roll = 0; }
         if (T.pic) { it.pic = builtinImages()[o.pic] || /^[a-z0-9_]+$/.test(String(o.pic)) ? String(o.pic) : 'frans'; }
         if (T.data) {
             const d = String(o.data || '');
@@ -2451,6 +2521,8 @@ const SceneItems = {
             }
             case 'image': await ImageObjects.place(Object.assign(o, { data: d.data, w: d.w, h: d.h, thick: d.t || 0.01 })); break;
             case 'gate': ImageObjects.placeGate(Object.assign(o, { w: d.w, h: d.h, shape: d.shape })); break;
+            case 'cargo': ImageObjects.placeCargo(Object.assign(o, { s: d.s, mass: (d.mass || 50) / 1000, fragile: !!d.fragile, target: d.target || '' })); CARGO.used = true; break;
+            case 'zone': ImageObjects.placeZone(Object.assign(o, { s: d.s })); CARGO.used = true; break;
         }
         const it = ImageObjects.get(d.name);
         if (!it) return null;
@@ -2702,6 +2774,7 @@ const SceneEditor = (function () {
         if (T.color) d.color = T.color;
         if (T.text) d.text = String(S.def.items.filter(q => q.type === 'number').length + 1);
         if (T.shape) d.shape = 'rect';
+        if (T.cargo) { d.mass = 50; d.fragile = false; d.target = ''; }
         if (extra) { delete extra.label; Object.assign(d, extra); }
         // 找一個空的格子中心（避免全部疊在中央）
         const spots = []; for (let yy = 0.25; yy < 3; yy += 0.5) for (const sy of [1, -1]) for (let xx = 0.25; xx < 1.5; xx += 0.5) for (const sx of [1, -1]) spots.push([sx * xx, sy * yy]);
@@ -2762,20 +2835,22 @@ const SceneEditor = (function () {
         if (T.data) h += field(L('圖檔'), LT`<button class="tbtn" data-act="pickimg">換一張圖…</button>`);
         h += field(L('位置 X（西→東）'), n('x')) + field(L('位置 Y（南→北）'), n('y')) + field(L('離地高度'), n('z'));
         T.size.forEach(([k, lb]) => { h += field(lb, n(k)); });
+        if (T.cargo) h += field(L('重量（公克）'), n('mass', 10)) + field(L('易碎'), LT`<select data-k="fragile"><option value="0">一般</option><option value="1">易碎</option></select>`) + field(L('目標區（空白＝任一個）'), `<input type="text" data-k="target" maxlength="30">`);
         h += field(L('正面朝向（度）'), n('heading', 15));
-        if (!(d.type === 'builtin' && (builtinImages()[d.pic] || {}).flat)) h += field(L('俯仰（度）'), n('pitch', 15)) + field(L('翻滾（度）'), n('roll', 15));
+        if (!T.noRot && !(d.type === 'builtin' && (builtinImages()[d.pic] || {}).flat)) h += field(L('俯仰（度）'), n('pitch', 15)) + field(L('翻滾（度）'), n('roll', 15));
         if (T.color) h += field(L('顏色'), `<select data-k="color">${SCENE_COLORS.map(([a, b]) => `<option value="${b}">${a}</option>`).join('')}</select>`);
-        if (!T.noCollide && !(d.type === 'builtin' && (builtinImages()[d.pic] || {}).flat)) h += field(L('碰撞'), LT`<select data-k="collide"><option value="1">可碰撞</option><option value="0">不碰撞</option></select>`);
+        if (!T.noCollide && !T.cargo && !(d.type === 'builtin' && (builtinImages()[d.pic] || {}).flat)) h += field(L('碰撞'), LT`<select data-k="collide"><option value="1">可碰撞</option><option value="0">不碰撞</option></select>`);
         if (d.type === 'gate') h += L('<div class="se-note">穿越偵測區看不見、不碰撞（只在編輯器裡顯示框線），可用「已穿過物件？」判斷無人機有沒有從開口穿過。圓形：開口寬＝開口高；寬高不同就是橢圓，只有機身中心穿過橢圓內才算。</div>');
         box.innerHTML = h;
         box.querySelectorAll('[data-k]').forEach(el => {
             const k = el.dataset.k;
-            el.value = k === 'collide' ? (d.collide === false ? '0' : '1') : d[k];
+            el.value = k === 'collide' ? (d.collide === false ? '0' : '1') : k === 'fragile' ? (d.fragile ? '1' : '0') : d[k];
             el.addEventListener('change', async () => {
                 const old = d.name;
                 let v = el.value;
                 if (k === 'name') { v = String(v).trim().slice(0, 30); if (!v || S.def.items.some(q => q !== d && q.name === v)) { el.value = d.name; showSystemNotification(L('名稱不能空白或和其他物件重複')); return; } }
-                else if (k === 'collide') v = v === '1';
+                else if (k === 'collide' || k === 'fragile') v = v === '1';
+                else if (k === 'target') v = String(v).trim().slice(0, 30);
                 else if (el.type === 'number') { v = Number(v); if (!Number.isFinite(v)) { el.value = d[k]; return; } }
                 pushUndo();
                 d[k] = v;
@@ -3268,7 +3343,7 @@ function fcStep(dt) {
         drone.input.yaw = clamp(FC.stickYaw, -1, 1);
     }
     // 在地面上：搖桿量歸零（機身不會在地上傾斜）
-    if (drone.position.y <= 0.11 && drone.targetAltitude <= 0.15) { drone.input.pitch = drone.input.roll = drone.input.yaw = 0; return; }
+    if (drone.position.y <= (drone._floor || ALT_MIN) + 0.01 && drone.targetAltitude <= 0.15) { drone.input.pitch = drone.input.roll = drone.input.yaw = 0; return; }
     // 水平
     if (FC.hMode === 'stick') { drone.input.pitch = clamp(FC.stickY, -1, 1); drone.input.roll = clamp(FC.stickX, -1, 1); }
     else if (FC.hMode === 'vel') trackVel(FC.vel.x, FC.vel.z);
@@ -3310,22 +3385,26 @@ function updateDronePhysicsStep(dt) {
     // 傾斜補償：機身傾斜時推力的垂直分量變小，需要加大油門才不會掉高度
     vForce /= Math.max(0.5, Math.cos(drone.currentPitch) * Math.cos(drone.currentRoll));
     drone.input.throttle = clamp(vForce / MOTOR.effectiveMax(drone), 0, 1);
-    if (drone.targetAltitude <= 0.15 && drone.position.y <= 0.11) drone.input.throttle = 0;   // 地面關機
+    if (drone.targetAltitude <= 0.15 && drone.position.y <= (drone._floor || ALT_MIN) + 0.01) drone.input.throttle = 0;   // 地面（或平台、貨物上）關機
 
     const thrustAmount = MOTOR.thrust(drone, dt);
     const up = new THREE.Vector3(0, 1, 0)
         .applyEuler(new THREE.Euler(drone.currentPitch, 0, drone.currentRoll, 'YXZ'))
         .applyAxisAngle(new THREE.Vector3(0, 1, 0), drone.rotation.y);
     const cd = MOTOR.dragCoef(drone);
-    const ax = (up.x * thrustAmount - drone.velocity.x * cd) / c.mass;
+    let ax = (up.x * thrustAmount - drone.velocity.x * cd) / c.mass;
     const ay = (up.y * thrustAmount - G * c.mass - drone.velocity.y * cd) / c.mass;
-    const az = (up.z * thrustAmount - drone.velocity.z * cd) / c.mass;
+    let az = (up.z * thrustAmount - drone.velocity.z * cd) / c.mass;
+    // 載物：貨物沒有吸在正中央時，機身會被往那一邊帶
+    if (drone.payload) { const oa = CARGO.offsetAccel(drone); if (oa) { ax += oa.x; az += oa.z; } }
     drone.velocity.x += ax * dt; drone.velocity.y += ay * dt; drone.velocity.z += az * dt;
     drone.position.addScaledVector(drone.velocity, dt);
 
     // 碰撞：記錄撞擊前「朝向該面」的速度（世界方向 n 指向被撞的面）
     const touch = {};
-    if (drone.position.y < ALT_MIN) { touch.floor = -drone.velocity.y; drone.position.y = ALT_MIN; drone.velocity.y = 0; drone.velocity.multiplyScalar(0.5); }
+    // 地面：沒有載物時是地板；停在平台、貨物上，或吸著貨物時，下限會跟著提高（見 CARGO.floor）
+    const FL = CARGO.floor(drone); drone._floor = FL;
+    if (drone.position.y < FL) { touch.floor = -drone.velocity.y; drone.position.y = FL; drone.velocity.y = 0; drone.velocity.multiplyScalar(0.5); }
     if (drone.position.y > ALT_CEIL) { touch.ceiling = drone.velocity.y; drone.position.y = ALT_CEIL; drone.velocity.y = -0.1; }
     const xLim = FIELD_W / 2 - DRONE_CAGE_RADIUS, zLim = FIELD_L / 2 - DRONE_CAGE_RADIUS, e = 0.4;
     if (drone.position.x < -xLim) { touch.wallR = -drone.velocity.x; drone.position.x = -xLim; if (drone.velocity.x < 0) drone.velocity.x *= -e; }
@@ -3362,6 +3441,7 @@ function updateDronePhysicsStep(dt) {
         touch[key] = -vn;
     }
     collisionStep(touch);
+    CARGO.droneStep(dt);
 }
 
 // ============================================================
@@ -3399,6 +3479,7 @@ function registerCollision(key, speed) {
     // 同一面在 1 秒內的反彈再撞（網子彈回來又碰到）視為同一次碰撞，不重複記錄
     const L0 = COLL.last;
     if (L0 && L0.key === key && Prog.simTime - L0.time < COLL_REBOUND_SEC) { L0.time = Prog.simTime; return; }
+    if (drone.magnet && drone.magnet.held) CARGO.onHit(key, speed);   // 吸著貨物撞到東西：可能被撞掉，易碎貨物重落地會摔壞
     let dir, dir8, angle;
     if (key === 'ceiling' || S.n[1] > 0.7) { dir = dir8 = L('上'); angle = -1; }
     else if (key === 'floor' || S.n[1] < -0.7) { dir = dir8 = L('下'); angle = -1; }
@@ -3469,7 +3550,7 @@ function makeDroneState() {
         position: new THREE.Vector3(0, ALT_MIN, 0), velocity: new THREE.Vector3(0, 0, 0), rotation: new THREE.Euler(0, 0, 0, 'YXZ'),
         targetAltitude: ALT_MIN, autoFlightState: 'none', baroAlt: ALT_MIN, baroDrift: 0,
         input: { pitch: 0, roll: 0, yaw: 0, throttle: 0 },
-        constants: Object.assign({}, MASTER_DRONE.constants),
+        constants: Object.assign({}, MASTER_DRONE.constants, { mass: MASTER_DRONE.baseMass || MASTER_DRONE.constants.mass }),
         currentPitch: 0, currentRoll: 0, currentYawRate: 0
     };
 }
@@ -3725,6 +3806,7 @@ function simStep(delta) {
         updateDronePhysicsStep(h);
         Prog.simTime += h;
         ImageObjects.update(h);
+        CARGO.worldStep(h);
         ImageObjects.checkPass(drone.position);
         EVT.step(h);
         KEYEVT.step(h);
@@ -3838,7 +3920,7 @@ function runTask(task) {
         if (task.start) task.start();
     });
 }
-const isGrounded = () => drone.position.y <= 0.13 && drone.targetAltitude <= 0.15;
+const isGrounded = () => drone.position.y <= (drone._floor || ALT_MIN) + 0.03 && drone.targetAltitude <= 0.15;
 function requireAirborne(what) {
     if (curUnit().out) throw new UnitOutSignal(curUnit().name);
     if (isGrounded() || drone.autoFlightState === 'landing') throw new UserError(LT`無人機在地面上，無法「${what}」。請先使用「起飛」積木。`);
@@ -3936,8 +4018,8 @@ const api = {
             },
             update() {
                 if (drone.position.y < 0.35 && FC.altRamp) FC.altRamp.rate = 0.25;   // 接近地面放慢
-                const ok = drone.position.y <= 0.11 && drone.targetAltitude <= ALT_MIN + 1e-6;
-                if (ok) { drone.autoFlightState = 'none'; fcRelease(); showSystemNotification(L('降落完成，馬達關機')); log(L('降落完成'), 'ok'); }
+                const ok = drone.position.y <= (drone._floor || ALT_MIN) + 0.01 && drone.targetAltitude <= ALT_MIN + 1e-6 && Math.abs(drone.velocity.y) < 0.05;   // 停穩才算降落完成（不會在最後 1 公分被當成撞地）
+                if (ok) { drone.position.y = drone._floor || ALT_MIN; drone.velocity.y = 0; drone.autoFlightState = 'none'; fcRelease(); showSystemNotification(L('降落完成，馬達關機')); log(L('降落完成'), 'ok'); }   // 貼地再關馬達：不會從最後 1 公分掉下去被當成撞地
                 return ok;
             }
         });
@@ -4521,6 +4603,446 @@ const api = {
 };
 
 // ============================================================
+// 6c. 載物任務：貨物、目標區、磁力吸盤
+//   · 貨物＝場上的方形物件（也是圖片物件，名稱共用：可用移動、旋轉、移除、物件資訊積木），有重量，可設定易碎與指定目標區
+//   · 每台無人機機身下方都有磁力吸盤。開啟後要同時符合下面四個條件才吸得住：
+//       吸盤貼近貨物頂面（3 公分內）、對準中心（依貨物大小 2～5 公分內）、速度夠慢（< 0.3 m/s）、不超過吸力上限
+//   · 吸住後總重量＝機身＋貨物：同樣的推力要撐更重的機身，起飛、爬升、煞車、轉向、電量都會受影響（見 MOTOR.apply）
+//   · 關閉吸盤（釋放）：貨物從目前位置落下（保留當時的速度），停在地面、平台或其他貨物上（中心沒對準下面的物體就會滑下去）
+//   · 易碎貨物落差太大會摔壞；吸著貨物撞到網子或物件太用力，貨物會被撞掉
+// ============================================================
+const cgEsc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+var CARGO = {
+    maxLoad: 0.3, effect: 1, fragileH: 0.3, knockSpeed: 0.8,
+    knocked: 0, panelOn: true, used: false, _sup: null, _acc: 0, failLog: {},
+    items() { return ImageObjects.names().map(n => ImageObjects.get(n)); },
+    all() { return this.items().filter(it => it && it.cargo); },
+    zonesAll() { return this.items().filter(it => it && it.zoneInfo); },
+    get(name) { const it = ImageObjects.get(String(name)); return it && it.cargo ? it : null; },
+    zone(name) { const it = ImageObjects.get(String(name)); return it && it.zoneInfo ? it : null; },
+    mag(d) { d = d || drone; return d.magnet || (d.magnet = { on: false, held: null, ox: 0, oz: 0, rot: 0, fail: '', mesh: null }); },
+    g(kg) { return Math.round(kg * 1000) + ' g'; },
+    tol(c) { return clamp(c.w * 0.4, 0.02, 0.05); },
+    who(d) { const u = Units.list.find(x => x.d === d); return u ? u.name + ' ' : ''; },
+    invalidate() { this._sup = null; },
+    // 可以讓無人機或貨物停在上面的平台：沒有傾斜的方塊（含貨物、場景與程式放置的立方體）
+    supports() {
+        if (!this._sup) this._sup = this.items().filter(it => it && it.shape && it.shape.kind === 'box' && Math.abs(it.pitch || 0) < 1 && Math.abs(it.roll || 0) < 1);
+        return this._sup;
+    },
+    // 世界座標 (wx, wz) 正下方、不高於 maxTop 的最高平台頂面（沒有就是地面 0）
+    topUnder(wx, wz, maxTop, ex) {
+        let s = 0; const Lc = this.supports();
+        for (let i = 0; i < Lc.length; i++) {
+            const it = Lc[i], c = it.collider; if (it === ex || !c) continue;
+            if (wx < c.min.x - 0.002 || wx > c.max.x + 0.002 || wz < c.min.z - 0.002 || wz > c.max.z + 0.002) continue;
+            const t = c.max.y; if (t <= maxTop + 1e-6 && t > s) s = t;
+        }
+        return s;
+    },
+    // 無人機能下降到的最低高度（球機中心）：地面、正下方的平台，或吸著貨物時貨物碰到的地方
+    floor(d) {
+        const m = d.magnet, R = DRONE_CAGE_RADIUS;
+        if (m && m.held) { const c = m.held, p = c.group.position; return Math.max(ALT_MIN, this.topUnder(p.x, p.z, c.z + 0.02, c) + c.h + R + 0.004); }
+        if (!this.supports().length) return ALT_MIN;
+        return Math.max(ALT_MIN, this.topUnder(d.position.x, d.position.z, d.position.y - R + 0.03, null) + R);
+    },
+    // 吸盤外觀：機身下方的小圓盤，開啟時發出青色光
+    ensureMesh(d) {
+        const m = this.mag(d);
+        if (m.mesh || !d.mesh) return m.mesh;
+        const g = new THREE.Group();
+        const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.008, 20), new THREE.MeshStandardMaterial({ color: 0x6b7280, metalness: 0.8, roughness: 0.3, emissive: 0x000000 }));
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.03, 8), new THREE.MeshStandardMaterial({ color: 0x374151 }));
+        plate.position.y = -DRONE_CAGE_RADIUS + 0.002; rod.position.y = -DRONE_CAGE_RADIUS + 0.018;
+        g.add(plate, rod); d.mesh.add(g); m.mesh = g; m.plate = plate;
+        // 只有主畫面看得到吸盤（圖層 2）：下鏡頭就在吸盤正上方，不能擋住下鏡頭的畫面
+        g.traverse(o => o.layers.set(2)); camera.layers.enable(2);
+        return g;
+    },
+    showMagnet(d) { const m = this.mag(d); this.ensureMesh(d); if (m.plate) m.plate.material.emissive.setHex(m.on ? (m.held ? 0x16a34a : 0x0891b2) : 0x000000); },
+    setMagnet(d, on) {
+        const m = this.mag(d); this.used = true;
+        if (on) { m.on = true; m.fail = ''; }
+        else if (m.held) this.release(d);
+        else m.on = false;
+        this.showMagnet(d); this.panel(true);
+    },
+    // 每個物理子步（每台無人機各算一次）
+    droneStep(dt) {
+        const d = drone, m = d.magnet; if (!m) return;
+        if (m.held) {
+            const c = m.held;
+            if (ImageObjects.get(c.name) !== c) { m.held = null; d.payload = 0; this.showMagnet(d); return; }   // 貨物被積木移除了
+            this.follow(d, c);
+            return;
+        }
+        if (m.on) this.tryLatch(d, m);
+    },
+    follow(d, c) {
+        const m = d.magnet, y = d.rotation.y, cs = Math.cos(y), sn = Math.sin(y);
+        const wx = d.position.x + m.ox * cs + m.oz * sn, wz = d.position.z - m.ox * sn + m.oz * cs, f = toField(wx, wz);
+        c.x = f.x; c.y = f.y; c.z = d.position.y - DRONE_CAGE_RADIUS - 0.004 - c.h;
+        c.heading = -(y + m.rot) * 180 / Math.PI; c.pitch = c.roll = 0;
+        c.anims.move = c.anims.rot = null; c.spin = null;
+        ImageObjects.apply(c);
+    },
+    // 吸住後偏離中心：機身會被貨物的重量往那一邊帶（世界座標加速度）
+    offsetAccel(d) {
+        const m = d.magnet; if (!m || !m.held) return null;
+        const p = m.held.group.position, k = G * (d.payload || 0) / d.constants.mass * 0.5;
+        return { x: (p.x - d.position.x) * k, z: (p.z - d.position.z) * k };
+    },
+    tryLatch(d, m) {
+        const bot = d.position.y - DRONE_CAGE_RADIUS;
+        let best = null, bd = 1e9;
+        for (const c of this.all()) {
+            if (c.cargo.heldBy || c.cargo.falling) continue;
+            const gap = bot - (c.z + c.h);
+            if (gap > 0.03 || gap < -0.03) continue;
+            const p = c.group.position, dist = Math.hypot(d.position.x - p.x, d.position.z - p.z);
+            if (dist > c.w / 2 + 0.04) continue;
+            if (dist < bd) { bd = dist; best = c; }
+        }
+        if (!best) return;
+        const c = best, tol = this.tol(c), sp = d.velocity.length();
+        let why = '';
+        if (bd > tol) why = LT`偏離中心 ${(bd * 100).toFixed(1)} 公分（要在 ${(tol * 100).toFixed(1)} 公分內）`;
+        else if (sp > 0.3) why = LT`速度太快 ${sp.toFixed(2)} m/s（要小於 0.3）`;
+        else if (c.cargo.mass > this.maxLoad + 1e-9) why = LT`太重：${this.g(c.cargo.mass)} 超過吸力上限 ${this.g(this.maxLoad)}`;
+        if (why) {
+            m.fail = why;
+            const key = this.who(d) + c.name, last = this.failLog[key];
+            if (!last || last.why !== why && Prog.simTime - last.t > 0.6 || Prog.simTime - last.t > 3) { this.failLog[key] = { why, t: Prog.simTime }; log(LT`🧲 ${this.who(d)}吸不起「${c.name}」：${why}`, 'err'); }
+            return;
+        }
+        this.latch(d, m, c, bd);
+    },
+    latch(d, m, c, dist) {
+        const p = c.group.position, y = d.rotation.y, cs = Math.cos(y), sn = Math.sin(y), dx = p.x - d.position.x, dz = p.z - d.position.z;
+        m.ox = dx * cs - dz * sn; m.oz = dx * sn + dz * cs; m.rot = c.group.rotation.y - y;
+        m.held = c; m.fail = '';
+        c.cargo.heldBy = d; c.cargo.falling = false; c.cargo.picks++;
+        c._col = c.collider; c.collider = null; SceneManager.rebuildColliders();
+        d.payload = c.cargo.mass * this.effect;
+        const total = d.baseMass || d.constants.mass;
+        log(LT`🧲 ${this.who(d)}吸住「${c.name}」（${this.g(c.cargo.mass)}），偏離中心 ${(dist * 100).toFixed(1)} 公分；總重量 ${this.g(total + c.cargo.mass)}`, 'ok');
+        this.follow(d, c); this.showMagnet(d); this.panel(true);
+        if (MOTOR.effectiveMax(d) < G * (total + d.payload) * 1.05) log(LT`⚠ 超重：目前馬達的最大推力撐不起 ${this.g(total + c.cargo.mass)}，無人機會往下掉（換無刷馬達或選輕一點的貨物）`, 'err');
+    },
+    release(d, quiet) {
+        const m = this.mag(d), c = m.held; m.on = false;
+        if (!c) { this.showMagnet(d); return null; }
+        m.held = null; d.payload = 0;
+        c.cargo.heldBy = null; if (c._col) c.collider = c._col; c._col = null; SceneManager.rebuildColliders();
+        const v = d.velocity; c.cargo.vx = v.x; c.cargo.vy = Math.min(0, v.y); c.cargo.vz = v.z;
+        c.cargo.falling = true; c.cargo.dropFrom = c.z;
+        if (!quiet) log(LT`🧲 ${this.who(d)}釋放「${c.name}」，離下方 ${((c.z - this.topUnder(c.group.position.x, c.group.position.z, c.z + 0.002, c)) * 100).toFixed(1)} 公分`, 'info');
+        this.showMagnet(d); this.panel(true);
+        return c;
+    },
+    // 撞擊：吸著貨物撞到網子或物件太用力，貨物會被撞掉；易碎貨物重重落地會摔壞
+    onHit(key, speed) {
+        const d = drone, m = d.magnet; if (!m || !m.held) return;
+        const c = m.held;
+        if (key === 'floor') { if (c.cargo.fragile && speed > Math.sqrt(2 * G * this.fragileH)) this.breakIt(c, speed); return; }
+        if (speed < this.knockSpeed) return;
+        const S = SURFACES[key];
+        this.release(d, true); this.knocked++;
+        log(LT`💥 ${this.who(d)}撞到${S ? S.name : ''}（${speed.toFixed(2)} m/s），「${c.name}」被撞掉了`, 'err');
+        showSystemNotification(LT`💥 「${c.name}」被撞掉了`, true);
+    },
+    breakIt(c, speed) {
+        if (c.cargo.broken) return;
+        c.cargo.broken = true;
+        c.group.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(mt => { mt.color.setHex(0x78716c); if (mt.map) mt.map = null; mt.needsUpdate = true; }); });
+        log(LT`💔 易碎貨物「${c.name}」摔壞了（落地速度 ${speed.toFixed(2)} m/s，相當於從 ${(speed * speed / (2 * G) * 100).toFixed(0)} 公分落下；上限 ${(this.fragileH * 100).toFixed(0)} 公分）`, 'err');
+        showSystemNotification(LT`💔 「${c.name}」摔壞了`, true);
+        this.panel(true);
+    },
+    // 每個物理子步一次：沒被吸住的貨物落下、堆疊、滑落
+    worldStep(dt) {
+        const Lc = this.all(); if (!Lc.length) return;
+        for (const c of Lc) {
+            const k = c.cargo; if (k.heldBy) continue;
+            if (c.anims.move || c.anims.rot) { k.falling = false; continue; }
+            const p = c.group.position;
+            if (!k.falling) {
+                const s = this.topUnder(p.x, p.z, c.z + 0.01, c);
+                if (c.z - s <= 0.005) continue;
+                k.falling = true; k.vx = k.vy = k.vz = 0; k.dropFrom = c.z;
+            }
+            k.vy -= G * dt;
+            const w = toWorld(c.x, c.y);
+            let wx = w.x + k.vx * dt, wz = w.z + k.vz * dt;
+            const damp = Math.max(0, 1 - 0.5 * dt); k.vx *= damp; k.vz *= damp;
+            const hx = FIELD_W / 2 - c.w / 2, hz = FIELD_L / 2 - c.w / 2;
+            if (Math.abs(wx) > hx) { wx = Math.sign(wx) * hx; k.vx *= -0.3; }
+            if (Math.abs(wz) > hz) { wz = Math.sign(wz) * hz; k.vz *= -0.3; }
+            let z = c.z + k.vy * dt;
+            // 中心沒有壓在下面物體的頂面上、只壓到邊緣：往外滑開（沒對準超過一半就會滑落）
+            const hw = c.w / 2;
+            for (const it of this.supports()) {
+                const q = it.collider; if (it === c || !q) continue;
+                const t = q.max.y; if (t > c.z + 0.002 || t < z) continue;
+                if (wx + hw <= q.min.x || wx - hw >= q.max.x || wz + hw <= q.min.z || wz - hw >= q.max.z) continue;
+                if (wx >= q.min.x && wx <= q.max.x && wz >= q.min.z && wz <= q.max.z) continue;
+                const ox = Math.min(wx + hw - q.min.x, q.max.x - (wx - hw)), oz = Math.min(wz + hw - q.min.z, q.max.z - (wz - hw));
+                if (ox < oz) wx += wx < (q.min.x + q.max.x) / 2 ? -ox - 0.001 : ox + 0.001; else wz += wz < (q.min.z + q.max.z) / 2 ? -oz - 0.001 : oz + 0.001;
+            }
+            const s = this.topUnder(wx, wz, c.z + 0.002, c);
+            let landed = false, imp = 0;
+            if (z <= s) { z = s; imp = -k.vy; k.falling = false; k.vx = k.vy = k.vz = 0; landed = true; }
+            const f = toField(wx, wz); c.x = f.x; c.y = f.y; c.z = z;
+            ImageObjects.apply(c);
+            if (landed) this.landed(c, imp);
+        }
+        this._acc += dt; if (this._acc > 0.25) { this._acc = 0; this.panel(); }
+    },
+    landed(c, imp) {
+        const k = c.cargo;
+        if (k.fragile && imp > Math.sqrt(2 * G * this.fragileH)) this.breakIt(c, imp);
+        const z = this.zoneOf(c);
+        if (z && !k.broken && (!k.target || k.target === z.name)) {
+            if (k.lastZone !== z.name) { log(LT`✅ 「${c.name}」送達「${z.name}」`, 'ok'); showSystemNotification(LT`✅ 「${c.name}」送達「${z.name}」`); }
+            k.lastZone = z.name;
+        } else {
+            if (z && k.target && k.target !== z.name && k.lastZone !== '!' + z.name) { log(LT`⚠ 「${c.name}」放在「${z.name}」，但它的目標區是「${k.target}」`, 'err'); k.lastZone = '!' + z.name; }
+            if (!z) k.lastZone = '';
+        }
+        this.panel(true);
+    },
+    // 貨物中心落在哪個目標區（目標區是方形，可旋轉）
+    zoneOf(c) {
+        const p = c.group.position, v = new THREE.Vector3();
+        for (const z of this.zonesAll()) {
+            v.set(p.x, z.group.position.y, p.z).applyMatrix4(z.inv);
+            if (Math.abs(v.x) <= z.w / 2 && Math.abs(v.z) <= z.w / 2) return z;
+        }
+        return null;
+    },
+    inZone(c, zname) {
+        if (!c || c.cargo.heldBy || c.cargo.falling) return false;
+        const z = this.zoneOf(c); if (!z) return false;
+        return zname ? z.name === String(zname) : true;
+    },
+    delivered(c) { if (!c || c.cargo.broken || c.cargo.heldBy || c.cargo.falling) return false; const z = this.zoneOf(c); return !!z && (!c.cargo.target || c.cargo.target === z.name); },
+    counts() {
+        const Lc = this.all(), del = Lc.filter(c => this.delivered(c));
+        const score = del.reduce((s, c) => s + 10 + Math.floor(c.cargo.mass * 10 + 1e-9) * 2, 0) - Lc.filter(c => c.cargo.broken).length * 10 - this.knocked * 3;
+        return { total: Lc.length, delivered: del.length, broken: Lc.filter(c => c.cargo.broken).length, knocked: this.knocked, held: Lc.filter(c => c.cargo.heldBy).length, score };
+    },
+    // 吸盤到正下方物體頂面（貨物、平台或地面）的距離（公尺）
+    gapBelow(d) {
+        const bot = d.position.y - DRONE_CAGE_RADIUS;
+        const m = d.magnet;
+        if (m && m.held) { const c = m.held, p = c.group.position; return Math.max(0, c.z - this.topUnder(p.x, p.z, c.z + 0.002, c)); }
+        return Math.max(0, bot - this.topUnder(d.position.x, d.position.z, bot + 0.03, null));
+    },
+    // 每次執行程式前：吸盤關閉、計數歸零（場景布置的貨物由 SceneItems.reset 放回原位）
+    resetRun() {
+        Units.all().forEach(u => { const m = u.d.magnet; if (m) { if (m.held) { const c = m.held; m.held = null; c.cargo.heldBy = null; if (c._col) c.collider = c._col; c._col = null; } m.on = false; u.d.payload = 0; if (m.plate) this.showMagnet(u.d); } });
+        SceneManager.rebuildColliders();
+        this.knocked = 0; this.failLog = {};
+        this.all().forEach(c => this.restore(c));
+        this.panel(true);
+    },
+    restore(c) {
+        const k = c.cargo; k.falling = false; k.vx = k.vy = k.vz = 0; k.heldBy = null; k.lastZone = ''; k.picks = 0;
+        if (k.broken) { k.broken = false; ImageObjects.recolorCargo(c); }
+    },
+    // 任務面板（畫面左側）：送達、摔壞、撞掉、分數、每台無人機的吸盤狀態
+    panel(force) {
+        const P = document.getElementById('cargoPanel'); if (!P) return;
+        const Lc = this.all(), show = this.panelOn && (Lc.length > 0 || this.used) && !SceneEditor.active;
+        P.hidden = !show; if (!show) return;
+        const n = this.counts();
+        const rows = Units.all().filter(u => u.d.magnet).map(u => {
+            const m = u.d.magnet, base = u.d.baseMass || u.d.constants.mass;
+            return `<div class="cg-row"><b>${u.name}</b> 🧲${m.on ? L('開') : L('關')}${m.held ? ` · ${cgEsc(m.held.name)} · ${L('總重')} ${this.g(base + m.held.cargo.mass)}` : ''}</div>`;
+        }).join('');
+        const html = `<div class="cg-h">📦 ${L('載物任務')}</div><div class="cg-row">${L('送達')} <b>${n.delivered}／${n.total}</b>　${L('摔壞')} ${n.broken}　${L('撞掉')} ${n.knocked}　${L('分數')} <b>${n.score}</b></div>${rows}`;
+        if (P._html !== html) { P._html = html; P.innerHTML = html; }
+    }
+};
+
+// ---------- 載物任務的積木 API ----------
+Object.assign(api, {
+    cargoPlace(name, sizeCm, grams, x, y, z, color, target, fragile) {
+        if (Prog.abort) throw new StopSignal();
+        const it = ImageObjects.placeCargo({ name: String(name || L('貨物')).trim() || L('貨物'), s: num(sizeCm, 10) / 100, mass: num(grams, 50) / 1000,
+            x: clamp(num(x, 0), -FIELD_W / 2, FIELD_W / 2), y: clamp(num(y, 0), -FIELD_L / 2, FIELD_L / 2), z: Math.max(0, num(z, 0)), heading: 180,
+            color, target, fragile: fragile === 'yes' || fragile === true });
+        CARGO.used = true; CARGO.panel(true);
+        log(LT`📦 放置貨物「${it.name}」：邊長 ${(it.w * 100).toFixed(1)} 公分、${CARGO.g(it.cargo.mass)}` + (it.cargo.fragile ? L('、易碎') : '') + (it.cargo.target ? LT`，目標區「${it.cargo.target}」` : ''), 'dim');
+    },
+    cargoZone(name, x, y, size, color) {
+        if (Prog.abort) throw new StopSignal();
+        const it = ImageObjects.placeZone({ name: String(name || L('目標區')).trim() || L('目標區'), s: num(size, 0.4), color,
+            x: clamp(num(x, 0), -FIELD_W / 2, FIELD_W / 2), y: clamp(num(y, 0), -FIELD_L / 2, FIELD_L / 2), z: 0, heading: 180 });
+        CARGO.used = true; CARGO.panel(true);
+        log(LT`🎯 放置目標區「${it.name}」：(${it.x.toFixed(2)}, ${it.y.toFixed(2)})，邊長 ${it.w.toFixed(2)} 公尺`, 'dim');
+    },
+    cargoMagnet(on) { if (Prog.abort) throw new StopSignal(); CARGO.setMagnet(drone, on === 'on' || on === true); if (on === 'on' || on === true) log(LT`🧲 ${CARGO.who(drone)}磁力吸盤開啟`, 'dim'); },
+    cargoRelease() { if (Prog.abort) throw new StopSignal(); const m = CARGO.mag(drone); if (!m.held) log(L('🧲 沒有吸著貨物'), 'dim'); CARGO.setMagnet(drone, false); },
+    // 原地慢慢下降，吸住貨物後回到原本的高度；吸不起來也會回到原本的高度（回傳是否吸住）
+    cargoPick() {
+        requireAirborne(L('下降吸取貨物'));
+        const d = drone, m = CARGO.mag(d), R = DRONE_CAGE_RADIUS;
+        if (m.held) { log(LT`🧲 已經吸著「${m.held.name}」`, 'dim'); return Promise.resolve(true); }
+        CARGO.setMagnet(d, true);
+        const h0 = d.targetAltitude;
+        return runTask({
+            name: L('下降吸取貨物'), timeout: 25,
+            start() {
+                FC.hMode = 'goto'; FC.stickZ = 0; FC.goto = { tx: d.position.x, tz: d.position.z, cruise: 0.3, stop: 'brake', dir: { x: 1, z: 0 }, phase: 'run' };   // 原地定點：下降時不會飄走
+                const top = CARGO.topUnder(d.position.x, d.position.z, d.position.y - R + 0.03, null);
+                this.target = Math.max(0.16, top + R - 0.02); this.phase = 'down'; this.stall = 0; this.result = false; this.h1 = h0;
+                FC.altRamp = { target: this.target, rate: 0.15 };
+            },
+            update(h) {
+                if (this.phase === 'down') {
+                    if (m.held) { this.phase = 'up'; this.result = true; FC.altRamp = { target: this.h1, rate: 0.4 }; return false; }
+                    if (d.targetAltitude === this.target && Math.abs(d.velocity.y) < 0.03) {
+                        this.stall += h;
+                        if (this.stall > 0.8) {
+                            log(LT`🧲 ${CARGO.who(d)}沒有吸到貨物：${m.fail || L('吸盤下方沒有貨物（先飛到貨物正上方）')}`, 'err');
+                            CARGO.setMagnet(d, false); this.phase = 'up'; FC.altRamp = { target: this.h1, rate: 0.4 };
+                        }
+                    } else this.stall = 0;
+                    return false;
+                }
+                const ok = d.targetAltitude === this.h1 && Math.abs(d.position.y - this.h1) < 0.05 && Math.abs(d.velocity.y) < 0.1;
+                if (ok) fcHold();
+                return ok;
+            }
+        });
+    },
+    // 吸著貨物慢慢下降，貨物離下方（地面、平台或其他貨物）剩指定距離時釋放，再升高離開
+    cargoDrop(gapCm) {
+        requireAirborne(L('下降放下貨物'));
+        const d = drone, m = CARGO.mag(d), R = DRONE_CAGE_RADIUS;
+        if (!m.held) { log(L('🧲 沒有吸著貨物，略過「下降放下貨物」'), 'err'); return Promise.resolve(false); }
+        const gap = clamp(num(gapCm, 2), 0, 50) / 100, h0 = d.targetAltitude;
+        return runTask({
+            name: L('下降放下貨物'), timeout: 25,
+            start() {
+                FC.hMode = 'goto'; FC.stickZ = 0; FC.goto = { tx: d.position.x, tz: d.position.z, cruise: 0.3, stop: 'brake', dir: { x: 1, z: 0 }, phase: 'run' };   // 原地定點：下降時不會飄走
+                const c = m.held, p = c.group.position, s = CARGO.topUnder(p.x, p.z, c.z + 0.002, c);
+                this.target = Math.max(0.16, s + gap + c.h + R + 0.004); this.phase = 'down'; this.t = 0; this.result = false;
+                FC.altRamp = { target: this.target, rate: 0.2 };
+            },
+            update(h) {
+                if (this.phase === 'down') {
+                    if (!m.held) { this.phase = 'up'; this.h1 = Math.max(h0, d.position.y); FC.altRamp = { target: this.h1, rate: 0.4 }; return false; }
+                    const there = CARGO.gapBelow(d) <= gap + 0.004 || d.position.y <= CARGO.floor(d) + 0.01 || d.targetAltitude === this.target && Math.abs(d.position.y - this.target) < 0.004;
+                    if (there && Math.abs(d.velocity.y) < 0.05 && horizSpeed() < 0.06) { CARGO.release(d); this.result = true; this.phase = 'wait'; }
+                    return false;
+                }
+                if (this.phase === 'wait') { this.t += h; if (this.t > 0.4) { this.phase = 'up'; this.h1 = Math.max(h0, this.target + 0.15); FC.altRamp = { target: this.h1, rate: 0.4 }; } return false; }
+                const ok = Math.abs(d.position.y - this.h1) < 0.05 && Math.abs(d.velocity.y) < 0.1;
+                if (ok) fcHold();
+                return ok;
+            }
+        });
+    },
+    // 自動對準：先升到貨物上方的安全高度，飛到貨物正上方，再下降吸取
+    async cargoAutoPick(name) {
+        const u = curUnit(), run = fn => withUnit(u, fn);
+        const c = CARGO.get(name);
+        if (!c) throw new UserError(LT`找不到貨物「${name}」：請先用「放置貨物」積木`);
+        run(() => requireAirborne(L('自動對準並吸取')));
+        if (c.cargo.heldBy) { log(LT`🧲 「${c.name}」已經被吸住了`, 'err'); return false; }
+        const safe = Math.min(ALT_MAX, c.z + c.h + DRONE_CAGE_RADIUS + 0.25);
+        if (run(() => drone.position.y) < safe - 0.03) await run(() => api.altitude(safe));
+        await run(() => api.gotoXY(c.x, c.y, 0.4));
+        return run(() => api.cargoPick());
+    },
+    cargoInfo(name, k) {
+        const c = CARGO.get(name);
+        if (!c) return -1;
+        switch (k) {
+            case 'X': return +c.x.toFixed(3);
+            case 'Y': return +c.y.toFixed(3);
+            case 'Z': return +c.z.toFixed(3);
+            case 'TOP': return +(c.z + c.h).toFixed(3);
+            case 'SIZE': return +(c.w * 100).toFixed(1);
+            case 'MASS': return Math.round(c.cargo.mass * 1000);
+            case 'HDG': return +(((c.heading % 360) + 360) % 360).toFixed(1);
+        }
+        return -1;
+    },
+    cargoIs(name, k) {
+        const c = CARGO.get(name);
+        if (k === 'EXIST') return !!c;
+        if (!c) return false;
+        switch (k) {
+            case 'HELD': return !!c.cargo.heldBy;
+            case 'DELIVERED': return CARGO.delivered(c);
+            case 'BROKEN': return c.cargo.broken;
+            case 'FRAGILE': return c.cargo.fragile;
+            case 'INZONE': return CARGO.inZone(c);
+        }
+        return false;
+    },
+    cargoTarget(name) { const c = CARGO.get(name); return c ? c.cargo.target : ''; },
+    cargoHeld() { const m = drone.magnet; return m && m.held ? m.held.name : ''; },
+    cargoState(k) { const m = drone.magnet; return k === 'ON' ? !!(m && m.on) : !!(m && m.held); },
+    cargoLoad(k) {
+        const m = drone.magnet, p = m && m.held ? m.held.cargo.mass : 0, base = drone.baseMass || drone.constants.mass;
+        if (k === 'PAYLOAD') return Math.round(p * 1000);
+        if (k === 'TOTAL') return Math.round((base + p) * 1000);
+        if (k === 'MAX') return Math.round(CARGO.maxLoad * 1000);
+        if (k === 'LIFT') return Math.round(MOTOR.effectiveMax(drone) / G * 1000);
+        return 0;
+    },
+    cargoGap() { return +(CARGO.gapBelow(drone) * 100).toFixed(1); },
+    cargoOffset() {
+        const m = drone.magnet, c = m && m.held;
+        if (c) return +(Math.hypot(m.ox, m.oz) * 100).toFixed(1);
+        let best = null, bd = 1e9; const p = drone.position;
+        CARGO.all().forEach(q => { if (q.cargo.heldBy) return; const g = q.group.position, dd = Math.hypot(p.x - g.x, p.z - g.z); if (dd < bd) { bd = dd; best = q; } });
+        return best ? +(bd * 100).toFixed(1) : -1;
+    },
+    zoneInfo(name, k) {
+        const z = CARGO.zone(name);
+        if (!z) return k === 'EXIST' ? false : -1;
+        if (k === 'EXIST') return true;
+        if (k === 'X') return +z.x.toFixed(3);
+        if (k === 'Y') return +z.y.toFixed(3);
+        if (k === 'SIZE') return +z.w.toFixed(3);
+        if (k === 'COUNT') return CARGO.all().filter(c => CARGO.inZone(c, z.name)).length;
+        return -1;
+    },
+    cargoInZone(name, zone) { return CARGO.inZone(CARGO.get(name), zone); },
+    cargoCount(k) { const n = CARGO.counts(); return { TOTAL: n.total, DELIVERED: n.delivered, BROKEN: n.broken, KNOCKED: n.knocked, LEFT: n.total - n.delivered - n.broken }[k] || 0; },
+    cargoScore() { return CARGO.counts().score; },
+    cargoNames(k) {
+        let Lc = CARGO.all();
+        if (k === 'LEFT') Lc = Lc.filter(c => !CARGO.delivered(c) && !c.cargo.broken);
+        else if (k === 'HEAVY') Lc = Lc.slice().sort((a, b) => b.cargo.mass - a.cargo.mass);
+        else if (k === 'LIGHT') Lc = Lc.slice().sort((a, b) => a.cargo.mass - b.cargo.mass);
+        else if (k === 'NEAR') { const p = drone.position; Lc = Lc.slice().sort((a, b) => Math.hypot(a.group.position.x - p.x, a.group.position.z - p.z) - Math.hypot(b.group.position.x - p.x, b.group.position.z - p.z)); }
+        return Lc.map(c => c.name);
+    },
+    cargoSettings(maxG, effect, fragileCm) {
+        if (Prog.abort) throw new StopSignal();
+        CARGO.maxLoad = clamp(num(maxG, 300), 10, 5000) / 1000;
+        CARGO.effect = clamp(num(effect, 1), 0, 5);
+        CARGO.fragileH = clamp(num(fragileCm, 30), 1, 300) / 100;
+        Units.all().forEach(u => { const m = u.d.magnet; if (m && m.held) u.d.payload = m.held.cargo.mass * CARGO.effect; });
+        log(LT`🧲 載物設定：吸力上限 ${CARGO.g(CARGO.maxLoad)}、載重效果 ×${CARGO.effect}、易碎高度 ${(CARGO.fragileH * 100).toFixed(0)} 公分`, 'dim');
+    },
+    cargoPanel(on) { CARGO.panelOn = on === 'on'; CARGO.panel(true); },
+    cargoClear() {
+        if (Prog.abort) throw new StopSignal();
+        Units.all().forEach(u => { if (u.d.magnet && u.d.magnet.held) CARGO.release(u.d, true); });
+        CARGO.all().concat(CARGO.zonesAll()).forEach(it => { if (!it.scene) ImageObjects.remove(it.name); });
+        CARGO.panel(true);
+    }
+});
+
+// ============================================================
 // 8. Blockly 積木定義、程式產生器、工具箱
 // ============================================================
 let ws = null;
@@ -4538,7 +5060,7 @@ const KEY_DEFAULT_USE = {
     arrowup: L('前進'), arrowdown: L('後退'), arrowleft: L('左平移'), arrowright: L('右平移'),
     w: L('上升'), s: L('下降'), a: L('左轉'), d: L('右轉'), space: L('上升'),
     t: L('起飛'), l: L('降落'), r: L('重置'), b: L('馬達類型'), g: L('檔位'),
-    c: L('切換視角'), m: L('聲音開關'), v: L('鏡頭畫面顯示'), n: L('切換鏡頭'), '1': L('前鏡頭截圖'), '2': L('下鏡頭截圖')
+    c: L('切換視角'), m: L('聲音開關'), v: L('鏡頭畫面顯示'), n: L('切換鏡頭'), k: L('磁力吸盤'), '1': L('前鏡頭截圖'), '2': L('下鏡頭截圖')
 };
 const KEY_NAMES = { arrowup: L('↑ 方向鍵上'), arrowdown: L('↓ 方向鍵下'), arrowleft: L('← 方向鍵左'), arrowright: L('→ 方向鍵右'), space: L('空白鍵'), enter: 'Enter', shift: 'Shift' };
 const KEY_LIST = 'abcdefghijklmnopqrstuvwxyz'.split('').concat('0123456789'.split(''), ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'space', 'enter', 'shift']);
@@ -4860,6 +5382,56 @@ function readImageFile(file) {
 window.__beforeLangSwitch = () => saveWorkspaceNow();
 function saveWorkspaceNow() { try { localStorage.setItem(STORE_KEY, JSON.stringify(Blockly.serialization.workspaces.save(ws))); } catch (e) { } }
 
+// ============================================================
+// 載物任務積木：貨物、目標區、磁力吸盤
+// ============================================================
+const C_CARGO = '#9a3412';
+function defineCargoBlocks() {
+    const COLORS = [[L('橘色'), 'orange'], [L('紅色'), 'red'], [L('藍色'), 'blue'], [L('黃色'), 'yellow'], [L('綠色'), 'green'], [L('紫色'), 'purple'], [L('粉紅色'), 'pink'], [L('白色'), 'white'], [L('黑色'), 'black']];
+    const ZCOLORS = [[L('綠色'), 'green'], [L('藍色'), 'blue'], [L('紅色'), 'red'], [L('黃色'), 'yellow'], [L('橘色'), 'orange'], [L('紫色'), 'purple'], [L('粉紅色'), 'pink'], [L('白色'), 'white']];
+    const S = { previousStatement: null, nextStatement: null, colour: C_CARGO };
+    const V = (type, check) => ({ output: type === undefined ? null : type, colour: C_CARGO });
+    Blockly.defineBlocksWithJsonArray([
+        Object.assign({ type: 'cargo_place', message0: L('📦 放置貨物 名稱 %1 %2 位置 X %3 Y %4 離地高度 %5 公尺 %6 邊長 %7 公分 重量 %8 公克 顏色 %9 %10 目標區 %11 %12'),
+            args0: [{ type: 'input_value', name: 'NAME' }, { type: 'input_end_row' }, { type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'Z', check: 'Number' }, { type: 'input_end_row' },
+                { type: 'input_value', name: 'SIZE', check: 'Number' }, { type: 'input_value', name: 'MASS', check: 'Number' }, { type: 'field_dropdown', name: 'COLOR', options: COLORS }, { type: 'input_end_row' },
+                { type: 'input_value', name: 'TARGET' }, { type: 'field_dropdown', name: 'FRAGILE', options: [[L('一般貨物'), 'no'], [L('易碎貨物'), 'yes']] }],
+            inputsInline: true, tooltip: L('放置一個方形貨物（紙箱），頂面中央有鐵片讓磁力吸盤吸住。邊長 3～40 公分、重量 1～5000 公克。位置是底面中心；離地高度大於 0 而下面沒有東西時，貨物會掉到地上（可以放在立方體平台上）。目標區空白＝送到任何一個目標區都算；填名稱＝一定要送到那個目標區。易碎貨物從太高的地方掉下來會摔壞。名稱和圖片物件共用，也能用「物件資訊」「移除物件」等積木') }, S),
+        Object.assign({ type: 'cargo_zone', message0: L('🎯 放置目標區 名稱 %1 位置 X %2 Y %3 邊長 %4 公尺 顏色 %5'),
+            args0: [{ type: 'input_value', name: 'NAME' }, { type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'SIZE', check: 'Number' }, { type: 'field_dropdown', name: 'COLOR', options: ZCOLORS }],
+            inputsInline: true, tooltip: L('在地上畫一個方形目標區（不會碰撞）。貨物停下來時中心落在目標區裡、沒有摔壞、而且目標區符合貨物指定的名稱，就算「送達」') }, S),
+        Object.assign({ type: 'cargo_magnet', message0: L('🧲 磁力吸盤 %1'), args0: [{ type: 'field_dropdown', name: 'ON', options: [[L('開啟'), 'on'], [L('關閉（釋放貨物）'), 'off']] }],
+            tooltip: L('開啟：吸盤貼近貨物頂面（3 公分內）、對準中心（依貨物大小 2～5 公分內）、速度小於 0.3 m/s、貨物不超過吸力上限時，就會吸住。關閉：吸著的貨物從目前位置落下（會保留當時的速度，記得先停穩）') }, S),
+        Object.assign({ type: 'cargo_pick', message0: L('🧲 下降吸取貨物（吸住後回到原本的高度）'),
+            tooltip: L('開啟吸盤，原地慢慢往下降，吸住貨物後升回原本的高度；沒有吸到（偏離中心、太重、下面沒有貨物）也會升回去，並在記錄區說明原因。要先飛到貨物正上方') }, S),
+        Object.assign({ type: 'cargo_auto_pick', message0: L('🧲 自動對準並吸取貨物 %1'), args0: [{ type: 'input_value', name: 'NAME' }],
+            tooltip: L('進階積木：自動升到貨物上方的安全高度、飛到貨物正上方，再下降吸取。正式比賽可以規定只能用「飛到座標」加「下降吸取貨物」自己寫') }, S),
+        Object.assign({ type: 'cargo_drop', message0: L('🧲 下降放下貨物：離下方 %1 公分時釋放'), args0: [{ type: 'input_value', name: 'GAP', check: 'Number' }],
+            tooltip: L('吸著貨物原地慢慢往下降，貨物底部離下方（地面、平台或其他貨物）剩指定距離時關閉吸盤，再升高離開。0～2 公分最穩，易碎貨物不會摔壞；疊貨物時要先對準下面那一個的中心') }, S),
+        Object.assign({ type: 'cargo_release', message0: L('🧲 立即釋放貨物（從目前高度落下）'), tooltip: L('馬上關閉吸盤：貨物從目前的高度落下，會保留無人機當時的速度。易碎貨物從超過「易碎貨物最大落差」的高度掉下來會摔壞') }, S),
+        { type: 'cargo_info', message0: L('貨物 %1 的 %2'), args0: [{ type: 'input_value', name: 'NAME' }, { type: 'field_dropdown', name: 'K', options: [[L('位置 X'), 'X'], [L('位置 Y'), 'Y'], [L('底面離地高度'), 'Z'], [L('頂面高度'), 'TOP'], [L('邊長（公分）'), 'SIZE'], [L('重量（公克）'), 'MASS'], [L('朝向（度）'), 'HDG']] }],
+            inputsInline: true, output: 'Number', colour: C_CARGO, tooltip: L('取得貨物的位置、高度、大小、重量（場地座標，公尺）。找不到這個貨物時是 -1') },
+        { type: 'cargo_is', message0: L('貨物 %1 %2 ？'), args0: [{ type: 'input_value', name: 'NAME' }, { type: 'field_dropdown', name: 'K', options: [[L('被吸住了'), 'HELD'], [L('已送達'), 'DELIVERED'], [L('在目標區內'), 'INZONE'], [L('摔壞了'), 'BROKEN'], [L('是易碎貨物'), 'FRAGILE'], [L('存在'), 'EXIST']] }],
+            inputsInline: true, output: 'Boolean', colour: C_CARGO, tooltip: L('已送達＝停在目標區裡、沒有摔壞、符合指定的目標區；在目標區內＝停在任何一個目標區裡') },
+        { type: 'cargo_target', message0: L('貨物 %1 指定的目標區'), args0: [{ type: 'input_value', name: 'NAME' }], inputsInline: true, output: 'String', colour: C_CARGO, tooltip: L('放置貨物時填的目標區名稱（空白＝任一個目標區都可以）') },
+        { type: 'cargo_held', message0: L('目前吸住的貨物名稱'), output: 'String', colour: C_CARGO, tooltip: L('這台無人機吸著的貨物名稱；沒有吸著貨物時是空白') },
+        { type: 'cargo_state', message0: L('吸盤 %1 ？'), args0: [{ type: 'field_dropdown', name: 'K', options: [[L('吸住貨物了'), 'HELD'], [L('開啟中'), 'ON']] }], output: 'Boolean', colour: C_CARGO, tooltip: L('這台無人機的吸盤狀態') },
+        { type: 'cargo_load', message0: L('%1（公克）'), args0: [{ type: 'field_dropdown', name: 'K', options: [[L('載重'), 'PAYLOAD'], [L('總重量（機身＋貨物）'), 'TOTAL'], [L('吸力上限'), 'MAX'], [L('馬達目前最大升力'), 'LIFT']] }], output: 'Number', colour: C_CARGO,
+            tooltip: L('總重量＝機身 300 公克＋貨物。馬達目前最大升力會隨電量下降；總重量接近或超過它時就飛不起來（有刷馬達約 480 公克、無刷約 1380 公克）') },
+        { type: 'cargo_gap', message0: L('吸盤到正下方物體頂面的距離（公分）'), output: 'Number', colour: C_CARGO, tooltip: L('沒吸著貨物時：吸盤到正下方貨物、平台或地面頂面的距離；吸著貨物時：貨物底部到下方的距離。可用來寫「慢慢下降直到剩 2 公分」') },
+        { type: 'cargo_offset', message0: L('吸盤偏離貨物中心的距離（公分）'), output: 'Number', colour: C_CARGO, tooltip: L('沒吸著貨物時：和最近那個貨物中心的水平距離（要小於 2～5 公分才吸得住）；吸著貨物時：吸住時偏離中心多少（偏越多，飛行時越會往那一邊偏）') },
+        { type: 'cargo_zone_info', message0: L('目標區 %1 的 %2'), args0: [{ type: 'input_value', name: 'NAME' }, { type: 'field_dropdown', name: 'K', options: [[L('位置 X'), 'X'], [L('位置 Y'), 'Y'], [L('邊長（公尺）'), 'SIZE'], [L('裡面的貨物數'), 'COUNT']] }], inputsInline: true, output: 'Number', colour: C_CARGO, tooltip: L('取得目標區的位置與大小；找不到時是 -1') },
+        { type: 'cargo_in_zone', message0: L('貨物 %1 在目標區 %2 裡？'), args0: [{ type: 'input_value', name: 'NAME' }, { type: 'input_value', name: 'ZONE' }], inputsInline: true, output: 'Boolean', colour: C_CARGO, tooltip: L('貨物停在這個目標區裡（被吸著或還在掉落時不算）') },
+        { type: 'cargo_count', message0: L('%1 貨物數量'), args0: [{ type: 'field_dropdown', name: 'K', options: [[L('全部'), 'TOTAL'], [L('已送達'), 'DELIVERED'], [L('還沒送達'), 'LEFT'], [L('摔壞'), 'BROKEN'], [L('被撞掉（次數）'), 'KNOCKED']] }], output: 'Number', colour: C_CARGO, tooltip: L('統計場上的貨物') },
+        { type: 'cargo_score', message0: L('載物任務分數'), output: 'Number', colour: C_CARGO, tooltip: L('每送達一件 10 分＋每 100 公克 2 分；摔壞一件 −10 分、被撞掉一次 −3 分（也顯示在畫面左側的任務面板）') },
+        { type: 'cargo_names', message0: L('貨物名稱清單 %1'), args0: [{ type: 'field_dropdown', name: 'K', options: [[L('全部'), 'ALL'], [L('還沒送達'), 'LEFT'], [L('由重到輕'), 'HEAVY'], [L('由輕到重'), 'LIGHT'], [L('由近到遠'), 'NEAR']] }], output: 'Array', colour: C_CARGO, tooltip: L('取得貨物名稱的清單，可搭配「為清單中的每個項目」依序搬運') },
+        Object.assign({ type: 'cargo_settings', message0: L('🧲 載物設定 吸力上限 %1 公克 載重效果倍率 %2 易碎貨物最大落差 %3 公分'),
+            args0: [{ type: 'input_value', name: 'MAX', check: 'Number' }, { type: 'input_value', name: 'EFFECT', check: 'Number' }, { type: 'input_value', name: 'FRAGILE', check: 'Number' }],
+            inputsInline: true, tooltip: L('吸力上限：比它重的貨物吸不起來（預設 300 公克）。載重效果倍率：1＝照實際重量計算；2＝重量效果加倍，差異更明顯；0＝貨物沒有重量。易碎貨物最大落差：從比它高的地方掉下來就會摔壞（預設 30 公分）') }, S),
+        Object.assign({ type: 'cargo_panel', message0: L('📦 任務面板 %1'), args0: [{ type: 'field_dropdown', name: 'ON', options: [[L('顯示'), 'on'], [L('隱藏'), 'off']] }], tooltip: L('畫面左側的載物任務面板：送達、摔壞、撞掉、分數與吸盤狀態') }, S),
+        Object.assign({ type: 'cargo_clear', message0: L('📦 清除程式放置的貨物與目標區'), tooltip: L('移除程式放置的貨物與目標區（場景編輯器布置的不會移除）') }, S)
+    ]);
+}
 function defineGenerators() {
     const JS = javascript.javascriptGenerator, O = javascript.Order;
     const v = (b, n, d) => JS.valueToCode(b, n, O.NONE) || String(d);
@@ -4978,6 +5550,30 @@ function defineGenerators() {
     F.image_rotate = b => `await api.rotateImage(${tv(b, 'NAME', L("'圖片物件'"))}, ${q(b.getFieldValue('MODE'))}, ${v(b, 'YAW', 0)}, ${v(b, 'PITCH', 0)}, ${v(b, 'ROLL', 0)}, ${v(b, 'DUR', 0)}, ${q(b.getFieldValue('WAIT'))});\n`;
     F.image_spin = b => `api.spinImage(${tv(b, 'NAME', L("'圖片物件'"))}, ${v(b, 'YAW', 0)}, ${v(b, 'PITCH', 0)}, ${v(b, 'ROLL', 0)});\n`;
     F.image_info = b => [`api.imageInfo(${tv(b, 'NAME', "''")}, ${q(b.getFieldValue('K'))})`, O.FUNCTION_CALL];
+    // 載物任務
+    F.cargo_place = b => `api.cargoPlace(${tv(b, 'NAME', L("'貨物'"))}, ${v(b, 'SIZE', 10)}, ${v(b, 'MASS', 50)}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${q(b.getFieldValue('COLOR'))}, ${tv(b, 'TARGET', "''")}, ${q(b.getFieldValue('FRAGILE'))});\n`;
+    F.cargo_zone = b => `api.cargoZone(${tv(b, 'NAME', L("'目標區'"))}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'SIZE', 0.4)}, ${q(b.getFieldValue('COLOR'))});\n`;
+    F.cargo_magnet = b => `api.cargoMagnet(${q(b.getFieldValue('ON'))});\n`;
+    F.cargo_pick = () => 'await api.cargoPick();\n';
+    F.cargo_auto_pick = b => `await api.cargoAutoPick(${tv(b, 'NAME', "''")});\n`;
+    F.cargo_drop = b => `await api.cargoDrop(${v(b, 'GAP', 2)});\n`;
+    F.cargo_release = () => 'api.cargoRelease();\n';
+    F.cargo_info = b => [`api.cargoInfo(${tv(b, 'NAME', "''")}, ${q(b.getFieldValue('K'))})`, O.FUNCTION_CALL];
+    F.cargo_is = b => [`api.cargoIs(${tv(b, 'NAME', "''")}, ${q(b.getFieldValue('K'))})`, O.FUNCTION_CALL];
+    F.cargo_target = b => [`api.cargoTarget(${tv(b, 'NAME', "''")})`, O.FUNCTION_CALL];
+    F.cargo_held = () => ['api.cargoHeld()', O.FUNCTION_CALL];
+    F.cargo_state = b => [`api.cargoState(${q(b.getFieldValue('K'))})`, O.FUNCTION_CALL];
+    F.cargo_load = b => [`api.cargoLoad(${q(b.getFieldValue('K'))})`, O.FUNCTION_CALL];
+    F.cargo_gap = () => ['api.cargoGap()', O.FUNCTION_CALL];
+    F.cargo_offset = () => ['api.cargoOffset()', O.FUNCTION_CALL];
+    F.cargo_zone_info = b => [`api.zoneInfo(${tv(b, 'NAME', "''")}, ${q(b.getFieldValue('K'))})`, O.FUNCTION_CALL];
+    F.cargo_in_zone = b => [`api.cargoInZone(${tv(b, 'NAME', "''")}, ${tv(b, 'ZONE', "''")})`, O.FUNCTION_CALL];
+    F.cargo_count = b => [`api.cargoCount(${q(b.getFieldValue('K'))})`, O.FUNCTION_CALL];
+    F.cargo_score = () => ['api.cargoScore()', O.FUNCTION_CALL];
+    F.cargo_names = b => [`api.cargoNames(${q(b.getFieldValue('K'))})`, O.FUNCTION_CALL];
+    F.cargo_settings = b => `api.cargoSettings(${v(b, 'MAX', 300)}, ${v(b, 'EFFECT', 1)}, ${v(b, 'FRAGILE', 30)});\n`;
+    F.cargo_panel = b => `api.cargoPanel(${q(b.getFieldValue('ON'))});\n`;
+    F.cargo_clear = () => 'api.cargoClear();\n';
     F.image_remove = b => `api.removeImage(${tv(b, 'NAME', "''")});\n`;
     F.image_clear = () => 'api.clearImages();\n';
     F.coll_happened = () => ['api.collided()', O.FUNCTION_CALL];
@@ -5136,6 +5732,32 @@ const TOOLBOX = {
             { kind: 'block', type: 'image_clear' },
             { kind: 'block', type: 'wait_sec', inputs: { SEC: NUM(1) } },
             { kind: 'block', type: 'wait_until', inputs: { COND: { block: { type: 'logic_negate', inputs: { BOOL: { block: { type: 'image_info', fields: { K: 'MOVING' }, inputs: { NAME: TXT(L('圖片1')) } } } } } } } }
+        ] },
+        { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_CARGO}', categorystyle: 'drone_cargo_category', contents: [
+            { kind: 'block', type: 'cargo_place', fields: { COLOR: 'orange', FRAGILE: 'no' }, inputs: { NAME: TXT('A'), X: NUM(-0.75), Y: NUM(-1), Z: NUM(0), SIZE: NUM(10), MASS: NUM(50), TARGET: TXT('') } },
+            { kind: 'block', type: 'cargo_zone', fields: { COLOR: 'green' }, inputs: { NAME: TXT(L('終點')), X: NUM(0.75), Y: NUM(1.5), SIZE: NUM(0.4) } },
+            { kind: 'block', type: 'cargo_auto_pick', inputs: { NAME: TXT('A') } },
+            { kind: 'block', type: 'cargo_pick' },
+            { kind: 'block', type: 'cargo_drop', inputs: { GAP: NUM(2) } },
+            { kind: 'block', type: 'cargo_magnet', fields: { ON: 'on' } },
+            { kind: 'block', type: 'cargo_release' },
+            { kind: 'block', type: 'cargo_info', fields: { K: 'X' }, inputs: { NAME: TXT('A') } },
+            { kind: 'block', type: 'cargo_info', fields: { K: 'MASS' }, inputs: { NAME: TXT('A') } },
+            { kind: 'block', type: 'cargo_zone_info', fields: { K: 'X' }, inputs: { NAME: TXT(L('終點')) } },
+            { kind: 'block', type: 'cargo_is', fields: { K: 'DELIVERED' }, inputs: { NAME: TXT('A') } },
+            { kind: 'block', type: 'cargo_in_zone', inputs: { NAME: TXT('A'), ZONE: TXT(L('終點')) } },
+            { kind: 'block', type: 'cargo_target', inputs: { NAME: TXT('A') } },
+            { kind: 'block', type: 'cargo_state', fields: { K: 'HELD' } },
+            { kind: 'block', type: 'cargo_held' },
+            { kind: 'block', type: 'cargo_load', fields: { K: 'TOTAL' } },
+            { kind: 'block', type: 'cargo_gap' },
+            { kind: 'block', type: 'cargo_offset' },
+            { kind: 'block', type: 'cargo_names', fields: { K: 'HEAVY' } },
+            { kind: 'block', type: 'cargo_count', fields: { K: 'DELIVERED' } },
+            { kind: 'block', type: 'cargo_score' },
+            { kind: 'block', type: 'cargo_settings', inputs: { MAX: NUM(300), EFFECT: NUM(1), FRAGILE: NUM(30) } },
+            { kind: 'block', type: 'cargo_panel', fields: { ON: 'on' } },
+            { kind: 'block', type: 'cargo_clear' }
         ] },
         { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_COLL}', categorystyle: 'drone_coll_category', contents: [
             { kind: 'block', type: 'sensor_netdist', fields: { DIR: 'F', T: 'net' } },
@@ -6150,6 +6772,73 @@ const EXAMPLES = {
         ]);
         main.x = 24; main.y = 24;
         return { blocks: { languageVersion: 0, blocks: [main] } };
+    } },
+    cargoOne: { name: L('33. 載物任務：吸取貨物送到目標區'), prog: () => program([
+        B('set_start', {}, { X: 0, Y: -2, H: 0 }),
+        B('cargo_place', { COLOR: 'orange', FRAGILE: 'no' }, { NAME: 'A', X: -0.75, Y: -1, Z: 0, SIZE: 10, MASS: 50, TARGET: '' }),
+        B('cargo_zone', { COLOR: 'green' }, { NAME: L('終點'), X: 0.75, Y: 1.5, SIZE: 0.4 }),
+        B('drone_takeoff', {}, { H: 0.6 }),
+        // 飛到貨物正上方，再原地下降吸取（吸住後回到 0.6 公尺）
+        B('move_to_xy', {}, { X: B('cargo_info', { K: 'X' }, { NAME: 'A' }), Y: B('cargo_info', { K: 'Y' }, { NAME: 'A' }), SPEED: 0.5 }),
+        B('cargo_pick'),
+        B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: L('吸住了，總重量 '), ADD1: B('cargo_load', { K: 'TOTAL' }), ADD2: L(' 公克') }) }),
+        B('move_to_xy', {}, { X: B('cargo_zone_info', { K: 'X' }, { NAME: L('終點') }), Y: B('cargo_zone_info', { K: 'Y' }, { NAME: L('終點') }), SPEED: 0.5 }),
+        B('cargo_drop', {}, { GAP: 1 }),
+        B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: L('送達！任務分數 '), ADD1: B('cargo_score') }) }),
+        B('go_home', { MODE: 'land' }, { SPEED: 0.6 })
+    ]) },
+    cargoSort: { name: L('34. 依重量分類：重的送到重貨區、輕的送到輕貨區'), prog: () => {
+        const V = { c: 'v_cargo' };
+        const get = k => B('variables_get', { VAR: { id: V[k] } });
+        const IFELSE = (cond, yes, no) => B('controls_if', {}, { IF0: cond, DO0: yes, ELSE: no });
+        const p = program([
+            B('set_start', {}, { X: 0, Y: -2.2, H: 0 }),
+            // 載重比較重：換成無刷馬達（有刷馬達推力小，吸著 120 公克會很吃力）
+            B('drone_motor', { TYPE: 'brushless', GEAR: '0' }),
+            B('cargo_place', { COLOR: 'orange', FRAGILE: 'no' }, { NAME: 'A', X: -1, Y: -0.8, Z: 0, SIZE: 10, MASS: 40, TARGET: '' }),
+            B('cargo_place', { COLOR: 'red', FRAGILE: 'no' }, { NAME: 'B', X: 0, Y: -0.8, Z: 0, SIZE: 12, MASS: 120, TARGET: '' }),
+            B('cargo_place', { COLOR: 'yellow', FRAGILE: 'no' }, { NAME: 'C', X: 1, Y: -0.8, Z: 0, SIZE: 8, MASS: 30, TARGET: '' }),
+            B('cargo_zone', { COLOR: 'green' }, { NAME: L('輕貨區'), X: -0.8, Y: 1.8, SIZE: 0.5 }),
+            B('cargo_zone', { COLOR: 'blue' }, { NAME: L('重貨區'), X: 0.8, Y: 1.8, SIZE: 0.5 }),
+            B('drone_takeoff', {}, { H: 0.7 }),
+            B('controls_forEach', { VAR: { id: V.c } }, { LIST: B('cargo_names', { K: 'ALL' }), DO: [
+                B('cargo_auto_pick', {}, { NAME: get('c') }),
+                IFELSE(CMP('GTE', B('cargo_load', { K: 'PAYLOAD' }), 100),
+                    [B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: get('c'), ADD1: L(' 是重貨：'), ADD2: B('cargo_load', { K: 'PAYLOAD' }), ADD3: L(' 公克') }) }),
+                        B('move_to_xy', {}, { X: B('cargo_zone_info', { K: 'X' }, { NAME: L('重貨區') }), Y: B('cargo_zone_info', { K: 'Y' }, { NAME: L('重貨區') }), SPEED: 0.5 })],
+                    [B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: get('c'), ADD1: L(' 是輕貨：'), ADD2: B('cargo_load', { K: 'PAYLOAD' }), ADD3: L(' 公克') }) }),
+                        B('move_to_xy', {}, { X: B('cargo_zone_info', { K: 'X' }, { NAME: L('輕貨區') }), Y: B('cargo_zone_info', { K: 'Y' }, { NAME: L('輕貨區') }), SPEED: 0.5 })]),
+                B('cargo_drop', {}, { GAP: 1 })
+            ] }),
+            B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: L('分類完成，任務分數 '), ADD1: B('cargo_score') }) }),
+            B('go_home', { MODE: 'land' }, { SPEED: 0.6 })
+        ]);
+        p.variables = [{ name: L('貨物'), id: V.c }];
+        return p;
+    } },
+    cargoStack: { name: L('35. 疊塔：精準對位把三個貨物疊起來'), prog: () => {
+        const V = { c: 'v_cargo' };
+        const get = k => B('variables_get', { VAR: { id: V[k] } });
+        const p = program([
+            B('set_start', {}, { X: 0, Y: -2.2, H: 0 }),
+            B('cargo_place', { COLOR: 'red', FRAGILE: 'no' }, { NAME: L('第1層'), X: -1, Y: -1, Z: 0, SIZE: 14, MASS: 60, TARGET: L('塔') }),
+            B('cargo_place', { COLOR: 'yellow', FRAGILE: 'no' }, { NAME: L('第2層'), X: 0, Y: -1, Z: 0, SIZE: 12, MASS: 50, TARGET: L('塔') }),
+            B('cargo_place', { COLOR: 'blue', FRAGILE: 'yes' }, { NAME: L('第3層'), X: 1, Y: -1, Z: 0, SIZE: 10, MASS: 40, TARGET: L('塔') }),
+            B('cargo_zone', { COLOR: 'purple' }, { NAME: L('塔'), X: 0, Y: 1.5, SIZE: 0.3 }),
+            B('drone_takeoff', {}, { H: 0.8 }),
+            B('controls_forEach', { VAR: { id: V.c } }, { LIST: B('cargo_names', { K: 'ALL' }), DO: [
+                B('cargo_auto_pick', {}, { NAME: get('c') }),
+                B('move_to_xy', {}, { X: B('cargo_zone_info', { K: 'X' }, { NAME: L('塔') }), Y: B('cargo_zone_info', { K: 'Y' }, { NAME: L('塔') }), SPEED: 0.4 }),
+                // 放下前先停穩：貨物底部離下面那一層剩 1 公分才釋放（第 3 層是易碎貨物）
+                B('drone_hover', {}, { SEC: 0.5 }),
+                B('cargo_drop', {}, { GAP: 1 }),
+                B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: get('c'), ADD1: L(' 放好了，塔高 '), ADD2: B('cargo_info', { K: 'TOP' }, { NAME: get('c') }), ADD3: L(' 公尺') }) })
+            ] }),
+            B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: L('疊塔完成，送達 '), ADD1: B('cargo_count', { K: 'DELIVERED' }), ADD2: L(' 件，分數 '), ADD3: B('cargo_score') }) }),
+            B('go_home', { MODE: 'land' }, { SPEED: 0.6 })
+        ]);
+        p.variables = [{ name: L('貨物'), id: V.c }];
+        return p;
     } }
 };
 // text_join 的輸入數量要寫在 extraState（依 ADD0、ADD1… 的個數）
@@ -6176,13 +6865,13 @@ const STORE_KEY = 'droneSoccerBlockly.v1';
 // 工具箱分類名稱：連續工具箱用訊息代號對應分類與捲動位置
 const CATEGORY_MSG = {
     CAT_DRONE_FLY: L('起降與姿態'), CAT_DRONE_MOVE: LX('移動', 'Movement'), CAT_DRONE_STICK: L('搖桿'), CAT_DRONE_SENSE: L('感測'),
-    CAT_DRONE_YOLO: 'AI YOLO', CAT_DRONE_SSD: 'AI SSD', CAT_DRONE_TM: 'AI TM', CAT_DRONE_OBJECT: L('圖片物件'), CAT_DRONE_COLL: L('碰撞'), CAT_DRONE_SET: L('設定'), CAT_DRONE_KEY: L('鍵盤'), CAT_DRONE_BC: L('廣播'), CAT_DRONE_VOICE: L('語音'), CAT_DRONE_GEMINI: 'AI Gemini', CAT_DRONE_FLEET: L('群控'),
+    CAT_DRONE_YOLO: 'AI YOLO', CAT_DRONE_SSD: 'AI SSD', CAT_DRONE_TM: 'AI TM', CAT_DRONE_OBJECT: L('圖片物件'), CAT_DRONE_CARGO: L('載物'), CAT_DRONE_COLL: L('碰撞'), CAT_DRONE_SET: L('設定'), CAT_DRONE_KEY: L('鍵盤'), CAT_DRONE_BC: L('廣播'), CAT_DRONE_VOICE: L('語音'), CAT_DRONE_GEMINI: 'AI Gemini', CAT_DRONE_FLEET: L('群控'),
     CATLOGIC: L('邏輯'), CATLOOPS: L('迴圈'), CATMATH: L('數學'), CATTEXT: L('文字'), CATLISTS: L('清單'), CATVARIABLES: L('變數'), CATFUNCTIONS: L('函式'), CATAUTOCLOSE: L('自動關閉')
 };
 const CATEGORY_STYLES = {
     drone_fly_category: { colour: C_FLY }, drone_move_category: { colour: C_MOVE }, drone_stick_category: { colour: C_STICK },
     drone_sense_category: { colour: C_SENSE }, drone_yolo_category: { colour: C_YOLO }, drone_ssd_category: { colour: C_SSD }, drone_tm_category: { colour: C_AI },
-    drone_object_category: { colour: C_OBJ }, drone_coll_category: { colour: C_COLL }, drone_set_category: { colour: C_SET }, drone_fleet_category: { colour: C_FLEET }, drone_key_category: { colour: C_KEY }, drone_bc_category: { colour: C_BC }, drone_voice_category: { colour: C_VOICE }, drone_gemini_category: { colour: C_GEM },
+    drone_object_category: { colour: C_OBJ }, drone_cargo_category: { colour: C_CARGO }, drone_coll_category: { colour: C_COLL }, drone_set_category: { colour: C_SET }, drone_fleet_category: { colour: C_FLEET }, drone_key_category: { colour: C_KEY }, drone_bc_category: { colour: C_BC }, drone_voice_category: { colour: C_VOICE }, drone_gemini_category: { colour: C_GEM },
     element_category: { colour: '#94a3b8' }
 };
 function initBlockly() {
@@ -6197,6 +6886,7 @@ function initBlockly() {
     };
     defineBlocks();
     defineImageBlocks();
+    defineCargoBlocks();
     defineGenerators();
     const theme = Blockly.Theme.defineTheme('pinkDay', {
         base: Blockly.Themes.Classic,
@@ -6861,6 +7551,7 @@ async function runProgram() {
         log(LT`⌂ 從目前位置開始：(${f.x.toFixed(2)}, ${f.y.toFixed(2)})，航向 ${Math.round(Prog.home.h)}°`, 'dim');
     }
     await SceneItems.reset();   // 場景編輯器做的布置：物件回到原本的位置與角度
+    CARGO.resetRun();           // 載物任務：吸盤關閉、貨物狀態與計數歸零
     releaseKeys(); kbActive = false; FC.stickX = FC.stickY = FC.stickYaw = FC.stickZ = 0;   // 鍵盤鎖定
     setRunUI(true);
     TIMER.reset(); timerRender(true);   // 每次執行，計時器都從 00:00.00 待命開始
@@ -7929,7 +8620,13 @@ function showSystemNotification(text, force, opts) {
 // ============================================================
 const KEYS = {};
 const KB_MOVE = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 's', 'a', 'd', ' ', 'control'];
-const KB_LOCKED = KB_MOVE.concat(['t', 'l', 'r', 'b', 'g']);
+const KB_LOCKED = KB_MOVE.concat(['t', 'l', 'r', 'b', 'g', 'k']);
+// 手動切換主機的磁力吸盤（鍵盤 K、控制板 L1）
+function manualMagnet(src) {
+    const m = CARGO.mag(MASTER_DRONE), on = !(m.on || m.held);
+    CARGO.setMagnet(MASTER_DRONE, on);
+    log(on ? LT`${src}：磁力吸盤開啟` : LT`${src}：磁力吸盤關閉（釋放貨物）`, 'info');
+}
 let kbActive = false;
 const isTyping = t => t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 function setupKeyboard() {
@@ -7950,12 +8647,13 @@ function setupKeyboard() {
         if (!e.repeat && k === 'n') { try { VIEW.cycle(); } catch (err) { showSystemNotification(err.message); } return; }
         if (!e.repeat && (k === '1' || k === '2')) { saveSnapshot(k === '1' ? 'front' : 'down'); return; }
         if (!KB_LOCKED.includes(k)) return;
-        if (Prog.running && !((EVT.manual || MANUAL.open) && (KB_MOVE.includes(k) || k === 't' || k === 'l'))) { if (!e.repeat) showSystemNotification(EVT.manual ? L('手動飛行模式中，這個按鍵暫時不能用（按「停止」後可再使用）') : L('🔒 程式執行中，鍵盤飛行控制已鎖定（按「停止」後可再使用）')); return; }
+        if (Prog.running && !((EVT.manual || MANUAL.open) && (KB_MOVE.includes(k) || k === 't' || k === 'l' || k === 'k'))) { if (!e.repeat) showSystemNotification(EVT.manual ? L('手動飛行模式中，這個按鍵暫時不能用（按「停止」後可再使用）') : L('🔒 程式執行中，鍵盤飛行控制已鎖定（按「停止」後可再使用）')); return; }
         if (EVT.manual || MANUAL.open) Prog.cur = null;   // 手動操作不屬於任何腳本
-        if (MANUAL.open && !EVT.manual && Prog.running && (k === 't' || k === 'l')) { MANUAL.lastInput = Prog.simTime; MANUAL.begin(); }
+        if (MANUAL.open && !EVT.manual && Prog.running && (k === 't' || k === 'l' || k === 'k')) { MANUAL.lastInput = Prog.simTime; MANUAL.begin(); }
         if (KB_MOVE.includes(k)) { KEYS[k] = true; return; }
         if (e.repeat) return;
         if (k === 't') api.takeoff(1.5).catch(err => log('✖ ' + err.message, 'err'));
+        else if (k === 'k') manualMagnet('⌨ K');
         else if (k === 'l') api.land().catch(err => log('✖ ' + err.message, 'err'));
         else if (k === 'r') resetGame();
         else if (k === 'b') {
@@ -7981,28 +8679,40 @@ function releaseKeys() { Object.keys(KEYS).forEach(k => { KEYS[k] = false; }); }
 // ============================================================
 const SERIAL_BAUD_KEY = 'droneBlocklySerialBaud1';
 const SERIAL_TIMEOUT_MS = 500;   // 超過 0.5 秒沒收到資料：搖桿歸零（定高懸停）
-const SERIAL_LINE_RE = /^\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*(true|false|1|0)\s*)?(?:,\s*(true|false|1|0)\s*)?(?:,[^,\r\n]*)*$/i;   // 第 5、6 個值（可省略）＝R1 起飛、R2 降落：true／1＝按下，false／0＝放開；之後的欄位略過
+// 每行：LX,LY,RX,RY[,R1,R2[,L1,L2]]。前 4 個是 0～255 的整數；後面的按鈕欄位可省略（true／1＝按下，false／0＝放開）：
+//   R1＝起飛、R2＝降落、L1＝磁力吸盤開關、L2＝目前不使用（收下但不動作）；認不得的值、多出來的欄位都直接略過
+//   每行先去掉前後空白與 Serial.println 產生的 \r，所以 4、6、7、8 個欄位都能用，不會因為欄位數不同而出錯
+const SERIAL_NUM_RE = /^\d{1,3}$/, SERIAL_ON_RE = /^(true|1)$/i, SERIAL_OFF_RE = /^(false|0)$/i;
+function serialSplit(line) {
+    const f = String(line).trim().split(',').map(s => s.trim());
+    if (f.length < 4 || !f.slice(0, 4).every(s => SERIAL_NUM_RE.test(s))) return null;
+    const v = f.slice(0, 4).map(Number);
+    if (v.some(n => n > 255)) return null;
+    const b = [4, 5, 6, 7].map(i => i < f.length ? (SERIAL_ON_RE.test(f[i]) ? true : SERIAL_OFF_RE.test(f[i]) ? false : null) : null);
+    return { v, b };
+}
 const SERIAL_DZ = 0.05, SERIAL_EXPO = 0.3;
 const USB_CHIPS = { 0x10c4: 'CP210x', 0x1a86: 'CH340', 0x0403: 'FTDI', 0x303a: 'Espressif USB', 0x2341: 'Arduino' };
 const serialPad = {
     supported: typeof navigator !== 'undefined' && 'serial' in navigator,
     port: null, reader: null, loop: null, connecting: false, closing: false,
-    baud: 115200, label: '', raw: [127, 128, 127, 128], axes: [0, 0, 0, 0], btn: [false, false], hasBtn: false,
+    baud: 115200, label: '', raw: [127, 128, 127, 128], axes: [0, 0, 0, 0], btn: [false, false, false, false], hasBtn: false, hasL1: false, hasL2: false,
     lastAt: 0, rate: 0, rateAt: 0, rateCount: 0, badLines: 0, error: '', lockHintAt: 0
 };
 try { const b = parseInt(localStorage.getItem(SERIAL_BAUD_KEY), 10); if (b > 0) serialPad.baud = b; } catch (e) { }
 const ps2X = v => v >= 127 ? (v - 127) / 128 : (v - 127) / 127;
 const ps2Y = v => v >= 128 ? (v - 128) / 127 : (v - 128) / 128;
 function serialParseLine(line) {
-    const m = SERIAL_LINE_RE.exec(line);
-    if (!m) { if (line.trim()) serialPad.badLines++; return; }   // 開機訊息等雜訊直接略過
-    const v = [+m[1], +m[2], +m[3], +m[4]];
-    if (v.some(n => n > 255)) { serialPad.badLines++; return; }
+    const p = serialSplit(line);
+    if (!p) { if (String(line).trim()) serialPad.badLines++; return; }   // 開機訊息等雜訊直接略過
+    const v = p.v;
     serialPad.raw = v;
-    // R1／R2 按鈕（可省略）：從放開變成按下的那一刻觸發一次
-    const b1 = m[5] != null ? /^(true|1)$/i.test(m[5]) : null, b2 = m[6] != null ? /^(true|1)$/i.test(m[6]) : null;
+    // 按鈕（可省略）：從放開變成按下的那一刻觸發一次（手把程式用 Button() 或 ButtonPressed() 都可以）
+    const [b1, b2, b3, b4] = p.b;
     if (b1 !== null) { if (b1 && !serialPad.btn[0]) serialButton('takeoff'); serialPad.btn[0] = b1; serialPad.hasBtn = true; }
     if (b2 !== null) { if (b2 && !serialPad.btn[1]) serialButton('land'); serialPad.btn[1] = b2; serialPad.hasBtn = true; }
+    if (b3 !== null) { if (b3 && !serialPad.btn[2]) serialButton('magnet'); serialPad.btn[2] = b3; serialPad.hasL1 = true; }
+    if (b4 !== null) { serialPad.btn[3] = b4; serialPad.hasL2 = true; }   // L2：目前不使用，只在面板顯示狀態
     const a = serialPad.axes;
     a[0] = ps2X(v[0]); a[1] = ps2Y(v[1]); a[2] = ps2X(v[2]); a[3] = ps2Y(v[3]);
     const now = performance.now();
@@ -8124,7 +8834,7 @@ function updateSerialUI() {
     setText(st, serialStatusText());
     setClass(st, serialFresh() ? 'ok' : (serialPad.error || !serialPad.supported ? 'err' : ''));
     setText($('serialRaw'), serialPad.port && serialPad.lastAt
-        ? LT`左 ${serialPad.raw[0]},${serialPad.raw[1]}　右 ${serialPad.raw[2]},${serialPad.raw[3]}　約 ${Math.round(serialPad.rate)} 筆/秒` + (serialPad.hasBtn ? `　R1 ${serialPad.btn[0] ? '●' : '○'}　R2 ${serialPad.btn[1] ? '●' : '○'}` : '') + (serialPad.badLines ? LT`　略過 ${serialPad.badLines} 行` : '') : '');
+        ? LT`左 ${serialPad.raw[0]},${serialPad.raw[1]}　右 ${serialPad.raw[2]},${serialPad.raw[3]}　約 ${Math.round(serialPad.rate)} 筆/秒` + (serialPad.hasBtn ? `　R1 ${serialPad.btn[0] ? '●' : '○'}　R2 ${serialPad.btn[1] ? '●' : '○'}` : '') + (serialPad.hasL1 ? `　L1 ${serialPad.btn[2] ? '●' : '○'}` : '') + (serialPad.hasL2 ? `　L2 ${serialPad.btn[3] ? '●' : '○'}` : '') + (serialPad.badLines ? LT`　略過 ${serialPad.badLines} 行` : '') : '');
     $('btnSerial').classList.toggle('on', serialFresh());
     const ss = $('serialState');
     setText(ss, L('🎮 控制板：') + (serialFresh() ? (Prog.running && !EVT.manual && !MANUAL.open ? L('已鎖定（程式執行中）') : L('可用')) : open ? L('等待資料') : L('未連接')));
@@ -8150,6 +8860,7 @@ function serialButton(kind) {
     }
     if (EVT.manual || MANUAL.open) Prog.cur = null;
     if (MANUAL.open && !EVT.manual && Prog.running) { MANUAL.lastInput = Prog.simTime; MANUAL.begin(); }
+    if (kind === 'magnet') { manualMagnet(L('🎮 控制板 L1')); return; }
     log(kind === 'takeoff' ? L('🎮 控制板 R1：起飛') : L('🎮 控制板 R2：降落'), 'info');
     if (kind === 'takeoff') api.takeoff(1.5).catch(err => log('✖ ' + err.message, 'err'));
     else api.land().catch(err => log('✖ ' + err.message, 'err'));
