@@ -30,6 +30,8 @@ Blockly/
 │   ├── three/                  three.min.js、OrbitControls.js、BufferGeometryUtils.js（r128）
 │   ├── tfjs/                   tf-4.20.0.min.js（AI 積木用）
 │   ├── cocossd/                coco-ssd-2.1.0.min.js＋model/cocossd_model.js（AI SSD 物件偵測）
+│   ├── jsqr/                   jsQR.js 1.4.0（QR Code 偵測，Apache-2.0）
+│   ├── qrcode/                 qrcode.js（qrcode-generator 1.4.4，產生 QR Code，MIT）
 │   ├── tmpose/                 teachablemachine-pose-0.8.6.min.js（Teachable Machine 姿態分類）
 │   └── blockly/                Blockly 12.3.1（Apache-2.0 授權），msg/zh-hant.js 與 msg/en.js
 ├── plugin/ContinuousToolbox/   連續工具箱外掛（法蘭斯 開發，需 Blockly 12.3.1）
@@ -113,7 +115,8 @@ tools/i18n/                     多語系建置工具（執行網頁不需要）
 | TensorFlow.js 4.20.0（AI 積木第一次使用時才載入） | `lib/tfjs/tf-4.20.0.min.js` | jsDelivr |
 | COCO-SSD 2.1.0 函式庫與模型（AI SSD 積木第一次使用時才載入，Apache-2.0） | `lib/cocossd/coco-ssd-2.1.0.min.js`、`lib/cocossd/model/cocossd_model.js`（約 24 MB，模型權重內嵌在 js 檔，file:// 也能讀） | https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.1.0 |
 | Teachable Machine 姿態函式庫 tmPose 0.8.6（載入姿態模型時才載入，內含自己的 TensorFlow.js 1.3.1，Apache-2.0） | `lib/tmpose/teachablemachine-pose-0.8.6.min.js` | https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js |
-| qrcode-generator 1.4.4（FPV 分享碼的 QR Code，Kazuhiko Arase，MIT） | `lib/qrcode/qrcode.js` | 無（讀不到時只是不顯示 QR Code，分享碼與連結照常可用） |
+| qrcode-generator 1.4.4（FPV 分享碼的 QR Code、積木平台的 QR Code 物件，Kazuhiko Arase，MIT） | `lib/qrcode/qrcode.js` | FPV：無（讀不到時只是不顯示 QR Code，分享碼與連結照常可用）；積木平台：https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js |
+| jsQR 1.4.0（QR Code 偵測積木第一次使用時才載入，Apache-2.0） | `lib/jsqr/jsQR.js` | https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js |
 
 YOLO 與 Teachable Machine 模型一律從遠端網址載入（姿態模型載入時，tmPose 還會從 Google 下載它需要的 PoseNet 權重），所以 AI 積木載入模型時仍需要網路；其他功能（飛行、感測、碰撞、圖片物件、存檔／開啟）都可完全離線使用。
 
@@ -236,6 +239,26 @@ YOLO 在瀏覽器裡推論較慢，所以另外提供一套速度較快的 **AI 
 
 偵測時會記下機身姿態；之後機身轉動超過 3° 或移動超過 0.12 m，鏡頭畫面上的 YOLO／SSD 方框與 TM 姿態骨架就自動隱藏，不會殘留疊在新畫面上（門檻在 `DET_HIDE`）。偵測結果資料仍保留，積木照樣可讀，直到下一次偵測或執行「清除偵測結果」。內建 YOLO 範例 9、10、11 採用「偵測 → 懸停 1 秒 → 清除 → 旋轉」流程；偵測人物的範例（9、10、11、16、20、22）都在場內放好人物圖片。
 - 程式結束時，SSD 的結果與框會和 YOLO 一起清除。
+
+## QR Code（偵測與任務指引）
+
+「QR Code」分類（排在 AI SSD 之後，石板灰）：用 jsQR 偵測前鏡頭、下鏡頭畫面中的 QR Code，不需要 TensorFlow 與模型，離線也能用；QR 內容可以當作任務指引。
+
+| 積木 | 說明 |
+|---|---|
+| 🔳 放置 QR Code 物件（名稱、內容、位置、離地高度、邊長、正面朝向、直立／平放、碰撞） | 把文字做成 QR（白底黑格含白邊，不受燈光陰影影響，支援中文）。直立＝看板，給前鏡頭讀，離地高度是 QR 下緣；平放＝貼在地面給下鏡頭讀，QR 上方朝「正面朝向」，不碰撞。內容最多 300 字。名稱和圖片物件共用 |
+| 🔳 用 QR 偵測（哪一台的）[前／下鏡頭] 畫面 | 擷取 640×480 畫面，最多找出 8 個，依大小排列（第 1 個＝最大，通常最近）。鏡頭畫面上畫綠框，紅點是 QR 左上角 |
+| 偵測到 QR Code ＿ 的數目／有偵測到 QR Code ＿ ？ | 內容留空＝全部；填文字＝內容完全相同的才算 |
+| 第 N 個 QR Code 的 [內容／中心 X／中心 Y／偏離畫面中央 X／Y／寬度／高度／左上角 X／Y／旋轉角度／面積佔畫面 %] | 座標以 640×480 為準；找不到時 -1、內容空白。下鏡頭看平放的 QR：無人機航向＋旋轉角度＝QR 上方朝向 |
+| QR 內容 ＿ 中 ＿ 的值 | 任務指引格式「鍵=值;鍵=值」（分號或換行分隔，鍵不分大小寫）或 JSON；數字自動轉成數值，找不到是空白 |
+| 地面區域 ＿ 中心的 [X／Y] | A1～F12 格子中心的場地座標（例如 C5＝(-0.25, -0.75)），可接 QR 讀到的格子名稱；名稱不對時 -99 |
+| QR 全部偵測內容（文字）／清除 QR 偵測結果 | |
+
+- 實測可讀範圍（邊長 0.4 公尺）：前鏡頭約 0.5～1.6 公尺、斜看約 55° 以內；下鏡頭在離地約 0.5～1.5 公尺。邊長 0.5 公尺時前鏡頭約 2 公尺。字越少方塊越大、越容易讀（「放置」時記錄區會顯示每格幾公分，太小會提醒）。
+- 同一個畫面有好幾個 QR 時：先整張解，解到一個就把那一塊塗白再解；再把畫面分成 5 個重疊區塊各解一次，避免定位方塊配錯。
+- 「AI 模型」面板有「QR 試偵測前鏡頭／下鏡頭」。場景編輯器也能加入 🔳 QR Code（內容、直立／平放）。程式結束時清除 QR 結果與綠框。
+- 範例 36「QR 尋寶」（下鏡頭讀地面 QR 的 NEXT 格子，一站一站飛到 END）、37「QR 看板」（前鏡頭邊靠近邊讀，依 MOVE／DIST 閃過看板）、38「QR 派單」（派單 QR「A=藍區;B=紅區」決定每件貨物送到哪個目標區）。
+- 函式庫：jsQR 1.4.0（Apache-2.0）`lib/jsqr/jsQR.js`，產生 QR 用 `lib/qrcode/qrcode.js`；讀不到本機檔時改從 jsDelivr 載入。
 
 ## Teachable Machine 圖像／姿態模型
 

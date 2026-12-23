@@ -30,6 +30,8 @@ Blockly/
 │   ├── three/                  three.min.js, OrbitControls.js, BufferGeometryUtils.js (r128)
 │   ├── tfjs/                   tf-4.20.0.min.js (for AI blocks)
 │   ├── cocossd/                coco-ssd-2.1.0.min.js + model/cocossd_model.js (AI SSD object detection)
+│   ├── jsqr/                   jsQR.js 1.4.0 (QR Code detection, Apache-2.0)
+│   ├── qrcode/                 qrcode.js (qrcode-generator 1.4.4, generates QR Codes, MIT)
 │   ├── tmpose/                 teachablemachine-pose-0.8.6.min.js (Teachable Machine pose classification)
 │   └── blockly/                Blockly 12.3.1 (Apache-2.0), msg/zh-hant.js and msg/en.js
 ├── plugin/ContinuousToolbox/   Continuous toolbox plugin (by Frans, needs Blockly 12.3.1)
@@ -113,7 +115,8 @@ All libraries ship in the folder, so you can double-click the page and run offli
 | TensorFlow.js 4.20.0 (loaded the first time an AI block is used) | `lib/tfjs/tf-4.20.0.min.js` | jsDelivr |
 | COCO-SSD 2.1.0 library and model (loaded the first time an AI SSD block is used, Apache-2.0) | `lib/cocossd/coco-ssd-2.1.0.min.js`, `lib/cocossd/model/cocossd_model.js` (about 24 MB, weights embedded in the js file, readable even via file://) | https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.1.0 |
 | Teachable Machine pose library tmPose 0.8.6 (loaded with a pose model, includes its own TensorFlow.js 1.3.1, Apache-2.0) | `lib/tmpose/teachablemachine-pose-0.8.6.min.js` | https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js |
-| qrcode-generator 1.4.4 (QR code for FPV share codes, Kazuhiko Arase, MIT) | `lib/qrcode/qrcode.js` | none (if it can't be read, only the QR code is missing; share codes and links still work) |
+| qrcode-generator 1.4.4 (QR code for FPV share codes and QR Code objects on the block platform, Kazuhiko Arase, MIT) | `lib/qrcode/qrcode.js` | FPV: none (if it can't be read, only the QR code is missing; share codes and links still work); block platform: https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js |
+| jsQR 1.4.0 (loaded the first time a QR Code detection block is used, Apache-2.0) | `lib/jsqr/jsQR.js` | https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js |
 
 YOLO and Teachable Machine models are always loaded from remote URLs (pose models also make tmPose download the PoseNet weights it needs from Google), so loading a model with AI blocks still needs internet; everything else (flight, sensing, collisions, image objects, save/open) works completely offline. Speech recognition and Gemini also need internet.
 
@@ -235,6 +238,26 @@ When a program ends:
 
 The drone's attitude is recorded at detection time; once the drone turns more than 3° or moves more than 0.12 m, YOLO / SSD boxes and TM pose skeletons on the camera feed are hidden automatically so they don't overlap the new image (thresholds in `DET_HIDE`). The detection data is kept and the blocks can still read it until the next detection or "Clear detection results". The built-in YOLO examples 9, 10 and 11 use a "detect → hover 1 s → clear → rotate" flow; the person detection examples (9, 10, 11, 16, 20, 22) all place a person image in the field.
 - When a program ends, SSD results and boxes are cleared together with YOLO's.
+
+## QR Code (detection and mission guidance)
+
+The "QR Code" category (after AI SSD, slate gray) uses jsQR to find QR Codes in the front or down camera image. It needs no TensorFlow or model and works offline. The QR content can carry mission guidance.
+
+| Block | Description |
+|---|---|
+| 🔳 place QR Code object (name, content, position, height, side, front heading, standing / flat, collision) | Turns text into a QR Code (black on white with a quiet zone, not affected by lights or shadows, Chinese supported). Standing = a sign for the front camera; the height is the bottom edge. Flat = stuck on the floor for the down camera; the top of the QR points toward the front heading and it does not collide. Up to 300 characters. Names are shared with image objects |
+| 🔳 detect QR in (which drone's) [front / down camera] image | Captures a 640×480 image and finds up to 8 codes, ordered by size (#1 = biggest, usually the closest). Codes get a green outline on the camera view; the red dot is the top-left corner |
+| number of QR Codes _ detected / QR Code _ detected? | Empty content = all; text = only codes with exactly that content |
+| QR Code #N [content / center X / center Y / offset from image center X / Y / width / height / top-left X / Y / rotation angle / area % of image] | Coordinates in the 640×480 image; -1 and empty content when missing. For a flat QR seen by the down camera: drone heading + rotation angle = the heading the top of the QR points to |
+| value of _ in QR content _ | Guidance format "key=value;key=value" (semicolons or new lines, keys not case sensitive) or JSON; numbers come back as numbers, missing keys as empty text |
+| center [X / Y] of floor cell _ | Field coordinates of the center of cell A1–F12 (e.g. C5 = (-0.25, -0.75)); plug in a cell name read from a QR. -99 for an invalid name |
+| all detected QR content (text) / clear QR detection results | |
+
+- Measured reading range (0.4 m side): front camera about 0.5–1.6 m and up to about 55° off-axis; down camera about 0.5–1.5 m above the floor. A 0.5 m code reads from about 2 m. Fewer characters means bigger modules that are easier to read (placing a code logs the module size and warns when it is too small).
+- Several codes in one image: the whole image is decoded first, and each code found is painted white before trying again; then 5 overlapping tiles are decoded, so mismatched finder patterns do not hide codes.
+- The "AI models" panel has "QR test front / down camera". The scene editor can add 🔳 QR Code items too (content, standing / flat). QR results and outlines are cleared when a program ends.
+- Examples 36 "QR treasure hunt" (the down camera reads the NEXT cell on floor codes, stop by stop until END), 37 "QR signs" (the front camera reads while approaching and dodges signs by MOVE / DIST), 38 "QR delivery order" (the order code "A=Blue zone;B=Red zone" decides where each package goes).
+- Libraries: jsQR 1.4.0 (Apache-2.0) `lib/jsqr/jsQR.js`; codes are generated with `lib/qrcode/qrcode.js`. Both fall back to jsDelivr if the local file cannot be read.
 
 ## Teachable Machine image / pose models
 
