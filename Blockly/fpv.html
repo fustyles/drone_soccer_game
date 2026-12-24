@@ -85,6 +85,14 @@
         .dlg h3 { margin: 0 0 8px; color: #9d174d; font-size: 15px; display: flex; align-items: center; }
         .dlg h3 .x { margin-left: auto; }
         .dlg .prow label { width: 150px; }
+        #runs .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: middle; margin-left: 3px; }
+        .btn.mini { padding: 1px 6px; font-size: 12px; }
+        #replayBar { left: 50%; bottom: 10px; transform: translateX(-50%); width: min(640px, 96%); padding: 8px 12px; z-index: 24; }
+        #replayBar .rpTop, #replayBar .rpRow { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+        #replayBar input[type=range] { flex: 1; accent-color: #db2777; }
+        #replayBar .rpT { width: 112px; font: 12px monospace; text-align: right; }
+        #replayBar .rpL { width: 40px; font-size: 12px; color: #9d174d; font-weight: 700; }
+        #replayBar .grow { flex: 1; }
         #runs { width: 100%; border-collapse: collapse; font-size: 12px; margin: 6px 0; }
         #runs th, #runs td { border-bottom: 1px solid #fce7f3; padding: 3px 5px; text-align: left; white-space: nowrap; }
         #runs tr.sel td { background: #fdf2f8; }
@@ -144,7 +152,8 @@
         <button id="btnPreview" class="btn" title="競賽路線預覽：起飛 → 各號門 → 降落（P）">🗺 路線</button>
         <span class="grow"></span>
         <input id="playerName" class="txt" type="text" maxlength="16" placeholder="玩家名稱" title="玩家名稱（記在排行榜上）" style="width:104px">
-        <button id="btnBoard" class="btn" title="這個場景的排行榜（前 10 名）與幽靈機">🏆 排行榜</button>
+        <button id="btnBoard" class="btn" title="這個場景的排行榜（前 10 名）">🏆 排行榜</button>
+        <button id="btnPace" class="btn" title="伴飛：最佳紀錄軌跡（H）、參考最佳軌跡（J）、AI 實機伴飛（I）">🧭 伴飛</button>
         <button id="btnSettings" class="btn" title="限高、限遠、地面與鏡頭設定">⚙ 設定</button>
         <button id="btnSerial" class="btn" title="連接 PS2 控制板（Web Serial）">🎮 控制板</button>
         <button id="btnTrace" class="btn" title="飛行軌跡紀錄（可匯出 CSV）">〰 軌跡</button>
@@ -169,7 +178,8 @@
             <div><span>T</span> 起飛　<span>L</span> 降落　<span>R</span> 回到起飛地標</div>
             <div><span>B</span> 有刷／無刷　<span>G</span> 速度檔位　<span>C</span> 切換視角</div>
             <div><span>V</span> 鏡頭小畫面（前／下）　<span>M</span> 音效</div>
-            <div><span>H</span> 幽靈機　<span>N</span> 小地圖　<span>P</span> 路線預覽</div>
+            <div><span>H</span> 最佳軌跡　<span>J</span> 參考軌跡　<span>I</span> AI 伴飛</div>
+            <div><span>N</span> 小地圖　<span>P</span> 路線預覽</div>
             <div><span>K</span> 磁力吸盤（載物）</div>
         </div>
         <div id="camLabel" class="hud"></div>
@@ -213,8 +223,9 @@
         <div id="tracePanel" class="panel dlg" hidden>
             <h3>〰 飛行軌跡紀錄<button class="btn x" data-close="tracePanel">✕</button></h3>
             <div class="muted">每次「起飛到降落」記錄一筆（每秒 20 筆資料）：位置、高度、離地高度、航向、速度、姿態、油門、搖桿、事件（起飛、通過關卡、碰撞、電子圍籬、降落）。</div>
-            <table id="runs"><thead><tr><th>#</th><th>玩家</th><th>場景</th><th>時間</th><th>關卡</th><th>碰撞</th><th>結果</th></tr></thead><tbody></tbody></table>
-            <div class="prow"><label>顯示軌跡線</label><input id="traceShow" type="checkbox"><span class="muted">顏色：藍＝慢、紅＝快</span></div>
+            <table id="runs"><thead><tr><th>顯示</th><th>#</th><th>玩家</th><th>場景</th><th>時間</th><th>關卡</th><th>碰撞</th><th>結果</th><th>重播</th></tr></thead><tbody></tbody></table>
+            <div class="pbtns"><button id="traceAll" class="btn">全部顯示</button><button id="traceNone" class="btn">全部取消</button><button id="traceFrame" class="btn">鏡頭對準軌跡</button></div>
+            <div class="muted">勾選要顯示的軌跡（可同時顯示多條，每條一種顏色）；只勾一條時用速度著色（藍＝慢、紅＝快）。按 ▶ 重播那一次飛行：可用拉霸選起點與終點、播放／暫停、調整速度。</div>
             <div class="pbtns"><button id="traceCsv" class="btn pri">匯出選取的 CSV</button><button id="traceCsvAll" class="btn">匯出全部 CSV</button><button id="traceClear" class="btn">清除紀錄</button></div>
         </div>
 
@@ -222,8 +233,29 @@
             <h3>🏆 排行榜：<span id="boardCourse" style="margin-left:4px"></span><button class="btn x" data-close="boardPanel">✕</button></h3>
             <div class="muted">每個場景各自保留前 10 名（存在這台電腦的瀏覽器）。成績＝飛行時間＋罰秒；場景改過就是新的排行榜。</div>
             <table id="boardTable"><thead><tr><th>名次</th><th>玩家</th><th>成績</th><th>飛行時間</th><th>罰秒</th><th>日期</th></tr></thead><tbody></tbody></table>
-            <div class="prow"><label>幽靈機（H）</label><input id="ghostOn" type="checkbox"><span class="muted">起飛後重播第 1 名的飛行（半透明藍色無人機）</span></div>
             <div class="pbtns"><button id="boardCsv" class="btn pri">匯出排行榜 CSV</button><button id="boardClear" class="btn">清除這個場景的排行榜</button></div>
+        </div>
+
+        <div id="pacePanel" class="panel dlg" hidden>
+            <h3>🧭 伴飛<button class="btn x" data-close="pacePanel">✕</button></h3>
+            <div class="prow"><label>最佳紀錄軌跡（H）</label><input id="ghostOn" type="checkbox"><span class="muted">飛行時顯示排行榜第 1 名的完整軌跡（青色虛線）</span></div>
+            <div class="prow"><label>參考最佳軌跡（J）</label><input id="planOn" type="checkbox"><span class="muted">依關卡自動產生的平順路線（金色虛線，紅色＝太靠近障礙物）</span></div>
+            <div id="planInfo" class="muted" style="margin:-2px 0 6px 156px"></div>
+            <div class="prow"><label>AI 實機伴飛（I）</label><input id="aiOn" type="checkbox"><span class="muted">起飛時 AI 無人機（橘色）一起出發，用相同的飛行模型照參考軌跡飛</span></div>
+            <div class="prow"><label>AI 程度</label><select id="aiLevel" class="sel"><option value="safe">保守</option><option value="std">標準</option><option value="max">極限</option></select></div>
+            <div id="aiInfo" class="muted" style="margin:-2px 0 6px 156px"></div>
+            <div class="pbtns"><button id="aiDemo" class="btn pri">🤖 AI 單獨示範</button></div>
+            <div class="muted">AI 的成績不列入排行榜，但會留下軌跡紀錄，可以在「〰 軌跡」重播、和自己的軌跡一起比較。預估時間不含起飛與降落。</div>
+        </div>
+
+        <div id="replayBar" class="panel" hidden>
+            <div class="rpTop"><b id="rpTitle"></b><span class="grow"></span><label class="muted"><input id="rpFollow" type="checkbox" checked>鏡頭跟隨</label>
+                <select id="rpSpeed" class="sel" title="重播速度"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+                <button id="rpClose" class="btn x" title="結束重播">✕</button></div>
+            <div class="rpRow"><button id="rpPlay" class="btn pri" title="播放／暫停（空白鍵）">▶</button><input id="rpPos" type="range" min="0" max="100" value="0"><span id="rpTime" class="rpT"></span></div>
+            <div class="rpRow"><span class="rpL">起點</span><input id="rpFrom" type="range" min="0" max="100" value="0"><span id="rpFromT" class="rpT"></span></div>
+            <div class="rpRow"><span class="rpL">終點</span><input id="rpTo" type="range" min="0" max="100" value="100"><span id="rpToT" class="rpT"></span></div>
+            <div id="rpInfo" class="muted"></div>
         </div>
 
         <div id="sharePanel" class="panel dlg" hidden>
@@ -278,7 +310,8 @@
                 <li><b>分段計時</b>：每通過一道門記一次時間，並和排行榜第 1 名比較（綠色 −＝比較快、紅色 ＋＝比較慢）。</li>
                 <li><b>罰秒</b>：成績＝飛行時間＋罰秒（碰撞、門的順序錯、碰到限高或限遠），秒數在 ⚙ 設定調整，跟著場景存檔。</li>
                 <li><b>排行榜</b>：在上方輸入玩家名稱，完賽就會記錄；每個場景保留前 10 名，可匯出 CSV。</li>
-                <li><b>幽靈機</b>：起飛後會出現半透明的藍色無人機，重播第 1 名的飛行（<kbd>H</kbd> 開關）。</li>
+                <li><b>伴飛</b>（🧭 按鈕）：<kbd>H</kbd> 飛行時顯示排行榜第 1 名的完整軌跡；<kbd>J</kbd> 顯示依關卡自動產生的參考最佳軌跡與預估時間；<kbd>I</kbd> 讓 AI 無人機用相同的飛行模型一起飛（保守／標準／極限），也可以只看 AI 示範。</li>
+                <li><b>軌跡比較與重播</b>（〰）：勾選多條軌跡同時顯示；按 ▶ 重播某一次飛行，拉霸可選起點與終點、播放／暫停（空白鍵）、調整速度。</li>
                 <li><b>載物任務</b>：物件庫「載物任務」可放貨物與目標區。飛到貨物上（直接停在箱子上最容易）按 <kbd>K</kbd> 開啟磁力吸盤，對準中心就會吸住；飛到目標區再按 <kbd>K</kbd> 放下。載重會讓起飛、爬升、煞車變慢；易碎貨物從高處落下會摔壞，撞到東西太用力貨物會掉。有貨物的場景要全部送達才算完賽；停在貨物上不算降落。</li>
                 <li><b>AprilTag</b>：物件庫「AprilTag」可放平放的 tag（給下鏡頭）或直立看板（給前鏡頭），ID 0～586。飛行時會自動偵測鏡頭畫面，小畫面上用橘框標出 tag，計時面板顯示 tag 在前方、右方幾公分與要轉幾度；tag 靠近關卡門時標出門號。把平放的 tag 放在降落地標上，降落時會結算「偏離 tag 中心幾公分」，可在設定裡指定每 10 公分罰幾秒（內建場景「精準降落（AprilTag）」）。</li>
                 <li><b>分享碼</b>：「🔗 分享」把場景變成一串文字、連結或 QR Code；別人貼上分享碼或打開連結就能載入同一個場景。</li>
@@ -856,7 +889,9 @@ function canvasTex(w, h, draw) {
 function labelSprite(text, opts) {
     opts = opts || {};
     const tex = canvasTex(256, 128, (g, w, h) => {
-        g.font = `900 ${opts.font || 64}px Arial, "Microsoft JhengHei", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        let f = opts.font || 64; const fnt = () => { g.font = `900 ${f}px Arial, "Microsoft JhengHei", sans-serif`; }; fnt();
+        while (g.measureText(text).width > w - 16 && f > 20) { f -= 4; fnt(); }   // 字太長就縮小，不要被切掉
+        g.textAlign = 'center'; g.textBaseline = 'middle';
         g.lineWidth = 12; g.strokeStyle = opts.stroke || 'rgba(15,23,42,.85)'; g.strokeText(text, w / 2, h / 2);
         g.fillStyle = '#ffffff'; g.fillText(text, w / 2, h / 2);
     });
@@ -2178,7 +2213,10 @@ function prepareColliders() {
     objs.forEach(o => { if (o.prims.length) worldCols.push(o); });
 }
 const _v = new THREE.Vector3();
-function physicsStep(dt) {
+function physicsStep(dt) { bodyStep(drone, dt, true); }
+// 一架無人機前進一個物理子步（玩家與 AI 伴飛機共用同一套公式）；AI 機回傳這一步碰到的東西
+function bodyStep(e, dt, player) {
+    const drone = e;
     const c = drone.constants;
     const a = MOTOR.attAlpha(dt);
     drone.currentPitch += (clamp(drone.input.pitch, -1, 1) * c.maxTilt - drone.currentPitch) * a;
@@ -2205,7 +2243,7 @@ function physicsStep(dt) {
 
     const touch = {}; let support = false, onCargo = false;
     // 地面（含山丘）；吸著貨物時，貨物底部先碰到地面或下面的東西
-    const gy = groundW(p.x, p.z), hf = CG.magnet.held ? CG.heldFloor() : null, fl = hf !== null ? Math.max(gy + DRONE_R, hf) : gy + DRONE_R;
+    const gy = groundW(p.x, p.z), hf = player && CG.magnet.held ? CG.heldFloor() : null, fl = hf !== null ? Math.max(gy + DRONE_R, hf) : gy + DRONE_R;
     if (p.y < fl) {
         const n = groundNormalW(p.x, p.z), vn = v.x * n.x + v.y * n.y + v.z * n.z;
         touch.floor = -vn;
@@ -2248,6 +2286,7 @@ function physicsStep(dt) {
         }
     }
     drone.support = support; drone.onCargo = onCargo;
+    if (!player) return touch;
     collisionStep(touch);
     CG.droneStep(dt);
 }
@@ -2319,7 +2358,7 @@ function startRun() {
     RUN.phase = 'air'; RUN.t0 = RUN.simTime; RUN.elapsed = 0; RUN.groundT = 0;
     RUN.nextGate = 1; RUN.passed = []; RUN.wrong = 0; RUN.fence = 0; RUN.collisions0 = COLL.count; RUN.lastRes = null;
     CG.reset();   // 載物：貨物回到原位、吸盤關閉
-    SPLIT.start(); GHOST.begin();
+    SPLIT.start(); GHOST.begin(); REPLAY.close(); AIP.raceStart();
     gatePrev.clear();
     RUN.cur = TRACE.begin();
     RUN.event('takeoff', '');
@@ -2345,9 +2384,9 @@ function endRun(aborted) {
     res.finished = !aborted && onPad && inOrder === total && cg.delivered === cg.total;   // 有貨物的場景：全部送達才算完賽
     res.fence = RUN.fence; res.pen = penaltyOf(res); res.score = r2(res.time + res.pen);
     res.splits = SPLIT.times.slice(); res.ref = SPLIT.ref;
-    // 完賽才上排行榜；拿到第 1 名就把這次的飛行存成幽靈機
+    // 完賽才上排行榜；拿到第 1 名就把這次的飛行存成最佳紀錄軌跡
     if (res.finished) { const b = BOARD.add(res, res.splits); res.rank = b.rank; res.count = b.count; if (b.rank === 1) GHOST.store(RUN.cur, res); }
-    RUN.lastRes = res; GHOST.hide();
+    RUN.lastRes = res;
     RUN.event(aborted ? 'reset' : res.failed ? 'fail' : 'landing', aborted ? '' : onPad ? L('降落地標') : inPond ? L('水池') : L('不在降落地標上'));
     if (res.failed) SOUND.thud();
     TRACE.end(res);
@@ -2399,21 +2438,23 @@ function showResult(res) {
 }
 // 關卡門：中心從門的一側穿到另一側，且穿越點在開口內
 const gatePrev = new Map();
+// 這一步有沒有從門的一側穿到另一側、而且穿越點在開口內（prevMap 記每道門上一步的位置）
+function gateCrossed(o, p, prevMap) {
+    const gp = o.group.position, ct = Math.cos(-o.theta), st = Math.sin(-o.theta);
+    const wx = p.x - gp.x, wy = p.y - gp.y, wz = p.z - gp.z;
+    const lx = wx * ct + wz * st, ly = wy, lz = -wx * st + wz * ct;
+    const prev = prevMap.get(o.it.id); prevMap.set(o.it.id, [lx, ly, lz]);
+    if (!prev || (prev[2] > 0) === (lz > 0) || Math.abs(lz - prev[2]) > 1) return false;
+    const t = prev[2] / (prev[2] - lz), x = prev[0] + (lx - prev[0]) * t, y = prev[1] + (ly - prev[1]) * t, z = o.zone;
+    if (z.shape === 'rect') return Math.abs(x) <= z.w / 2 && y >= z.y0 && y <= z.y0 + z.h;
+    if (z.shape === 'circle') return Math.hypot(x, y - z.cy) <= z.r;
+    return y >= 0 && (x * x) / (z.a * z.a) + (y * y) / (z.b * z.b) <= 1;
+}
 function gateStep() {
     const p = drone.position;
     objs.forEach(o => {
         if (!o.zone || !isGate(o.it)) return;
-        const gp = o.group.position, ct = Math.cos(-o.theta), st = Math.sin(-o.theta);
-        const wx = p.x - gp.x, wy = p.y - gp.y, wz = p.z - gp.z;
-        const lx = wx * ct + wz * st, ly = wy, lz = -wx * st + wz * ct;
-        const prev = gatePrev.get(o.it.id); gatePrev.set(o.it.id, [lx, ly, lz]);
-        if (!prev || (prev[2] > 0) === (lz > 0) || Math.abs(lz - prev[2]) > 1) return;
-        const t = prev[2] / (prev[2] - lz), x = prev[0] + (lx - prev[0]) * t, y = prev[1] + (ly - prev[1]) * t, z = o.zone;
-        let inside;
-        if (z.shape === 'rect') inside = Math.abs(x) <= z.w / 2 && y >= z.y0 && y <= z.y0 + z.h;
-        else if (z.shape === 'circle') inside = Math.hypot(x, y - z.cy) <= z.r;
-        else inside = y >= 0 && (x * x) / (z.a * z.a) + (y * y) / (z.b * z.b) <= 1;
-        if (!inside) return;
+        if (!gateCrossed(o, p, gatePrev)) return;
         const ord = o.it.ord;
         if (ord === RUN.nextGate) {
             RUN.nextGate++; RUN.passed.push(ord);
@@ -2456,34 +2497,42 @@ function updateNextMarker(t) {
 // ============================================================
 const TRACE = (function () {
     const HZ = 20, MAX_RUNS = 30;
-    const S = { runs: [], seq: 0, acc: 0, sel: null, line: null };
-    function begin() {
+    const S = { runs: [], seq: 0, acc: 0, sel: null, shown: new Set(), lines: [] };
+    // 每筆軌跡的顏色（同時顯示多筆時用）；只顯示一筆時改用速度顏色（藍＝慢、紅＝快）
+    const colorOf = id => new THREE.Color().setHSL(((id * 0.161) % 1), 0.85, 0.55);
+    function begin(name, ai) {
         S.seq++;
-        const r = { id: S.seq, name: playerName(), scene: course.name, started: new Date(), samples: [], events: [], pending: [], result: null };
-        S.runs.push(r); while (S.runs.length > MAX_RUNS) S.runs.shift();
-        S.acc = 1 / HZ; S.sel = r.id;
+        const r = { id: S.seq, name: name || playerName(), ai: !!ai, scene: course.name, started: new Date(), samples: [], events: [], pending: [], result: null };
+        S.runs.push(r); while (S.runs.length > MAX_RUNS) { const x = S.runs.shift(); S.shown.delete(x.id); }
+        if (!ai) { S.acc = 1 / HZ; S.sel = r.id; }
         return r;
     }
-    function sample(r) {
-        const p = drone.position, f = toField(p.x, p.z);
-        let hd = (-drone.rotation.y / DEG) % 360; if (hd < 0) hd += 360;
-        const v = drone.velocity, vx = -v.x, vy = v.z, vz = v.y, r3 = n => Math.round(n * 1000) / 1000;
-        r.samples.push({ t: r3(RUN.simTime - RUN.t0), x: r3(f.x), y: r3(f.y), alt: r3(p.y - DRONE_R), agl: r3(p.y - DRONE_R - groundW(p.x, p.z)), hd: Math.round(hd * 10) / 10,
-            vx: r3(vx), vy: r3(vy), vz: r3(vz), sp: r3(Math.hypot(vx, vy, vz)), pitch: Math.round(drone.currentPitch / DEG * 10) / 10, roll: Math.round(drone.currentRoll / DEG * 10) / 10,
-            thr: r3(drone.input.throttle), sx: r3(STICK.x), sy: r3(STICK.y), syaw: r3(STICK.yaw), sz: r3(STICK.z), src: drone.autoFlightState !== 'none' ? 'auto' : STICK.src, ev: r.pending.join('|') });
+    // 記一筆資料（玩家或 AI 伴飛機都用這個格式）
+    function sampleOf(e, r, t, st, src) {
+        const p = e.position, f = toField(p.x, p.z);
+        let hd = (-e.rotation.y / DEG) % 360; if (hd < 0) hd += 360;
+        const v = e.velocity, vx = -v.x, vy = v.z, vz = v.y, r3 = n => Math.round(n * 1000) / 1000;
+        r.samples.push({ t: r3(t), x: r3(f.x), y: r3(f.y), alt: r3(p.y - DRONE_R), agl: r3(p.y - DRONE_R - groundW(p.x, p.z)), hd: Math.round(hd * 10) / 10,
+            vx: r3(vx), vy: r3(vy), vz: r3(vz), sp: r3(Math.hypot(vx, vy, vz)), pitch: Math.round(e.currentPitch / DEG * 10) / 10, roll: Math.round(e.currentRoll / DEG * 10) / 10,
+            thr: r3(e.input.throttle), sx: r3(st.x), sy: r3(st.y), syaw: r3(st.yaw), sz: r3(st.z), src, ev: r.pending.join('|') });
         r.pending = [];
     }
+    function sample(r) { sampleOf(drone, r, RUN.simTime - RUN.t0, STICK, drone.autoFlightState !== 'none' ? 'auto' : STICK.src); }
     function tick(dt) { const r = RUN.cur; if (!r) return; S.acc += dt; if (S.acc >= 1 / HZ) { S.acc -= 1 / HZ; sample(r); } }
-    function end(res) { const r = RUN.cur; if (!r) return; sample(r); r.result = res; if (r.samples.length < 3) S.runs = S.runs.filter(x => x !== r); S.sel = r.id; redraw(); renderPanel(); }
-    function selected() { return S.runs.find(r => r.id === S.sel) || null; }
-    function redraw() {
-        if (S.line) { scene.remove(S.line); S.line.geometry.dispose(); S.line = null; }
-        const r = selected(); if (!r || !$('traceShow').checked || r.samples.length < 2 || r.scene !== course.name) return;
-        const pos = [], col = [], c = new THREE.Color();
-        const vmax = Math.max(1, ...r.samples.map(s => s.sp));
-        r.samples.forEach(s => { const w = toWorld(s.x, s.y); pos.push(w.x, s.alt + DRONE_R, w.z); c.setHSL(0.66 * (1 - s.sp / vmax), 0.9, 0.5); col.push(c.r, c.g, c.b); });
+    function end(res) { const r = RUN.cur; if (!r) return; sample(r); finish(r, res); }
+    function finish(r, res) { r.result = res; if (r.samples.length < 3) S.runs = S.runs.filter(x => x !== r); else if (!r.ai) S.sel = r.id; redraw(); renderPanel(); }
+    function byId(id) { return S.runs.find(r => r.id === id) || null; }
+    function selected() { return byId(S.sel); }
+    function lineOf(r, color) {
+        const pos = [], col = [], c = new THREE.Color(), vmax = Math.max(1, ...r.samples.map(s => s.sp));
+        r.samples.forEach(s => { const w = toWorld(s.x, s.y); pos.push(w.x, s.alt + DRONE_R, w.z); if (color) c.copy(color); else c.setHSL(0.66 * (1 - s.sp / vmax), 0.9, 0.5); col.push(c.r, c.g, c.b); });
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-        S.line = new THREE.Line(g, new THREE.LineBasicMaterial({ vertexColors: true })); scene.add(S.line);
+        const ln = new THREE.Line(g, new THREE.LineBasicMaterial({ vertexColors: true })); ln.userData.run = r.id; return ln;
+    }
+    function redraw() {
+        S.lines.forEach(l => { scene.remove(l); l.geometry.dispose(); }); S.lines = [];
+        const list = S.runs.filter(r => S.shown.has(r.id) && r.samples.length >= 2 && r.scene === course.name);
+        list.forEach(r => { const l = lineOf(r, list.length > 1 ? colorOf(r.id) : null); scene.add(l); S.lines.push(l); });
     }
     function resultText(res) {
         if (!res) return '';
@@ -2493,15 +2542,20 @@ const TRACE = (function () {
     }
     function renderPanel() {
         const tb = $('runs').querySelector('tbody'); tb.innerHTML = '';
-        if (!S.runs.length) { tb.innerHTML = `<tr><td colspan="7" class="muted">${L('還沒有紀錄：起飛後就會開始記錄')}</td></tr>`; return; }
+        if (!S.runs.length) { tb.innerHTML = `<tr><td colspan="9" class="muted">${L('還沒有紀錄：起飛後就會開始記錄')}</td></tr>`; return; }
+        const multi = [...S.shown].filter(id => byId(id)).length > 1;
         S.runs.slice().reverse().forEach(r => {
             const tr = document.createElement('tr'); if (r.id === S.sel) tr.className = 'sel';
-            const res = r.result || {};
-            tr.innerHTML = `<td>${r.id}</td><td>${escapeHtml(r.name || '')}</td><td>${escapeHtml(r.scene)}</td><td>${r.result ? fmtTime(res.time) : L('飛行中')}</td><td>${r.result ? `${res.gates}/${res.total}` : ''}</td><td>${r.result ? res.collisions : ''}</td><td>${resultText(r.result)}</td>`;
-            tr.addEventListener('click', () => { S.sel = r.id; redraw(); renderPanel(); frame(); });
+            const res = r.result || {}, sw = S.shown.has(r.id) ? (multi ? `#${colorOf(r.id).getHexString()}` : 'linear-gradient(90deg,#3b82f6,#ef4444)') : 'transparent';
+            tr.innerHTML = `<td><input type="checkbox" ${S.shown.has(r.id) ? 'checked' : ''} ${r.scene !== course.name ? `disabled title="${escapeHtml(L('不是目前的場景'))}"` : ''}><span class="sw" style="background:${sw}"></span></td><td>${r.id}</td><td>${escapeHtml(r.name || '')}</td><td>${escapeHtml(r.scene)}</td><td>${r.result ? fmtTime(res.time) : L('飛行中')}</td><td>${r.result && res.total != null ? `${res.gates}/${res.total}` : ''}</td><td>${r.result ? res.collisions : ''}</td><td>${resultText(r.result)}</td><td>${r.result && r.scene === course.name ? `<button class="btn mini" title="${escapeHtml(L('重播這次飛行'))}">▶</button>` : ''}</td>`;
+            const cb = tr.querySelector('input');
+            cb.addEventListener('click', ev => { ev.stopPropagation(); if (cb.checked) S.shown.add(r.id); else S.shown.delete(r.id); S.sel = r.id; redraw(); renderPanel(); if (cb.checked) frame(); });
+            const pb = tr.querySelector('button.mini'); if (pb) pb.addEventListener('click', ev => { ev.stopPropagation(); S.sel = r.id; REPLAY.open(r); });
+            tr.addEventListener('click', () => { S.sel = r.id; renderPanel(); });
             tb.appendChild(tr);
         });
     }
+    function setAll(on) { S.shown.clear(); if (on) S.runs.forEach(r => { if (r.scene === course.name && r.result) S.shown.add(r.id); }); redraw(); renderPanel(); if (on) frame(); }
     const COLS = ['run', 'name', 'scene', 't', 'x', 'y', 'alt', 'agl', 'heading', 'vx', 'vy', 'vz', 'speed', 'pitch', 'roll', 'throttle', 'stick_roll', 'stick_pitch', 'stick_yaw', 'stick_throttle', 'input', 'event'];
     function csv(list) {
         const q = s => /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
@@ -2515,23 +2569,24 @@ const TRACE = (function () {
         const name = (all ? 'fpv_trace_all' : 'fpv_trace_' + list[0].id) + '.csv';
         download(name, csv(list), 'text/csv');
     }
-    function clear() { S.runs = []; S.sel = null; redraw(); renderPanel(); }
-    // 打開軌跡面板、選取這一筆並畫出軌跡線（看失敗或完賽的路線）
-    // 把鏡頭移到能看到整條軌跡的位置，之後可以用滑鼠拖曳、滾輪縮放仔細看（比賽計時中不動鏡頭）
+    function clear() { S.runs = []; S.sel = null; S.shown.clear(); REPLAY.close(); redraw(); renderPanel(); }
+    // 把鏡頭移到能看到所有顯示中軌跡的位置，之後可以用滑鼠拖曳、滾輪縮放仔細看（比賽計時中不動鏡頭）
     function frame() {
-        if (!S.line || MODE === 'fly' && RUN.phase === 'air') return;
-        S.line.geometry.computeBoundingBox();
-        const b = S.line.geometry.boundingBox, c = b.getCenter(new THREE.Vector3()), r = Math.max(1.5, b.getSize(new THREE.Vector3()).length() / 2);
+        if (!S.lines.length || MODE === 'fly' && RUN.phase === 'air') return;
+        const b = new THREE.Box3(); S.lines.forEach(l => { l.geometry.computeBoundingBox(); b.union(l.geometry.boundingBox); });
+        const c = b.getCenter(new THREE.Vector3()), r = Math.max(1.5, b.getSize(new THREE.Vector3()).length() / 2);
         orbit.target.copy(c); camera.position.set(c.x + r * 0.7, c.y + r * 1.1, c.z - r * 1.4); camera.lookAt(c);
         if (MODE === 'fly') { userView = true; orbit.enabled = true; }
         orbit.update();
     }
+    function hideAll() { S.shown.clear(); redraw(); }
+    // 打開軌跡面板、勾選這一筆並畫出軌跡線（看失敗或完賽的路線）
     function show(id) {
-        if (id != null) S.sel = id;
-        $('traceShow').checked = true; redraw(); renderPanel(); frame();
-        ['settings', 'serialPanel', 'help'].forEach(x => { $(x).hidden = true; }); $('tracePanel').hidden = false;
+        if (id != null) { S.sel = id; S.shown.add(id); }
+        redraw(); renderPanel(); frame();
+        ['settings', 'serialPanel', 'help', 'pacePanel'].forEach(x => { if ($(x)) $(x).hidden = true; }); $('tracePanel').hidden = false;
     }
-    return { begin, tick, end, renderPanel, redraw, exportCsv, clear, show, frame, _s: S };
+    return { begin, tick, end, finish, sampleOf, renderPanel, redraw, exportCsv, clear, show, frame, hideAll, setAll, byId, _s: S };
 })();
 function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function download(name, text, type) {
@@ -3164,7 +3219,7 @@ const BUILTIN_COURSES = (function () {
 })();
 
 // ============================================================
-// 競賽功能：罰秒規則、分段計時、排行榜、幽靈機重播、門的導引、路線預覽與小地圖、場景分享碼
+// 競賽功能：罰秒規則、分段計時、排行榜、最佳紀錄軌跡、門的導引、路線預覽與小地圖、場景分享碼
 // ============================================================
 
 // ---------------- 罰秒規則（存在場景裡，跟著場景一起匯出、分享） ----------------
@@ -3225,7 +3280,7 @@ const BOARD = {
         a.forEach((e, i) => rows.push([i + 1, q(e.name), e.score, e.time, e.pen, e.col, e.wrong, e.fence, e.date, q((e.splits || []).join(' '))].join(',')));
         download('fpv_leaderboard_' + course.name.replace(/[\\/:*?"<>|,\s]+/g, '_') + '.csv', '\ufeff' + rows.join('\n'), 'text/csv');
     },
-    open() { ['settings', 'serialPanel', 'tracePanel', 'help', 'sharePanel'].forEach(x => { $(x).hidden = true; }); $('boardPanel').hidden = false; $('ghostOn').checked = GHOST.on; this.render(); }
+    open() { ['settings', 'serialPanel', 'tracePanel', 'help', 'sharePanel', 'pacePanel'].forEach(x => { $(x).hidden = true; }); $('boardPanel').hidden = false; this.render(); }
 };
 
 // ---------------- 分段計時：每通過一道門記一次，和排行榜第 1 名比較 ----------------
@@ -3240,64 +3295,44 @@ const SPLIT = {
     fmtDelta(d) { return d == null ? '' : (d <= 0 ? '−' : '+') + Math.abs(d).toFixed(2); }
 };
 
-// ---------------- 幽靈機：重播排行榜第 1 名的飛行 ----------------
+
+// ---------------- 最佳紀錄軌跡（取代幽靈機）：飛行時同時顯示第 1 名的完整路線 ----------------
 const GHOST = {
-    on: true, data: null, mesh: null, label: null,
+    on: true, data: null, line: null, label: null, pos: null,
     key() { return 'fpvGhost:' + courseKey(); },
     load() { try { this.data = JSON.parse(localStorage.getItem(this.key()) || 'null'); } catch (e) { this.data = null; } return this.data; },
-    // 新的第 1 名：把這次的軌跡存成幽靈機
+    // 新的第 1 名：把這次的軌跡存起來
     store(run, res) {
         if (!run || !run.samples || run.samples.length < 3) return;
         const d = { name: playerName(), score: res.score, time: res.time, s: run.samples.map(s => [s.t, s.x, s.y, s.alt, s.hd]) };
         try { localStorage.setItem(this.key(), JSON.stringify(d)); } catch (e) { }
+        this.refresh();
     },
-    build() {
-        if (this.mesh) return;
-        const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.35, depthWrite: false });
-        drone.visualParts.forEach(p => { const c = p.clone(true); c.traverse(o => { if (o.isMesh || o.isLine || o.isLineSegments) o.material = m; o.castShadow = false; }); g.add(c); });
-        this.label = labelSprite('GHOST', { color: '#a5f3fc', scale: 0.55 }); this.label.position.set(0, 0.42, 0); g.add(this.label);
-        g.visible = false; g.renderOrder = 4; scene.add(g); this.mesh = g;
+    clearLine() {
+        if (this.line) { scene.remove(this.line); this.line.geometry.dispose(); this.line = null; }
+        if (this.label) { scene.remove(this.label); this.label.material.map.dispose(); this.label = null; }
     },
-    setLabel(text) {
-        if (this.label) { this.mesh.remove(this.label); this.label.material.map.dispose(); }
-        this.label = labelSprite(text, { color: '#a5f3fc', scale: 0.5 }); this.label.position.set(0, 0.36, 0); this.mesh.add(this.label);
+    // 依目前場景重畫：青色虛線＋起點上方的名字與成績（只在飛行模式顯示）
+    refresh() {
+        this.clearLine();
+        if (!this.on || MODE !== 'fly' || !this.load() || !this.data.s || this.data.s.length < 2) return;
+        const pts = this.data.s.map(q => { const w = toWorld(q[1], q[2]); return new THREE.Vector3(w.x, q[3] + DRONE_R, w.z); });
+        const g = new THREE.BufferGeometry().setFromPoints(pts);
+        this.line = new THREE.Line(g, new THREE.LineDashedMaterial({ color: 0x22d3ee, dashSize: 0.18, gapSize: 0.08, transparent: true, opacity: 0.9 }));
+        this.line.computeLineDistances(); this.line.renderOrder = 3; scene.add(this.line);
+        const top = pts[Math.min(pts.length - 1, Math.round(pts.length * 0.15))];
+        this.label = labelSprite(`🏆 ${String(this.data.name).slice(0, 10)} ${fmtTime(this.data.score)}`, { color: '#a5f3fc', scale: 0.5 });
+        this.label.position.copy(top).add(new THREE.Vector3(0, 0.35, 0)); scene.add(this.label);
     },
-    begin() {
-        this.build(); this.load();
-        this.mesh.visible = !!(this.on && this.data);
-        if (this.data) this.setLabel('👻 ' + String(this.data.name).slice(0, 10));
-    },
-    hide() { if (this.mesh) this.mesh.visible = false; },
-    // 依目前的飛行時間內插出幽靈機的位置
-    sampleAt(t) {
-        const s = this.data && this.data.s; if (!s || !s.length) return null;
-        if (t <= s[0][0]) return s[0];
-        if (t >= s[s.length - 1][0]) return s[s.length - 1];
-        let lo = 0, hi = s.length - 1;
-        while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (s[mid][0] <= t) lo = mid; else hi = mid; }
-        const a = s[lo], b = s[hi], k = (t - a[0]) / Math.max(1e-6, b[0] - a[0]);
-        let dh = b[4] - a[4]; if (dh > 180) dh -= 360; if (dh < -180) dh += 360;
-        return [t, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k, a[4] + dh * k];
-    },
-    pos: null,
-    tick(t) {
-        this.pos = null;
-        if (!this.mesh || !this.on || !this.data || MODE !== 'fly' || RUN.phase !== 'air') { if (this.mesh && RUN.phase !== 'air') this.mesh.visible = false; return; }
-        const p = this.sampleAt(t); if (!p) return;
-        const w = toWorld(p[1], p[2]);
-        this.mesh.visible = true;
-        this.mesh.position.set(w.x, p[3] + DRONE_R, w.z); this.mesh.rotation.set(0, -p[4] * DEG, 0);
-        // 幽靈機貼近鏡頭時不顯示名字，免得擋住畫面
-        const cam = MODE === 'fly' && camMode === 1 ? drone.position : camera.position;
-        if (this.label) this.label.visible = this.mesh.position.distanceTo(cam) > 1.2;
-        this.pos = { x: p[1], y: p[2], hd: p[4] };
-    },
+    begin() { this.refresh(); },
+    hide() { },
+    tick() { },
     toggle(v) {
         this.on = v == null ? !this.on : !!v;
         try { localStorage.setItem('fpvGhostOn', this.on ? '1' : '0'); } catch (e) { }
         if ($('ghostOn')) $('ghostOn').checked = this.on;
-        if (!this.on) this.hide(); else if (RUN.phase === 'air') this.begin();
-        toast(this.on ? (this.load() ? L('👻 幽靈機：開（重播第 1 名的飛行）') : L('👻 幽靈機：開（這個場景還沒有完賽紀錄）')) : L('👻 幽靈機：關'));
+        this.refresh();
+        toast(this.on ? (this.data ? L('🏆 最佳紀錄軌跡：開（青色虛線）') : L('🏆 最佳紀錄軌跡：開（這個場景還沒有完賽紀錄）')) : L('🏆 最佳紀錄軌跡：關'));
     }
 };
 
@@ -3457,8 +3492,12 @@ const MAP = {
             c.strokeStyle = 'rgba(244,114,182,.8)'; c.lineWidth = 1.5; c.beginPath();
             RUN.cur.samples.forEach((s, i) => { const q = P(s.x, s.y); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }); c.stroke();
         }
-        // 幽靈機
-        if (opts.live && GHOST.pos) { const q = P(GHOST.pos.x, GHOST.pos.y); c.beginPath(); c.arc(q[0], q[1], 5, 0, Math.PI * 2); c.fillStyle = 'rgba(103,232,249,.85)'; c.fill(); }
+        // 參考最佳軌跡（金色）與 AI 伴飛機（橘點）
+        if (PLAN.on && PLAN.pts && PLAN.pts.length > 1) {
+            c.strokeStyle = 'rgba(251,191,36,.8)'; c.lineWidth = 1.2; c.setLineDash([4, 3]); c.beginPath();
+            PLAN.pts.forEach((p, i) => { const f = toField(p.x, p.z), q = P(f.x, f.y); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }); c.stroke(); c.setLineDash([]);
+        }
+        if (opts.live && AIP.pos) { const q = P(AIP.pos.x, AIP.pos.y); c.beginPath(); c.arc(q[0], q[1], 5, 0, Math.PI * 2); c.fillStyle = 'rgba(249,115,22,.9)'; c.fill(); }
         // 無人機：三角形指向機頭方向（超出地圖時貼在邊緣）
         if (opts.live) {
             const f = toField(drone.position.x, drone.position.z); let q = P(f.x, f.y);
@@ -3506,7 +3545,8 @@ const MAP = {
             ${CG.has() ? `<div class="pvRow"><span>${L('貨物摔壞一件')}</span><b>+${R.broke} s</b></div><div class="pvRow"><span>${L('貨物被撞掉一次')}</span><b>+${R.knock} s</b></div>` : ''}
             <div class="pvSub">${L('排行榜')}</div>
             ${b.length ? b.slice(0, 3).map((e, i) => `<div class="pvRow"><span>${['🥇', '🥈', '🥉'][i]} ${escapeHtml(e.name)}</span><b>${fmtTime(e.score)}</b></div>`).join('') : `<div class="muted">${L('還沒有成績，搶第一！')}</div>`}
-            <div class="muted" style="margin-top:6px">${g && GHOST.on ? L('👻 起飛後會出現第 1 名的幽靈機') : ''}</div>`;
+            ${PLAN.est ? `<div class="pvRow"><span>${L('📐 參考最佳軌跡預估（不含起降）')}</span><b>${fmtTime(PLAN.est)}</b></div>` : ''}
+            <div class="muted" style="margin-top:6px">${[g && GHOST.on ? L('🏆 飛行時顯示第 1 名的完整軌跡（青色虛線）') : '', AIP.on ? LT`🤖 起飛時 AI 伴飛機（${AIP.levelName()}）同時出發` : ''].filter(Boolean).join('　')}</div>`;
         $('pvAuto').checked = this.pref;
         $('preview').hidden = false;
         const loop = () => { if (!this.previewOpen) return; this.animT += 1 / 60; this.draw($('pvMap'), { big: true, anim: true, live: MODE === 'fly' && RUN.phase !== 'ground' }); requestAnimationFrame(loop); };
@@ -3644,8 +3684,7 @@ function setupRace() {
     } catch (e) { }
     $('btnBoard').addEventListener('click', () => { if ($('boardPanel').hidden) BOARD.open(); else $('boardPanel').hidden = true; });
     $('boardCsv').addEventListener('click', () => BOARD.exportCsv());
-    $('boardClear').addEventListener('click', () => { if (confirm(L('確定清除這個場景的排行榜與幽靈機嗎？'))) BOARD.clear(); });
-    $('ghostOn').addEventListener('change', e => GHOST.toggle(e.target.checked));
+    $('boardClear').addEventListener('click', () => { if (confirm(L('確定清除這個場景的排行榜與最佳紀錄軌跡嗎？'))) { BOARD.clear(); GHOST.refresh(); } });
     $('btnPreview').addEventListener('click', () => { if (MAP.previewOpen) MAP.closePreview(); else MAP.openPreview(); });
     $('pvGo').addEventListener('click', () => { if (MODE !== 'fly') setMode('fly'); MAP.closePreview(); });
     $('pvClose').addEventListener('click', () => MAP.closePreview());
@@ -3662,6 +3701,429 @@ function setupRace() {
     SHARE.setup();
 }
 function syncRulesUI() { const R = course.rules || RULE_DEF; $('ruleCol').value = R.col; $('ruleWrong').value = R.wrong; $('ruleFence').value = R.fence; $('ruleBroke').value = R.broke; $('ruleKnock').value = R.knock; $('ruleTag').value = R.tag || 0; }
+
+// ============================================================
+// 參考最佳軌跡（PLAN）、AI 實機伴飛（AIP）、實機飛行重播（REPLAY）
+// ============================================================
+
+// AI 飛手程度：v＝最高速度用到幾成、a＝轉彎與加減速用到幾成的傾斜角
+const AI_LEVELS = { safe: { name: L('保守'), v: 0.55, a: 0.45 }, std: { name: L('標準'), v: 0.8, a: 0.65 }, max: { name: L('極限'), v: 0.97, a: 0.85 } };
+
+// ---------------- 參考最佳軌跡：依關卡產生的平順曲線＋速度規劃 ----------------
+//   · 路線：起飛地標上方 → 1、2、3…號門的開口中心（垂直穿過）→ 降落地標上方
+//   · 曲線：每兩點之間用三次 Hermite 曲線，門的位置切線＝門的朝向，所以會平順地「正面」穿過開口
+//   · 速度：依彎曲程度（側向加速度上限）、爬升速度上限、加減速上限，算出每一點最快能飛多快
+//   · 障礙檢查：曲線上離物件太近（會碰到）的點標成紅色
+const PLAN = {
+    on: false, pts: null, est: 0, hits: 0, line: null, label: null, sig: '',
+    // 每道門的通過點（世界座標）與切線方向
+    waypoints() {
+        const s = startItem(), f = finishItem(); if (!s || !f) return null;
+        const W = [];
+        const sw = toWorld(s.x, s.y), fw = toWorld(f.x, f.y);
+        W.push({ p: new THREE.Vector3(sw.x, groundH(s.x, s.y) + (+s.z || 0) + DRONE_R + 0.6, sw.z), n: null });
+        for (let ord = 1; ord <= totalGates(); ord++) {
+            const o = gateObjByOrd(ord); if (!o) continue;
+            const yc = gateCenterLocalY(o.zone);
+            const gp = o.group.position;
+            // 門有厚度（隧道、圓環）：在門前、門後各加一點，讓路線筆直穿過開口
+            let dep = 0;
+            o.prims.forEach(pr => { const z = pr.t === 'box' ? Math.abs(pr.c[2]) + pr.h[2] : pr.t === 'sph' ? Math.abs(pr.c[2]) + pr.r : pr.t === 'cap' ? Math.max(Math.abs(pr.a[2]), Math.abs(pr.b[2])) + pr.r : 0; dep = Math.max(dep, z); });
+            const n = new THREE.Vector3(Math.sin(o.theta), 0, Math.cos(o.theta)), c = new THREE.Vector3(gp.x, gp.y + yc, gp.z);
+            W.push({ p: c, n, ord, lead: clamp(dep + DRONE_R + 0.2, 0.3, 2.5) });
+        }
+        W.push({ p: new THREE.Vector3(fw.x, groundH(f.x, f.y) + (+f.z || 0) + 0.021 + DRONE_R + 0.5, fw.z), n: null });
+        // 展開門前、門後的點（方向依前後兩點決定）
+        const out = [];
+        W.forEach((w, i) => {
+            if (!w.n) { out.push(w); return; }
+            const d = W[i + 1].p.clone().sub(W[i - 1].p); d.y = 0;
+            const n = w.n.clone().multiplyScalar(w.n.dot(d) >= 0 ? 1 : -1);
+            out.push({ p: w.p.clone().addScaledVector(n, -w.lead), n });
+            out.push(Object.assign({}, w, { n }));
+            out.push({ p: w.p.clone().addScaledVector(n, w.lead), n });
+        });
+        return out;
+    },
+    // 在世界座標點 p，無人機（球型護籠）會不會碰到場上的物件
+    hitAt(p) {
+        const r = DRONE_R + 0.03;
+        for (let k = 0; k < worldCols.length; k++) {
+            const o = worldCols[k];
+            if (o.it.type === 'cargo') continue;
+            const dx0 = p.x - o.bs.center.x, dy0 = p.y - o.bs.center.y, dz0 = p.z - o.bs.center.z;
+            if (dx0 * dx0 + dy0 * dy0 + dz0 * dz0 > (o.bs.radius + r) * (o.bs.radius + r)) continue;
+            const ct = Math.cos(-o.theta), st = Math.sin(-o.theta), gp = o.group.position;
+            const wx = p.x - gp.x, wy = p.y - gp.y, wz = p.z - gp.z, lx = wx * ct + wz * st, lz = -wx * st + wz * ct;
+            for (let j = 0; j < o.prims.length; j++) {
+                const q = closestLocal(o.prims[j], lx, wy, lz);
+                if (q.inside || Math.hypot(lx - q.x, wy - q.y, lz - q.z) < r) return true;
+            }
+        }
+        return false;
+    },
+    build() {
+        const W = this.waypoints(); if (!W || W.length < 2) return null;
+        prepareColliders(); MOTOR.apply(drone);
+        // 切線：門＝門的朝向（正負依前後兩點決定）；起點、終點＝朝向下一點／從上一點來
+        const dirs = W.map((w, i) => {
+            const prev = W[Math.max(0, i - 1)].p, next = W[Math.min(W.length - 1, i + 1)].p;
+            const flat = v => new THREE.Vector3(v.x, 0, v.z);
+            if (w.n) return w.n.clone();
+            const d = flat(i === 0 ? next.clone().sub(w.p) : w.p.clone().sub(prev)); return d.lengthSq() > 1e-6 ? d.normalize() : new THREE.Vector3(0, 0, 1);
+        });
+        const pts = [];
+        for (let i = 0; i < W.length - 1; i++) {
+            const P0 = W[i].p, P1 = W[i + 1].p, D = P0.distanceTo(P1), M0 = dirs[i].clone().multiplyScalar(D), M1 = dirs[i + 1].clone().multiplyScalar(D);
+            const n = Math.max(4, Math.ceil(D / 0.04));
+            for (let k = i ? 1 : 0; k <= n; k++) {
+                const u = k / n, u2 = u * u, u3 = u2 * u;
+                const p = P0.clone().multiplyScalar(2 * u3 - 3 * u2 + 1).addScaledVector(M0, u3 - 2 * u2 + u).addScaledVector(P1, -2 * u3 + 3 * u2).addScaledVector(M1, u3 - u2);
+                p.y = clamp(p.y, groundW(p.x, p.z) + DRONE_R + 0.15, course.limits.alt - DRONE_R - 0.05);
+                pts.push(p);
+            }
+        }
+        // 速度規劃
+        const c = drone.constants, lv = AI_LEVELS[AIP.level] || AI_LEVELS.std, tilt = c.maxTilt;
+        const aMax = G * Math.tan(tilt) * lv.a, Lc = c.linearDrag, Qc = c.quadDrag, F = c.mass * G * Math.tan(tilt);
+        const vTerm = Qc > 1e-6 ? (-Lc + Math.sqrt(Lc * Lc + 4 * Qc * F)) / (2 * Qc) : F / Lc;
+        const vMax = vTerm * lv.v, climb = c.climbRate * 0.9;
+        const N = pts.length, v = new Array(N).fill(vMax), ds = new Array(N).fill(0);
+        for (let i = 1; i < N; i++) ds[i] = pts[i].distanceTo(pts[i - 1]);
+        for (let i = 1; i < N - 1; i++) {
+            const a = pts[i].clone().sub(pts[i - 1]), b = pts[i + 1].clone().sub(pts[i]), cc = pts[i + 1].clone().sub(pts[i - 1]);
+            const k = 2 * a.clone().cross(b).length() / Math.max(1e-6, a.length() * b.length() * cc.length());
+            if (k > 1e-4) v[i] = Math.min(v[i], Math.sqrt(aMax / k));
+            const slope = Math.abs(cc.y) / Math.max(1e-6, Math.hypot(cc.x, cc.z));
+            if (slope > 1e-3) v[i] = Math.min(v[i], climb / slope);
+        }
+        v[0] = 0.3; v[N - 1] = 0.25;
+        for (let i = 1; i < N; i++) v[i] = Math.min(v[i], Math.sqrt(v[i - 1] * v[i - 1] + 2 * aMax * ds[i]));
+        for (let i = N - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] * v[i + 1] + 2 * aMax * ds[i + 1]));
+        let t = 0, s = 0, hits = 0;
+        pts.forEach((p, i) => {
+            if (i) { t += ds[i] / Math.max(0.05, (v[i] + v[i - 1]) / 2); s += ds[i]; }
+            p.v = v[i]; p.t = t; p.s = s; p.hit = this.hitAt(p); if (p.hit) hits++;
+        });
+        this.pts = pts; this.est = t; this.hits = hits; this.vMax = vMax; this.len = s;
+        return pts;
+    },
+    clearLine() {
+        if (this.line) { scene.remove(this.line); this.line.geometry.dispose(); this.line = null; }
+        if (this.label) { scene.remove(this.label); this.label.material.map.dispose(); this.label = null; }
+    },
+    sigNow() { return [MOTOR.state.type, MOTOR.state.gear, AIP.level, course.items.length, MODE].join('|'); },
+    // 重新計算並畫出（金色虛線；紅色＝會碰到障礙物）
+    refresh() {
+        this.clearLine(); this.sig = this.sigNow();
+        if (!this.build()) { this.info(); return; }
+        if (this.on && MODE === 'fly') {
+            const pos = [], col = [], gold = new THREE.Color(0xfbbf24), red = new THREE.Color(0xef4444);
+            this.pts.forEach(p => { pos.push(p.x, p.y, p.z); const c = p.hit ? red : gold; col.push(c.r, c.g, c.b); });
+            const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+            this.line = new THREE.Line(g, new THREE.LineDashedMaterial({ vertexColors: true, dashSize: 0.12, gapSize: 0.06 }));
+            this.line.computeLineDistances(); this.line.renderOrder = 3; scene.add(this.line);
+            const p0 = this.pts[Math.min(this.pts.length - 1, Math.round(this.pts.length * 0.06))];
+            this.label = labelSprite(LT`📐 參考 ${fmtTime(this.est)}`, { color: '#fde68a', scale: 0.5 });
+            this.label.position.copy(p0).add(new THREE.Vector3(0, 0.3, 0)); scene.add(this.label);
+        }
+        this.info();
+    },
+    // 馬達、檔位、AI 程度換了就重算
+    update() { if ((this.on || AIP.on) && MODE === 'fly' && this.sigNow() !== this.sig && AIP.phase !== 'fly' && AIP.phase !== 'takeoff' && AIP.phase !== 'land') this.refresh(); },
+    info() {
+        const el = $('planInfo'); if (!el) return;
+        if (!this.pts) { el.textContent = L('這個場景沒有起飛或降落地標，無法產生參考軌跡'); return; }
+        const lv = AI_LEVELS[AIP.level];
+        el.innerHTML = LT`路線長 ${this.len.toFixed(1)} m，${lv.name}程度最高 ${this.vMax.toFixed(1)} m/s，預估 <b>${fmtTime(this.est)}</b>（不含起降）` +
+            (this.hits ? `<br><span class="err">${LT`⚠ 有 ${this.hits} 個點太靠近障礙物（紅色）：調整門的位置或朝向，讓門與門之間沒有東西擋住`}</span>` : '');
+    },
+    toggle(v) {
+        this.on = v == null ? !this.on : !!v;
+        try { localStorage.setItem('fpvPlanOn', this.on ? '1' : '0'); } catch (e) { }
+        if ($('planOn')) $('planOn').checked = this.on;
+        this.refresh();
+        toast(this.on ? LT`📐 參考最佳軌跡：開（預估 ${fmtTime(this.est || 0)}，不含起降）` : L('📐 參考最佳軌跡：關'));
+    }
+};
+
+// ---------------- AI 實機伴飛：用和玩家相同的飛行模型，照參考軌跡飛 ----------------
+//   AI 像飛手一樣「推搖桿」：算出想要的速度 → 需要的加速度 → 機身前傾／側傾多少 → 搖桿量；
+//   馬達延遲、姿態延遲、慣性、空氣阻力、氣壓定高都和玩家的無人機相同，所以也可能甩出去、撞到東西。
+const AIP = {
+    on: false, level: 'std', e: null, mesh: null, label: null, phase: 'idle', idx: 0, t: 0, acc: 0, run: null,
+    prev: new Map(), nextGate: 1, passed: [], wrong: 0, cols: 0, contact: {}, pos: null, last: null, st: { x: 0, y: 0, yaw: 0, z: 0 },
+    levelName() { return (AI_LEVELS[this.level] || AI_LEVELS.std).name; },
+    build() {
+        if (this.mesh) return;
+        const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.8, depthWrite: false });
+        drone.visualParts.forEach(p => { const c = p.clone(true); c.traverse(o => { if (o.isMesh || o.isLine || o.isLineSegments) o.material = m; o.castShadow = false; }); g.add(c); });
+        g.visible = false; scene.add(g); this.mesh = g;
+        this.e = {
+            position: new THREE.Vector3(), velocity: new THREE.Vector3(), rotation: new THREE.Euler(0, 0, 0, 'YXZ'),
+            targetAltitude: 0, autoFlightState: 'none', baroAlt: 0, input: { pitch: 0, roll: 0, yaw: 0, throttle: 0 },
+            constants: Object.assign({}, drone.constants, { mass: drone.baseMass || drone.constants.mass }), currentPitch: 0, currentRoll: 0, currentYawRate: 0, support: true, supportY: 0
+        };
+    },
+    setLabel(text) {
+        if (this.label) { this.mesh.remove(this.label); this.label.material.map.dispose(); }
+        this.label = labelSprite(text, { color: '#fdba74', scale: 0.45 }); this.label.position.set(0, 0.34, 0); this.mesh.add(this.label);
+    },
+    // 玩家起飛時一起出發（有勾選才會）
+    raceStart() { if (this.on) this.start(); },
+    // 不比賽、只看 AI 飛一次
+    demo() {
+        if (MODE !== 'fly') setMode('fly');
+        if (RUN.phase === 'air') { toast(L('比賽中不能示範：先降落')); return; }
+        MAP.closePreview(); REPLAY.close();
+        this.start();
+        toast(LT`🤖 AI（${this.levelName()}）示範飛行開始`);
+    },
+    start() {
+        this.build();
+        if (!PLAN.pts || PLAN.sig !== PLAN.sigNow()) PLAN.refresh();
+        if (!PLAN.pts) { toast(L('這個場景沒有起飛或降落地標，AI 無法飛行')); return; }
+        const s = startItem(), w = toWorld(s.x, s.y), e = this.e, hd = (+s.hdg || 0) * DEG;
+        // 從起飛地標右側 0.3 公尺出發，免得和玩家的無人機疊在一起
+        e.position.set(w.x - Math.cos(hd) * 0.3, groundH(s.x, s.y) + (+s.z || 0) + DRONE_R + 0.02, w.z + Math.sin(hd) * 0.3);
+        e.velocity.set(0, 0, 0); e.rotation.set(0, -hd, 0); e.currentPitch = e.currentRoll = e.currentYawRate = 0;
+        e.input.pitch = e.input.roll = e.input.yaw = e.input.throttle = 0;
+        e.targetAltitude = e.baroAlt = e.position.y; e.support = true; e.motorThrust = 0; e.flightTime = 0;
+        MOTOR.apply(e);
+        this.phase = 'takeoff'; this.idx = 0; this.t = 0; this.acc = 0; this.prev.clear(); this.nextGate = 1; this.passed = []; this.wrong = 0; this.cols = 0; this.contact = {};
+        this.run = TRACE.begin(LX('🤖 AI（', '🤖 AI (') + this.levelName() + LX('）', ')'), true);
+        this.setLabel('🤖 AI ' + this.levelName());
+        this.mesh.visible = true; this.sync();
+    },
+    release() { if (!this.e) return; const i = MOTOR.entities.indexOf(this.e); if (i >= 0) MOTOR.entities.splice(i, 1); this.e.__motor = false; },
+    stop() { this.release(); this.phase = 'idle'; this.pos = null; if (this.mesh) this.mesh.visible = false; if (this.run && !this.run.result) TRACE.finish(this.run, { aborted: true, time: this.t, collisions: this.cols }); this.run = null; },
+    sync() {
+        const e = this.e; this.mesh.position.copy(e.position); this.mesh.rotation.set(e.currentPitch, e.rotation.y, e.currentRoll, 'YXZ');
+        const f = toField(e.position.x, e.position.z); this.pos = { x: f.x, y: f.y };
+    },
+    // 想要的水平速度 → 搖桿（前後、左右）
+    stickFor(vdx, vdz) {
+        const e = this.e, c = e.constants, v = e.velocity, cd = MOTOR.dragCoef(e) / c.mass;
+        let ax = (vdx - v.x) * 2.4 + vdx * cd, az = (vdz - v.z) * 2.4 + vdz * cd;
+        const am = G * Math.tan(c.maxTilt * 0.98), a = Math.hypot(ax, az); if (a > am) { ax *= am / a; az *= am / a; }
+        const ry = e.rotation.y, fwx = Math.sin(ry), fwz = Math.cos(ry), rtx = -Math.cos(ry), rtz = Math.sin(ry);
+        this.st.y = clamp(Math.atan((ax * fwx + az * fwz) / G) / c.maxTilt, -1, 1);
+        this.st.x = clamp(Math.atan((ax * rtx + az * rtz) / G) / c.maxTilt, -1, 1);
+    },
+    yawTo(dx, dz) {
+        const e = this.e; if (Math.hypot(dx, dz) < 1e-3) { this.st.yaw = 0; return; }
+        let err = Math.atan2(dx, dz) - e.rotation.y; while (err > Math.PI) err -= 2 * Math.PI; while (err < -Math.PI) err += 2 * Math.PI;
+        this.st.yaw = clamp(-err * 2.2, -1, 1);
+    },
+    control(dt) {
+        const e = this.e, c = e.constants, p = e.position, pts = PLAN.pts, last = pts.length - 1, climbStep = c.climbRate * dt;
+        const toward = (alt) => { e.targetAltitude += clamp(alt - e.targetAltitude, -climbStep, climbStep); };
+        if (this.phase === 'takeoff') {
+            e.targetAltitude = Math.min(pts[0].y, e.targetAltitude + 0.8 * dt);
+            const d = pts[0].clone().sub(p); this.stickFor(clamp(d.x, -0.3, 0.3), clamp(d.z, -0.3, 0.3)); this.st.yaw = 0;
+            if (p.y > pts[0].y - 0.12) this.phase = 'fly';
+        } else if (this.phase === 'fly') {
+            let best = this.idx, bd = Infinity;
+            for (let i = this.idx; i < Math.min(pts.length, this.idx + 80); i++) { const d = pts[i].distanceToSquared(p); if (d < bd) { bd = d; best = i; } }
+            this.idx = best;
+            const vh = Math.hypot(e.velocity.x, e.velocity.z), la = clamp(0.3 + 0.45 * vh, 0.3, 1.4);
+            let j = best; while (j < last && pts[j].s - pts[best].s < la) j++;
+            const tg = pts[j], dx = tg.x - p.x, dz = tg.z - p.z, dh = Math.hypot(dx, dz) || 1, sp = pts[best].v;
+            this.stickFor(dx / dh * sp, dz / dh * sp); this.yawTo(dx, dz); toward(tg.y);
+            if (best >= last - 2 || p.distanceTo(pts[last]) < 0.15) this.phase = 'land';
+        } else if (this.phase === 'land') {
+            const d = pts[last].clone().sub(p); this.stickFor(clamp(d.x * 1.5, -0.4, 0.4), clamp(d.z * 1.5, -0.4, 0.4)); this.st.yaw = 0;
+            if (Math.hypot(d.x, d.z) < 0.1) e.targetAltitude = Math.max(-1, Math.min(e.targetAltitude, p.y + 0.05) - 0.5 * dt);
+        }
+        e.targetAltitude = Math.min(e.targetAltitude, course.limits.alt - DRONE_R);
+        const onGround = e.support && e.targetAltitude < p.y + 0.03;
+        if (onGround) { e.input.pitch = e.input.roll = e.input.yaw = 0; return; }
+        e.input.pitch = this.st.y; e.input.roll = this.st.x; e.input.yaw = this.st.yaw;
+    },
+    step(dt) {
+        if (this.phase === 'idle' || this.phase === 'done' || !PLAN.pts) return;
+        const e = this.e;
+        MOTOR.apply(e);
+        this.control(dt);
+        const n = MOTOR.subSteps(dt);
+        for (let i = 0; i < n; i++) {
+            const touch = bodyStep(e, dt / n, false);
+            // 碰撞：剛碰到、速度夠快才算（地面與電子圍籬不算）
+            Object.keys(this.contact).forEach(k => { if (!(k in touch)) delete this.contact[k]; });
+            Object.keys(touch).forEach(k => {
+                if (this.contact[k]) return; this.contact[k] = true;
+                if (!k.startsWith('o:') || touch[k] < 0.3) return;
+                const o = objs.get(k.slice(2)); this.cols++;
+                if (this.run) this.run.pending.push('collision:' + (o ? itemName(o.it) : ''));
+            });
+        }
+        // 關卡門
+        objs.forEach(o => {
+            if (!o.zone || !isGate(o.it) || !gateCrossed(o, e.position, this.prev)) return;
+            const ord = o.it.ord;
+            if (ord === this.nextGate) { this.nextGate++; this.passed.push(ord); if (this.run) this.run.pending.push('gate:' + ord); }
+            else if (!this.passed.includes(ord)) { this.wrong++; if (this.run) this.run.pending.push('gate_wrong:' + ord); }
+        });
+        this.t += dt; this.acc += dt;
+        if (this.run && this.acc >= 0.05) { this.acc -= 0.05; TRACE.sampleOf(e, this.run, this.t, this.st, 'ai'); }
+        this.sync();
+        if (this.label) this.label.visible = this.mesh.position.distanceTo(drone.position) > 1.5 && this.mesh.position.distanceTo(camera.position) > 1.6;
+        if (this.phase === 'land' && e.support && e.velocity.length() < 0.12) this.finish();
+        else if (this.t > Math.max(60, PLAN.est * 5)) { toast(L('🤖 AI 飛太久，停止伴飛')); this.stop(); }
+    },
+    finish() {
+        const e = this.e, f = finishItem(), fp = toField(e.position.x, e.position.z), l = rotLocal(fp.x - f.x, fp.y - f.y, f.hdg);
+        const onPad = Math.abs(l[0]) <= f.p.size / 2 && Math.abs(l[1]) <= f.p.size / 2, total = totalGates();
+        const res = { time: Math.round(this.t * 100) / 100, gates: this.passed.length, total, collisions: this.cols, wrong: this.wrong, onPad, finished: onPad && this.passed.length === total, failed: !onPad };
+        res.score = res.time; res.level = this.levelName();
+        if (course.items.some(i => i.type === 'cargo')) { res.finished = false; res.noCargo = true; }
+        if (this.run) { TRACE.sampleOf(e, this.run, this.t, this.st, 'ai'); this.run.pending = []; TRACE.finish(this.run, res); }
+        this.run = null; this.phase = 'done'; this.last = res; this.release();
+        toast(res.noCargo ? LT`🤖 AI（${res.level}）示範路線：${fmtTime(res.time)}（AI 不搬運貨物，只飛門的順序）` : res.finished ? LT`🤖 AI（${this.levelName()}）完成：${fmtTime(res.time)}（碰撞 ${res.collisions}）` : LT`🤖 AI（${this.levelName()}）沒有完成：通過 ${res.gates}／${res.total}，碰撞 ${res.collisions}`);
+        this.info();
+    },
+    info() {
+        const el = $('aiInfo'); if (!el) return;
+        const r = this.last;
+        el.innerHTML = r ? LT`上一次 AI（${r.level}）：<b>${fmtTime(r.time)}</b>，依序通過 ${r.gates}／${r.total}，碰撞 ${r.collisions}，${r.onPad ? L('降落在降落地標上') : L('沒有降落在降落地標上')}` : '';
+    },
+    toggle(v) {
+        this.on = v == null ? !this.on : !!v;
+        try { localStorage.setItem('fpvAiOn', this.on ? '1' : '0'); } catch (e) { }
+        if ($('aiOn')) $('aiOn').checked = this.on;
+        if (this.on && MODE === 'fly' && (!PLAN.pts || PLAN.sig !== PLAN.sigNow())) PLAN.refresh();
+        if (!this.on && RUN.phase !== 'air') this.stop();
+        toast(this.on ? LT`🤖 AI 實機伴飛：開（${this.levelName()}，起飛時一起出發）` : L('🤖 AI 實機伴飛：關'));
+    },
+    setLevel(lv) {
+        if (!AI_LEVELS[lv]) return;
+        this.level = lv; try { localStorage.setItem('fpvAiLevel', lv); } catch (e) { }
+        if ($('aiLevel')) $('aiLevel').value = lv;
+        if (MODE === 'fly' && this.phase !== 'fly' && this.phase !== 'takeoff' && this.phase !== 'land') PLAN.refresh();
+    }
+};
+
+// ---------------- 實機飛行重播：拉霸選起點與終點、播放／暫停、速度、鏡頭跟隨 ----------------
+const REPLAY = {
+    run: null, mesh: null, label: null, seg: null, t: 0, from: 0, to: 0, T: 0, playing: false, speed: 1,
+    build() {
+        if (this.mesh) return;
+        const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.85, depthWrite: false });
+        drone.visualParts.forEach(p => { const c = p.clone(true); c.traverse(o => { if (o.isMesh || o.isLine || o.isLineSegments) o.material = m; o.castShadow = false; }); g.add(c); });
+        g.visible = false; scene.add(g); this.mesh = g;
+    },
+    open(run) {
+        if (!run || !run.samples || run.samples.length < 2) return;
+        if (MODE === 'fly' && RUN.phase === 'air') { toast(L('飛行中不能重播：先降落')); return; }
+        if (AIP.phase !== 'idle' && AIP.phase !== 'done' && RUN.phase !== 'air') AIP.stop();
+        this.build();
+        this.run = run; this.T = run.samples[run.samples.length - 1].t; this.from = 0; this.to = this.T; this.t = 0; this.playing = false;
+        TRACE._s.shown.add(run.id); TRACE.redraw(); TRACE.renderPanel();
+        if (this.label) { this.mesh.remove(this.label); this.label.material.map.dispose(); }
+        this.label = labelSprite(`▶ #${run.id} ${String(run.name || '').slice(0, 12)}`, { color: '#e9d5ff', scale: 0.45 }); this.label.position.set(0, 0.34, 0); this.mesh.add(this.label);
+        this.mesh.visible = true;
+        const cs = Math.round(this.T * 100);
+        ['rpPos', 'rpFrom', 'rpTo'].forEach(id => { $(id).max = cs; });
+        $('rpFrom').value = 0; $('rpTo').value = cs; $('rpPos').value = 0;
+        $('rpTitle').textContent = LT`重播 #${run.id} ${run.name || ''}（${run.scene}）`;
+        $('tracePanel').hidden = true; $('replayBar').hidden = false;
+        this.seg && (scene.remove(this.seg), this.seg.geometry.dispose(), this.seg = null);
+        this.apply(); this.ui(true);
+        if (MODE === 'fly') { userView = true; orbit.enabled = true; }
+        this.followCam(true);
+    },
+    close() {
+        if (!this.run && (!this.mesh || !this.mesh.visible)) { if ($('replayBar')) $('replayBar').hidden = true; return; }
+        this.run = null; this.playing = false;
+        if (this.mesh) this.mesh.visible = false;
+        if (this.seg) { scene.remove(this.seg); this.seg.geometry.dispose(); this.seg = null; }
+        if ($('replayBar')) $('replayBar').hidden = true;
+    },
+    toggle() {
+        if (!this.run) return;
+        if (!this.playing && (this.t >= this.to - 0.01 || this.t < this.from)) this.t = this.from;
+        this.playing = !this.playing; this.ui();
+    },
+    // 在時間 t 的位置與姿態（前後兩筆資料內插）
+    at(t) {
+        const s = this.run.samples; if (t <= s[0].t) return s[0]; if (t >= s[s.length - 1].t) return s[s.length - 1];
+        let lo = 0, hi = s.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (s[m].t <= t) lo = m; else hi = m; }
+        const a = s[lo], b = s[hi], k = (t - a.t) / Math.max(1e-6, b.t - a.t), mix = (x, y) => x + (y - x) * k;
+        let dh = b.hd - a.hd; if (dh > 180) dh -= 360; if (dh < -180) dh += 360;
+        return { t, x: mix(a.x, b.x), y: mix(a.y, b.y), alt: mix(a.alt, b.alt), agl: mix(a.agl, b.agl), hd: a.hd + dh * k, pitch: mix(a.pitch, b.pitch), roll: mix(a.roll, b.roll), sp: mix(a.sp, b.sp), thr: a.thr, src: a.src, i: lo };
+    },
+    apply() {
+        const q = this.at(this.t), w = toWorld(q.x, q.y);
+        this.mesh.position.set(w.x, q.alt + DRONE_R, w.z); this.mesh.rotation.set(q.pitch * DEG, -q.hd * DEG, q.roll * DEG, 'YXZ');
+        // 到目前為止最後一個事件（通過門、碰撞…）
+        let ev = ''; const s = this.run.samples; for (let i = Math.min(q.i != null ? q.i : s.length - 1, s.length - 1); i >= 0; i--) { if (s[i].ev) { ev = s[i].ev; break; } }
+        const src = { kb: L('鍵盤'), pad: L('控制板'), 'kb+pad': L('鍵盤＋控制板'), auto: L('自動'), ai: 'AI' }[q.src] || '—';
+        $('rpInfo').textContent = LT`速度 ${q.sp.toFixed(2)} m/s　離地 ${q.agl.toFixed(2)} m　航向 ${Math.round((q.hd + 360) % 360)}°　輸入 ${src}` + (ev ? LT`　事件 ${ev}` : '');
+    },
+    // 起點～終點這一段用亮黃色標出來
+    drawSeg() {
+        if (this.seg) { scene.remove(this.seg); this.seg.geometry.dispose(); this.seg = null; }
+        if (this.from <= 0.01 && this.to >= this.T - 0.01) return;
+        const pts = this.run.samples.filter(s => s.t >= this.from && s.t <= this.to).map(s => { const w = toWorld(s.x, s.y); return new THREE.Vector3(w.x, s.alt + DRONE_R + 0.01, w.z); });
+        if (pts.length < 2) return;
+        // 用細管子畫，比一般線條明顯
+        const curve = new THREE.CatmullRomCurve3(pts);
+        this.seg = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.min(600, pts.length * 2), 0.025, 6, false), new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.85 })); this.seg.renderOrder = 4; scene.add(this.seg);
+    },
+    ui(seg) {
+        const f = v => v.toFixed(2) + ' s';
+        $('rpPlay').textContent = this.playing ? '⏸' : '▶';
+        $('rpTime').textContent = `${f(this.t)} / ${f(this.T)}`;
+        $('rpFromT').textContent = f(this.from); $('rpToT').textContent = f(this.to);
+        $('rpPos').value = Math.round(this.t * 100);
+        if (seg) this.drawSeg();
+    },
+    followCam(force) {
+        if (!$('rpFollow').checked && !force) return;
+        const d = this.mesh.position.clone().sub(orbit.target);
+        if (force) { orbit.target.copy(this.mesh.position); camera.position.copy(this.mesh.position).add(new THREE.Vector3(1.2, 1.1, -1.6)); camera.lookAt(this.mesh.position); }
+        else { orbit.target.add(d); camera.position.add(d); }
+        orbit.update();
+    },
+    step(dt) {
+        if (!this.run) return;
+        if (MODE === 'fly' && RUN.phase === 'air') { this.close(); return; }
+        if (this.playing) {
+            this.t += dt * this.speed;
+            if (this.t >= this.to) { this.t = this.to; this.playing = false; }
+            this.apply(); this.ui(); this.followCam();
+        }
+        if (this.label) this.label.visible = this.mesh.position.distanceTo(camera.position) > 1.6;
+    }
+};
+
+// ---------------- 介面接線 ----------------
+function setupPace() {
+    try {
+        PLAN.on = localStorage.getItem('fpvPlanOn') === '1'; AIP.on = localStorage.getItem('fpvAiOn') === '1';
+        const lv = localStorage.getItem('fpvAiLevel'); if (AI_LEVELS[lv]) AIP.level = lv;
+    } catch (e) { }
+    $('ghostOn').checked = GHOST.on; $('planOn').checked = PLAN.on; $('aiOn').checked = AIP.on; $('aiLevel').value = AIP.level;
+    $('ghostOn').addEventListener('change', e => GHOST.toggle(e.target.checked));
+    $('planOn').addEventListener('change', e => PLAN.toggle(e.target.checked));
+    $('aiOn').addEventListener('change', e => AIP.toggle(e.target.checked));
+    $('aiLevel').addEventListener('change', e => AIP.setLevel(e.target.value));
+    $('aiDemo').addEventListener('click', () => { $('pacePanel').hidden = true; AIP.demo(); });
+    // 重播列
+    $('rpPlay').addEventListener('click', () => REPLAY.toggle());
+    $('rpClose').addEventListener('click', () => REPLAY.close());
+    $('rpSpeed').addEventListener('change', e => { REPLAY.speed = +e.target.value || 1; });
+    $('rpPos').addEventListener('input', e => { if (!REPLAY.run) return; REPLAY.t = clamp(+e.target.value / 100, REPLAY.from, REPLAY.to); REPLAY.apply(); REPLAY.ui(); REPLAY.followCam(); });
+    $('rpFrom').addEventListener('input', e => {
+        if (!REPLAY.run) return; const v = Math.min(+e.target.value / 100, REPLAY.to - 0.1); REPLAY.from = Math.max(0, v); e.target.value = Math.round(REPLAY.from * 100);
+        if (REPLAY.t < REPLAY.from) { REPLAY.t = REPLAY.from; REPLAY.apply(); } REPLAY.ui(true);
+    });
+    $('rpTo').addEventListener('input', e => {
+        if (!REPLAY.run) return; const v = Math.max(+e.target.value / 100, REPLAY.from + 0.1); REPLAY.to = Math.min(REPLAY.T, v); e.target.value = Math.round(REPLAY.to * 100);
+        if (REPLAY.t > REPLAY.to) { REPLAY.t = REPLAY.to; REPLAY.apply(); } REPLAY.ui(true);
+    });
+    $('rpFollow').addEventListener('change', e => { if (e.target.checked) REPLAY.followCam(true); });
+}
 
 // ============================================================
 // 主程式：畫面、模式切換、鏡頭、HUD、主迴圈
@@ -3707,7 +4169,7 @@ function setMode(m) {
     if (m === 'fly') {
         select(null); prepareColliders(); RUN.reset(); COLL.contact = {}; placeDroneAtStart();
         // 開始飛行：清掉場上的舊軌跡線，預設不顯示（紀錄仍保留在「〰 軌跡」，要看再勾選）
-        $('traceShow').checked = false; TRACE.redraw();
+        TRACE.hideAll(); REPLAY.close(); AIP.stop(); GHOST.refresh(); PLAN.refresh();
         Object.keys(KEYS).forEach(k => { KEYS[k] = false; });
         MODE = 'fly'; setCamMode(0);
         MAP.shapes = null; MAP.collect();
@@ -3715,9 +4177,11 @@ function setMode(m) {
         if (MAP.pref) MAP.openPreview(); else toast(L('🚁 飛行模式：按 T 起飛（或按住 W），一離地就開始計時'));
     } else {
         if (RUN.phase === 'air') endRun(true);
+        AIP.stop();
         MODE = 'edit'; orbit.enabled = true; MAP.closePreview(); RUN.reset(); placeDroneAtStart(); frameCourse();
     }
     document.body.className = MODE;
+    if (MODE === 'edit') { GHOST.refresh(); PLAN.refresh(); }
     $('mEdit').classList.toggle('on', MODE === 'edit'); $('mFly').classList.toggle('on', MODE === 'fly');
     renderer.domElement.focus && renderer.domElement.focus();
     updateGateLabels(); needRender = true;
@@ -3744,6 +4208,8 @@ function updateCamera(dt) {
     camLabelText();
     // 沒在比賽、而且用滑鼠拖曳過：維持滑鼠的視角，目標跟著無人機
     if (userView && camMode !== 3) { orbit.update(); return; }
+    // 重播中（沒在比賽）：鏡頭交給重播列（跟隨重播機或用滑鼠）
+    if (REPLAY.run && RUN.phase !== 'air') { orbit.update(); return; }
     _f.set(Math.sin(yaw), 0, Math.cos(yaw));
     if (camMode === 0) {
         _t.copy(p).addScaledVector(_f, -1.25); _t.y += 0.5;
@@ -3851,8 +4317,10 @@ function animate() {
         syncDroneMesh();
         const spin = (drone.motorThrust || 0) * 6 * dt;
         drone.rotors.forEach((r, i) => { r.rotation.y += (i % 2 ? -1 : 1) * spin * 10; });
+        AIP.step(dt);
         updateCamera(dt); updateHUD(dt);
     } else { orbit.update(); }
+    REPLAY.step(dt); PLAN.update();
     updateGizmo();
     // 隨風擺動的旗子
     itemRoot.traverse(o => { if (o.userData.wave) o.rotation.y = Math.sin(tAll * 3 + o.id) * 0.25; });
@@ -3867,12 +4335,14 @@ function animate() {
 const isTyping = t => t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 function setupKeys() {
     window.addEventListener('keydown', e => {
-        if (e.key === 'Escape') { ['settings', 'serialPanel', 'tracePanel', 'help', 'boardPanel', 'sharePanel'].forEach(id => { $(id).hidden = true; }); MAP.closePreview(); }
+        if (e.key === 'Escape') { ['settings', 'serialPanel', 'tracePanel', 'help', 'boardPanel', 'sharePanel', 'pacePanel'].forEach(id => { $(id).hidden = true; }); MAP.closePreview(); }
         if (isTyping(e.target)) return;
         const k = e.key.toLowerCase();
         // 路線預覽開著：Enter、空白鍵或 T 關掉預覽，其他鍵不動作
         if (MAP.previewOpen) { if (k === 'enter' || k === ' ' || k === 't') { e.preventDefault(); if (MODE !== 'fly') setMode('fly'); MAP.closePreview(); } return; }
         if (!e.repeat && k === 'm') { SOUND.toggle(); return; }
+        // 重播中：空白鍵＝播放／暫停
+        if (REPLAY.run && k === ' ' && !(MODE === 'fly' && RUN.phase === 'air')) { e.preventDefault(); if (!e.repeat) REPLAY.toggle(); return; }
         if (MODE === 'edit') { editorKey(e); return; }
         if (e.ctrlKey && k !== 'control') return;
         if (k === ' ' || k === 'control' || k.startsWith('arrow')) e.preventDefault();
@@ -3884,6 +4354,8 @@ function setupKeys() {
         else if (k === 'c') setCamMode((camMode + 1) % 4);
         else if (k === 'v') { pipMode = (pipMode + 1) % 4; toast(LT`📷 ${PIP_NAMES[pipMode]}（V 切換）`); }
         else if (k === 'h') GHOST.toggle();
+        else if (k === 'j') PLAN.toggle();
+        else if (k === 'i') AIP.toggle();
         else if (k === 'k') CG.toggle('');
         else if (k === 'n') MAP.toggleMini();
         else if (k === 'p') MAP.openPreview();
@@ -3894,14 +4366,17 @@ function setupKeys() {
 function setupTopbar() {
     $('mEdit').addEventListener('click', () => setMode('edit'));
     $('mFly').addEventListener('click', () => setMode('fly'));
-    const dlg = id => { const show = $(id).hidden; ['settings', 'serialPanel', 'tracePanel', 'help', 'boardPanel', 'sharePanel'].forEach(x => { $(x).hidden = true; }); $(id).hidden = !show; };
+    const dlg = id => { const show = $(id).hidden; ['settings', 'serialPanel', 'tracePanel', 'help', 'boardPanel', 'sharePanel', 'pacePanel'].forEach(x => { $(x).hidden = true; }); $(id).hidden = !show; };
     $('btnSettings').addEventListener('click', () => dlg('settings'));
     $('btnSerial').addEventListener('click', () => { dlg('serialPanel'); updateSerialUI(); });
     $('btnTrace').addEventListener('click', () => { dlg('tracePanel'); TRACE.renderPanel(); });
     $('btnHelp').addEventListener('click', () => dlg('help'));
     document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => { $(b.dataset.close).hidden = true; }));
     $('btnSound').addEventListener('click', () => SOUND.toggle());
-    $('traceShow').addEventListener('change', () => { TRACE.redraw(); if ($('traceShow').checked) TRACE.frame(); });
+    $('btnPace').addEventListener('click', () => { dlg('pacePanel'); if (!PLAN.pts) PLAN.refresh(); else PLAN.info(); AIP.info(); });
+    $('traceAll').addEventListener('click', () => { TRACE.setAll(true); TRACE.frame(); });
+    $('traceNone').addEventListener('click', () => TRACE.setAll(false));
+    $('traceFrame').addEventListener('click', () => TRACE.frame());
     $('traceCsv').addEventListener('click', () => TRACE.exportCsv(false));
     $('traceCsvAll').addEventListener('click', () => TRACE.exportCsv(true));
     $('traceClear').addEventListener('click', () => { if (confirm(L('確定清除所有飛行軌跡紀錄嗎？'))) TRACE.clear(); });
@@ -3919,7 +4394,7 @@ function init() {
     try { course = saved ? normalizeCourse(saved) : normalizeCourse(BUILTIN_COURSES[0]); } catch (e) { course = normalizeCourse(BUILTIN_COURSES[0]); }
     $('courseName').value = course.name;
     rebuildAll(); placeDroneAtStart();
-    setupEditorUI(); setupTopbar(); setupKeys(); setupSerial(); setupRace(); AT.init();
+    setupEditorUI(); setupTopbar(); setupKeys(); setupSerial(); setupRace(); setupPace(); AT.init();
     MOTOR.setup({ mode: 'single' });
     frameCourse();
     updateGateLabels();
