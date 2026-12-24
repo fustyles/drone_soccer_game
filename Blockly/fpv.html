@@ -213,7 +213,7 @@
         <div id="tracePanel" class="panel dlg" hidden>
             <h3>〰 飛行軌跡紀錄<button class="btn x" data-close="tracePanel">✕</button></h3>
             <div class="muted">每次「起飛到降落」記錄一筆（每秒 20 筆資料）：位置、高度、離地高度、航向、速度、姿態、油門、搖桿、事件（起飛、通過關卡、碰撞、電子圍籬、降落）。</div>
-            <table id="runs"><thead><tr><th>#</th><th>場景</th><th>時間</th><th>關卡</th><th>碰撞</th><th>結果</th></tr></thead><tbody></tbody></table>
+            <table id="runs"><thead><tr><th>#</th><th>玩家</th><th>場景</th><th>時間</th><th>關卡</th><th>碰撞</th><th>結果</th></tr></thead><tbody></tbody></table>
             <div class="prow"><label>顯示軌跡線</label><input id="traceShow" type="checkbox"><span class="muted">顏色：藍＝慢、紅＝快</span></div>
             <div class="pbtns"><button id="traceCsv" class="btn pri">匯出選取的 CSV</button><button id="traceCsvAll" class="btn">匯出全部 CSV</button><button id="traceClear" class="btn">清除紀錄</button></div>
         </div>
@@ -2131,6 +2131,7 @@ function readSticks() {
 }
 function takeoff() {
     if (MAP.previewOpen) { MAP.closePreview(); return; }   // 路線預覽開著：先關掉預覽
+    if (RUN.phase === 'done') newRun();   // 上一趟已結束：先回到起飛地標，再起飛
     if (!drone.support) return;
     drone.autoFlightState = 'takingoff'; drone.takeoffTo = drone.position.y + 1.0;
     toast(L('🛫 自動起飛到離地 1 公尺'));
@@ -2293,6 +2294,8 @@ function runStep(dt) {
     const agl = drone.position.y - DRONE_R - groundW(drone.position.x, drone.position.z);
     // 停在貨物上、或吸著貨物放到地上，不算降落
     const grounded = drone.support && !drone.onCargo && !CG.magnet.held && drone.velocity.length() < 0.12 && drone.input.throttle < 0.05;
+    // 上一趟已結束又直接推油門：先回到起飛地標，新的一趟一定從起點開始計時
+    if (RUN.phase === 'done' && !drone.support && agl > 0.06) { newRun(); toast(L('↺ 回到起飛地標，重新開始')); return; }
     if (RUN.phase === 'ground' || RUN.phase === 'done') {
         if (!drone.support && agl > 0.06) { RUN.airT += dt; if (RUN.airT > 0.08) startRun(); } else RUN.airT = 0;
     } else if (RUN.phase === 'air') {
@@ -2303,6 +2306,14 @@ function runStep(dt) {
         TRACE.tick(dt);
         GHOST.tick(RUN.elapsed);
     }
+}
+// 新的一趟：回到起飛地標待命（貨物回原位、結果視窗關閉）
+function newRun() {
+    const held = Object.assign({}, KEYS);
+    RUN.reset(); COLL.contact = {}; placeDroneAtStart();
+    Object.keys(held).forEach(k => { KEYS[k] = held[k]; });
+    if (camMode !== 3) setCamMode(camMode);
+    TRACE.redraw();
 }
 function startRun() {
     RUN.phase = 'air'; RUN.t0 = RUN.simTime; RUN.elapsed = 0; RUN.groundT = 0;
@@ -2378,9 +2389,10 @@ function showResult(res) {
         <tr><td>${L('排名')}</td><td>${res.finished ? LT`第 ${res.rank} 名（共 ${res.count} 筆）` : L('沒有完賽，不列入排行榜')}</td></tr>
         <tr><td>${L('最佳成績')}</td><td>${best ? `${fmtTime(best.score)}　${escapeHtml(best.name)}` : '—'}</td></tr>
         </table>${splitHtml}
-        <div class="pbtns" style="justify-content:center"><button id="resTrace" class="btn">${L('〰 查看這次軌跡')}</button><button id="resBoard" class="btn">${L('🏆 排行榜')}</button><button id="resMap" class="btn">${L('🗺 路線預覽')}</button></div>
-        <div class="muted">${res.failed ? L('按 R 回到起飛地標重新開始') : L('按 T 或推油門再飛一次；按 R 回到起飛地標')}</div>`;
+        <div class="pbtns" style="justify-content:center"><button id="resAgain" class="btn pri">${L('🔁 再飛一次')}</button><button id="resTrace" class="btn">${L('〰 查看這次軌跡')}</button><button id="resBoard" class="btn">${L('🏆 排行榜')}</button><button id="resMap" class="btn">${L('🗺 路線預覽')}</button></div>
+        <div class="muted">${L('按「再飛一次」、T 或推油門：自動回到起飛地標重新開始')}</div>`;
     $('result').hidden = false;
+    $('resAgain').addEventListener('click', () => { newRun(); toast(L('↺ 回到起飛地標：按 T 起飛')); });
     $('resTrace').addEventListener('click', () => { $('result').hidden = true; TRACE.show(TRACE._s.runs.length ? TRACE._s.runs[TRACE._s.runs.length - 1].id : null); });
     $('resBoard').addEventListener('click', () => { $('result').hidden = true; BOARD.open(); });
     $('resMap').addEventListener('click', () => { $('result').hidden = true; MAP.openPreview(); });
@@ -2447,7 +2459,7 @@ const TRACE = (function () {
     const S = { runs: [], seq: 0, acc: 0, sel: null, line: null };
     function begin() {
         S.seq++;
-        const r = { id: S.seq, scene: course.name, started: new Date(), samples: [], events: [], pending: [], result: null };
+        const r = { id: S.seq, name: playerName(), scene: course.name, started: new Date(), samples: [], events: [], pending: [], result: null };
         S.runs.push(r); while (S.runs.length > MAX_RUNS) S.runs.shift();
         S.acc = 1 / HZ; S.sel = r.id;
         return r;
@@ -2481,20 +2493,20 @@ const TRACE = (function () {
     }
     function renderPanel() {
         const tb = $('runs').querySelector('tbody'); tb.innerHTML = '';
-        if (!S.runs.length) { tb.innerHTML = `<tr><td colspan="6" class="muted">${L('還沒有紀錄：起飛後就會開始記錄')}</td></tr>`; return; }
+        if (!S.runs.length) { tb.innerHTML = `<tr><td colspan="7" class="muted">${L('還沒有紀錄：起飛後就會開始記錄')}</td></tr>`; return; }
         S.runs.slice().reverse().forEach(r => {
             const tr = document.createElement('tr'); if (r.id === S.sel) tr.className = 'sel';
             const res = r.result || {};
-            tr.innerHTML = `<td>${r.id}</td><td>${escapeHtml(r.scene)}</td><td>${r.result ? fmtTime(res.time) : L('飛行中')}</td><td>${r.result ? `${res.gates}/${res.total}` : ''}</td><td>${r.result ? res.collisions : ''}</td><td>${resultText(r.result)}</td>`;
+            tr.innerHTML = `<td>${r.id}</td><td>${escapeHtml(r.name || '')}</td><td>${escapeHtml(r.scene)}</td><td>${r.result ? fmtTime(res.time) : L('飛行中')}</td><td>${r.result ? `${res.gates}/${res.total}` : ''}</td><td>${r.result ? res.collisions : ''}</td><td>${resultText(r.result)}</td>`;
             tr.addEventListener('click', () => { S.sel = r.id; redraw(); renderPanel(); frame(); });
             tb.appendChild(tr);
         });
     }
-    const COLS = ['run', 'scene', 't', 'x', 'y', 'alt', 'agl', 'heading', 'vx', 'vy', 'vz', 'speed', 'pitch', 'roll', 'throttle', 'stick_roll', 'stick_pitch', 'stick_yaw', 'stick_throttle', 'input', 'event'];
+    const COLS = ['run', 'name', 'scene', 't', 'x', 'y', 'alt', 'agl', 'heading', 'vx', 'vy', 'vz', 'speed', 'pitch', 'roll', 'throttle', 'stick_roll', 'stick_pitch', 'stick_yaw', 'stick_throttle', 'input', 'event'];
     function csv(list) {
         const q = s => /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
         const rows = [COLS.join(',')];
-        list.forEach(r => r.samples.forEach(s => rows.push([r.id, q(r.scene), s.t, s.x, s.y, s.alt, s.agl, s.hd, s.vx, s.vy, s.vz, s.sp, s.pitch, s.roll, s.thr, s.sx, s.sy, s.syaw, s.sz, s.src, q(s.ev)].join(','))));
+        list.forEach(r => r.samples.forEach(s => rows.push([r.id, q(r.name || ''), q(r.scene), s.t, s.x, s.y, s.alt, s.agl, s.hd, s.vx, s.vy, s.vz, s.sp, s.pitch, s.roll, s.thr, s.sx, s.sy, s.syaw, s.sz, s.src, q(s.ev)].join(','))));
         return '\ufeff' + rows.join('\n');
     }
     function exportCsv(all) {
@@ -3686,6 +3698,11 @@ function resize() {
 }
 
 function setMode(m) {
+    // 已經在飛行模式又按「開始飛行」：飛行中先提醒；已降落（或待命）就回到起飛地標重新開始
+    if (m === 'fly' && MODE === 'fly') {
+        if (RUN.phase === 'air') { toast(L('飛行中：先降落（L）或按 R 回到起飛地標')); return; }
+        MODE = '';
+    }
     if (m === MODE) return;
     if (m === 'fly') {
         select(null); prepareColliders(); RUN.reset(); COLL.contact = {}; placeDroneAtStart();
@@ -3863,7 +3880,7 @@ function setupKeys() {
         if (e.repeat) return;
         if (k === 't') takeoff();
         else if (k === 'l') land();
-        else if (k === 'r') { if (RUN.phase === 'air') endRun(true); RUN.reset(); COLL.contact = {}; placeDroneAtStart(); toast(L('↺ 回到起飛地標')); }
+        else if (k === 'r') { if (RUN.phase === 'air') endRun(true); newRun(); toast(L('↺ 回到起飛地標')); }
         else if (k === 'c') setCamMode((camMode + 1) % 4);
         else if (k === 'v') { pipMode = (pipMode + 1) % 4; toast(LT`📷 ${PIP_NAMES[pipMode]}（V 切換）`); }
         else if (k === 'h') GHOST.toggle();

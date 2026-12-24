@@ -1489,7 +1489,6 @@
  "掉進水池": "Fell into the pond",
  "不在降落地標上": "Not on the landing pad",
  "最佳完賽": "Best finish",
- "按 T 或推油門再飛一次；按 R 回到起飛地標": "Press T or push the throttle to fly again; press R to return to the takeoff pad",
  "✅ 通過 {0} 號門！全部關卡完成，請降落在降落地標": "✅ Passed gate {0}! All gates done, land on the landing pad",
  "✅ 通過 {0} 號門": "✅ Passed gate {0}",
  "⚠ {0} 號門順序不對，下一個是 {1} 號": "⚠ Gate {0} is out of order; next is gate {1}",
@@ -1683,7 +1682,6 @@
  "💦 失敗：掉進水池": "💦 Failed: splashdown in the pond",
  "✘ 失敗：沒有降落在降落地標上": "✘ Failed: did not land on the landing pad",
  "〰 查看這次軌跡": "〰 View this trace",
- "按 R 回到起飛地標重新開始": "Press R to return to the takeoff pad and start again",
  "失敗：掉進水池": "Failed: pond",
  "失敗：降落點不對": "Failed: wrong landing spot",
  "⏱ 計時中：降落在降落地標上才算完成，降落在別處＝失敗": "⏱ Timing: land on the landing pad to finish; landing anywhere else = fail",
@@ -2191,5 +2189,10 @@
  "左右差": "side error",
  "定位一次": "locate once",
  "估算X": "estimated X",
- "估算Y": "estimated Y"
+ "估算Y": "estimated Y",
+ "↺ 回到起飛地標，重新開始": "↺ Back to the takeoff pad, starting over",
+ "🔁 再飛一次": "🔁 Fly again",
+ "按「再飛一次」、T 或推油門：自動回到起飛地標重新開始": "Press \"Fly again\", T or push the throttle: you return to the takeoff pad and start over",
+ "↺ 回到起飛地標：按 T 起飛": "↺ Back to the takeoff pad: press T to take off",
+ "飛行中：先降落（L）或按 R 回到起飛地標": "In flight: land first (L) or press R to return to the takeoff pad"
 }
