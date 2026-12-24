@@ -31,6 +31,7 @@ Blockly/
 │   ├── tfjs/                   tf-4.20.0.min.js (for AI blocks)
 │   ├── cocossd/                coco-ssd-2.1.0.min.js + model/cocossd_model.js (AI SSD object detection)
 │   ├── jsqr/                   jsQR.js 1.4.0 (QR Code detection, Apache-2.0)
+│   ├── apriltag/               apriltag.js: AprilTag 3 (tag36h11) WebAssembly + LICENSE.md (BSD-2)
 │   ├── qrcode/                 qrcode.js (qrcode-generator 1.4.4, generates QR Codes, MIT)
 │   ├── tmpose/                 teachablemachine-pose-0.8.6.min.js (Teachable Machine pose classification)
 │   └── blockly/                Blockly 12.3.1 (Apache-2.0), msg/zh-hant.js and msg/en.js
@@ -43,7 +44,8 @@ Blockly/
 │   ├── indoor_course.js        Course layout: race course (gates 1–5)
 │   ├── indoor_slalom.js        Course layout: slalom practice (scene editor example)
 │   └── indoor_basic.js         Course layout: basic field (no layout)
-└── tools/i18n/                 i18n build tools (not needed to run the page)
+├── tools/i18n/                 i18n build tools (not needed to run the page)
+└── tools/apriltag/             wrapper source for the AprilTag WebAssembly (atwrap.c, only needed to rebuild it)
 ```
 
 ## FPV gate challenge (fpv.html)
@@ -57,6 +59,7 @@ A standalone page for designing your own FPV gate course and flying it against t
 * **Timing**: starts as soon as the drone leaves the ground and the game ends as soon as it lands: stopping on the landing pad = success, landing anywhere else (including a pond) = game over (failed); both leave a trace you can view with "View this trace". Passing every gate in order and landing on the landing pad = finish. Wrong-order gates, collisions and landing in a pond are also reported.
 * **Racing**: before flight a **course preview** is shown (top view: START → each gate → FINISH, route length, penalty rules, top 3; Enter to start, P to see it again); during flight a **minimap** at top left shows your position and route progress (N toggles); **gate guidance** (direction arrow, distance, climb/descend hint, yellow glow frame on the next gate; can be turned off in Settings); **split times** (each gate compared with #1); **penalties** (score = flight time + penalties; by default 1 s per collision, 2 s per wrong-order gate, 1 s per altitude/distance limit hit, adjustable and saved with the course); **leaderboard** (enter a player name, top 10 per course, CSV export); **ghost** (replays the #1 run, H toggles).
 * **Trace records**: one record per takeoff-to-landing (20 samples per second): position, altitude, height above ground, heading, speed, attitude, throttle, sticks, input source and events (takeoff, gate, gate_wrong, collision, geofence, landing, fail); can be drawn on the field when ticked (blue slow, red fast; hidden by default, and "Fly" clears the old line) and exported as CSV.
+* **AprilTag**: the "AprilTag" palette group has flat tags (down camera) and standing signs (front camera; "no post" hangs them on a gate), ID 0–586. In flight the down and front cameras are scanned in turn every 0.15 s (640×480); tags get orange outlines on the camera views, and the timer panel shows lines like "Down ID 0: ahead 13, right -21 cm, height 1.08 m, turn -20°" and "Front ID 2 (gate 2): distance 2.03 m, left 0.30 m". With a flat tag on the landing pad, landing reports how many centimeters off the tag center you were, and Settings can add "Landing offset from AprilTag, per 10 cm (s)". Built-in course 13 "Precision landing (AprilTag)": the sign on each gate has the gate number as its ID, the landing pad has ID 0 in the middle, and every 10 cm off costs 1 s. Text labels (START, gate numbers and so on) appear only in the main view, so the cameras and detection never see them covering a floor tag.
 * **Cameras**: front camera + down camera insets at the top right (crosshair = magnet, with the distance to what is below), V to switch; the view is locked during the race, and while waiting or afterwards the mouse can drag and zoom to inspect the course and traces (viewing a trace frames the whole trace).
 * **Course files**: "💾 Export" saves a `.fpv.json`, "📂 Open" loads it; the current course is auto-saved in the browser. "🔗 Share" compresses the course into a **share code** starting with `FPV1.`; you can also copy a link (`fpv.html#c=<code>`, which loads the course when opened) or scan a QR code (`lib/qrcode`, Kazuhiko Arase, MIT license). 10 built-in competition courses: Beginner three straight gates, S-shaped slalom, Figure 8, Oval track, Ups and downs, Tunnel and window, Drag race, Drone soccer goals, Valley cross-country, Championship mix.
 * All the code is in the single file `fpv.html` (not minified); it shares `lib/three` and `lang/` (the English dictionary) with `index.html`, and uses the same motor module, drone models and controller code as the simulator.
@@ -117,6 +120,7 @@ All libraries ship in the folder, so you can double-click the page and run offli
 | Teachable Machine pose library tmPose 0.8.6 (loaded with a pose model, includes its own TensorFlow.js 1.3.1, Apache-2.0) | `lib/tmpose/teachablemachine-pose-0.8.6.min.js` | https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js |
 | qrcode-generator 1.4.4 (QR code for FPV share codes and QR Code objects on the block platform, Kazuhiko Arase, MIT) | `lib/qrcode/qrcode.js` | FPV: none (if it can't be read, only the QR code is missing; share codes and links still work); block platform: https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js |
 | jsQR 1.4.0 (loaded the first time a QR Code detection block is used, Apache-2.0) | `lib/jsqr/jsQR.js` | https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js |
+| AprilTag 3 (tag36h11, WebAssembly, BSD-2; loaded on first use on the block platform, on page load in FPV) | `lib/apriltag/apriltag.js` | Block platform: https://fustyles.github.io/drone_soccer_game/Blockly/lib/apriltag/apriltag.js ; FPV: none (if it cannot be read, tags show as gray squares and are not detected) |
 
 YOLO and Teachable Machine models are always loaded from remote URLs (pose models also make tmPose download the PoseNet weights it needs from Google), so loading a model with AI blocks still needs internet; everything else (flight, sensing, collisions, image objects, save/open) works completely offline. Speech recognition and Gemini also need internet.
 
@@ -258,6 +262,27 @@ The "QR Code" category (after AI SSD, slate gray) uses jsQR to find QR Codes in 
 - The "AI models" panel has "QR test front / down camera". The scene editor can add 🔳 QR Code items too (content, standing / flat). QR results and outlines are cleared when a program ends.
 - Examples 36 "QR treasure hunt" (the down camera reads the NEXT cell on floor codes, stop by stop until END), 37 "QR signs" (the front camera reads while approaching and dodges signs by MOVE / DIST), 38 "QR delivery order" (the order code "A=Blue zone;B=Red zone" decides where each package goes).
 - Libraries: jsQR 1.4.0 (Apache-2.0) `lib/jsqr/jsQR.js`; codes are generated with `lib/qrcode/qrcode.js`. Both fall back to jsDelivr if the local file cannot be read.
+
+## AprilTag (relative position, precision landing, visual positioning)
+
+The "AprilTag" category (after QR Code, dark teal) detects tag36h11 tags (ID 0–586). Besides the image position it works out each tag's **distance, meters ahead / right / up and relative heading** from the drone. The detector is the official AprilTag 3 C library from AprilRobotics, compiled to WebAssembly with zig cc and embedded in `lib/apriltag/apriltag.js`: no model, and it works offline and when the page is opened by double-click.
+
+| Block | Description |
+|---|---|
+| 🏷 place AprilTag object ID _ side _ (position, height, front heading, flat / standing, collision) | Side = outer black edge (the whole tag with its white border is 1.25 ×). Object name "AprilTag ID", so image-object blocks can move, rotate and remove it; use each ID only once. Flat tags are for the down camera, top toward the front heading, and the drone can land on them |
+| 🏷 detect AprilTag in (which drone's) [down / front camera] image | 640×480, ordered nearest first; orange outlines on the camera view, the thick edge is the top of the tag |
+| number of AprilTags detected / AprilTag ID _ detected? / ID of AprilTag #N | Empty ID = any tag |
+| AprilTag ID _ [distance / meters ahead / right / above / relative heading / bearing / center X / Y / offset from image center X / Y / width / rotation in the image] | Empty ID = the nearest. Ahead / right / above follow the drone's own directions (negative = behind / left / below). Relative heading: for a flat tag, degrees to turn so the nose points like the top of the tag; for a standing tag, degrees to turn to face it squarely |
+| move relative to drone forward _ right _ m | Plug in "meters ahead / to the right" to correct the position |
+| 🏷 precision land on AprilTag ID _ [and line up heading / without lining up heading] | Automatic "look → correct → descend": lines up at 1.2, 0.6 and 0.35 m, then lands; if the tag is out of view but placed on the field, flies to it first |
+| estimate drone [field X / Y / height / heading] from AprilTags | Visual positioning from tags at known positions; -99 when no usable tag was seen |
+| set AprilTag real size _ m / clear AprilTag detection results | Size 0 = use the placed size; tags of unknown size count as 0.2 m with a warning in the log |
+
+- When a landing finishes on a flat tag, the log shows "🎯 Landed on AprilTag ID 3, 1.2 cm from its center".
+- Measured (0.2 m tags): the down camera reads them from 0.35 to 2.8 m above the floor with about 1–3 cm position error; the front camera reads them from 0.5 to 4 m, accurate in position and heading within 2 m, while angle estimates degrade at 3–4 m (visual positioning errors of about 30–75 cm).
+- Examples 39 "AprilTag precision landing" (built step by step: look, correct by ahead / right, descend 0.25 m, four times), 40 "AprilTag docking" (front camera: face the tag, then correct to 1 m in front at the same height), 41 "AprilTag visual positioning" (4 landmarks; estimate the position and compare with the real one).
+- The "AI models" panel has "AprilTag test front / down camera"; the scene editor can add 🏷 AprilTag items (ID, flat / standing). Results are cleared when a program ends.
+- Rebuilding the WebAssembly: `tools/apriltag/atwrap.c` (wrapper) + the official sources https://github.com/AprilRobotics/apriltag , compiled with `python3 -m ziglang cc --target=wasm32-wasi -O2 -mexec-model=reactor` (single-threaded); the .wasm goes into `apriltag.js` as base64.
 
 ## Teachable Machine image / pose models
 

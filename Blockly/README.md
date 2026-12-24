@@ -31,6 +31,7 @@ Blockly/
 │   ├── tfjs/                   tf-4.20.0.min.js（AI 積木用）
 │   ├── cocossd/                coco-ssd-2.1.0.min.js＋model/cocossd_model.js（AI SSD 物件偵測）
 │   ├── jsqr/                   jsQR.js 1.4.0（QR Code 偵測，Apache-2.0）
+│   ├── apriltag/               apriltag.js：AprilTag 3（tag36h11）WebAssembly＋LICENSE.md（BSD-2）
 │   ├── qrcode/                 qrcode.js（qrcode-generator 1.4.4，產生 QR Code，MIT）
 │   ├── tmpose/                 teachablemachine-pose-0.8.6.min.js（Teachable Machine 姿態分類）
 │   └── blockly/                Blockly 12.3.1（Apache-2.0 授權），msg/zh-hant.js 與 msg/en.js
@@ -44,6 +45,7 @@ Blockly/
     ├── indoor_slalom.js        場內布置：繞樁練習（場景編輯器範例）
     └── indoor_basic.js         場內布置：基本場地（無布置）
 tools/i18n/                     多語系建置工具（執行網頁不需要）
+tools/apriltag/                 AprilTag WebAssembly 的包裝原始碼（atwrap.c，重新編譯時才需要）
 ```
 
 ## FPV 穿越闖關（fpv.html）
@@ -57,6 +59,7 @@ tools/i18n/                     多語系建置工具（執行網頁不需要）
 * **計時**：一離地就開始，一降落就結束：停在降落地標上＝成功，降落在別處（含水池）＝遊戲失敗；兩種都留下軌跡，可按「查看這次軌跡」查看。依序通過所有關卡門、降落在降落地標上＝完賽；也會判定順序錯誤、碰撞次數、掉進水池。
 * **競賽**：開始飛行前先顯示**路線預覽**（俯視圖：START → 各號門 → FINISH、路線長度、罰秒規則、前 3 名，Enter 開始；P 再看）；飛行中左上角**小地圖**顯示目前位置與路線進度（N 開關）；**門的導引**（方向箭頭、距離、升降提示、下一道門的黃色光框，可在設定關掉）；**分段計時**（每道門和第 1 名比快慢）；**罰秒**（成績＝飛行時間＋罰秒，預設碰撞 1 秒、順序錯 2 秒、碰到限高限遠 1 秒，可調整並跟著場景存檔）；**排行榜**（輸入玩家名稱，每個場景前 10 名，可匯出 CSV）；**幽靈機**（重播第 1 名的飛行，H 開關）。
 * **軌跡紀錄**：每次起飛到降落一筆（每秒 20 筆）：位置、高度、離地高度、航向、速度、姿態、油門、搖桿、輸入來源、事件（takeoff、gate、gate_wrong、collision、geofence、landing、fail），可勾選畫在場上（藍慢紅快，預設不顯示；按「開始飛行」會清掉舊軌跡線）並匯出 CSV。
+* **AprilTag**：物件庫「AprilTag」可放平放的 tag（下鏡頭）或直立看板（前鏡頭，可選「沒有支柱」掛在門上），ID 0～586。飛行時每 0.15 秒輪流偵測下鏡頭與前鏡頭（640×480），鏡頭小畫面上用橘框標出，計時面板顯示「下 ID 0：前 13、右 -21 cm，高 1.08 m，轉 -20°」「前 ID 2（2 號門）：距離 2.03 m，偏左 0.30 m」。降落地標上有平放的 tag 時，降落結算「偏離 tag 中心幾公分」，設定裡可指定「降落偏離 AprilTag 每 10 公分罰幾秒」。內建場景第 13 個「精準降落（AprilTag）」：門上的看板 ID＝門號，降落坪中央是 ID 0，每偏 10 公分罰 1 秒。文字標籤（START、門號等）只顯示在主畫面，鏡頭與偵測看不到，不會擋住地上的 tag。
 * **鏡頭**：右上角前鏡頭＋下鏡頭（十字線＝吸盤位置，顯示離下方幾公分），V 切換；比賽計時中視角鎖定，待命或結束後可用滑鼠拖曳、縮放查看場景與軌跡（查看軌跡時自動框住整條軌跡）。
 * **場景檔**：「💾 匯出」存成 `.fpv.json`，「📂 載入」讀回；目前場景自動存在瀏覽器。「🔗 分享」把場景壓縮成 `FPV1.` 開頭的**分享碼**，也可複製連結（`fpv.html#c=分享碼`，打開就載入）或掃 QR Code（`lib/qrcode`，Kazuhiko Arase，MIT 授權）。內建 10 種競賽場景：入門直線三門、S 型繞桿、8 字繞行、橢圓環形賽道、高低起伏、隧道與窗口、直線競速、無人機足球射門、山谷越野、錦標賽綜合。
 * 程式都在 `fpv.html` 一個檔案裡（未壓縮），與 `index.html` 共用 `lib/three`、`lang/`（英文對照表）；馬達、機身模型、控制板程式與模擬器相同。
@@ -117,6 +120,7 @@ tools/i18n/                     多語系建置工具（執行網頁不需要）
 | Teachable Machine 姿態函式庫 tmPose 0.8.6（載入姿態模型時才載入，內含自己的 TensorFlow.js 1.3.1，Apache-2.0） | `lib/tmpose/teachablemachine-pose-0.8.6.min.js` | https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js |
 | qrcode-generator 1.4.4（FPV 分享碼的 QR Code、積木平台的 QR Code 物件，Kazuhiko Arase，MIT） | `lib/qrcode/qrcode.js` | FPV：無（讀不到時只是不顯示 QR Code，分享碼與連結照常可用）；積木平台：https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js |
 | jsQR 1.4.0（QR Code 偵測積木第一次使用時才載入，Apache-2.0） | `lib/jsqr/jsQR.js` | https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js |
+| AprilTag 3（tag36h11，WebAssembly，BSD-2；積木平台第一次使用時才載入，FPV 開頁時載入） | `lib/apriltag/apriltag.js` | 積木平台：https://fustyles.github.io/drone_soccer_game/Blockly/lib/apriltag/apriltag.js ；FPV：無（讀不到時 tag 顯示成灰色方塊、不偵測） |
 
 YOLO 與 Teachable Machine 模型一律從遠端網址載入（姿態模型載入時，tmPose 還會從 Google 下載它需要的 PoseNet 權重），所以 AI 積木載入模型時仍需要網路；其他功能（飛行、感測、碰撞、圖片物件、存檔／開啟）都可完全離線使用。
 
@@ -259,6 +263,27 @@ YOLO 在瀏覽器裡推論較慢，所以另外提供一套速度較快的 **AI 
 - 「AI 模型」面板有「QR 試偵測前鏡頭／下鏡頭」。場景編輯器也能加入 🔳 QR Code（內容、直立／平放）。程式結束時清除 QR 結果與綠框。
 - 範例 36「QR 尋寶」（下鏡頭讀地面 QR 的 NEXT 格子，一站一站飛到 END）、37「QR 看板」（前鏡頭邊靠近邊讀，依 MOVE／DIST 閃過看板）、38「QR 派單」（派單 QR「A=藍區;B=紅區」決定每件貨物送到哪個目標區）。
 - 函式庫：jsQR 1.4.0（Apache-2.0）`lib/jsqr/jsQR.js`，產生 QR 用 `lib/qrcode/qrcode.js`；讀不到本機檔時改從 jsDelivr 載入。
+
+## AprilTag（相對位置、精準降落、視覺定位）
+
+「AprilTag」分類（排在 QR Code 之後，深青綠）：偵測 tag36h11（ID 0～586），除了畫面位置，還算出 tag 相對無人機的**距離、前／右／上幾公尺與相對航向**。偵測核心是 AprilRobotics 官方的 AprilTag 3 C 函式庫，用 zig cc 編成 WebAssembly 後內嵌在 `lib/apriltag/apriltag.js`，不需要模型，雙擊開檔、離線都能用。
+
+| 積木 | 說明 |
+|---|---|
+| 🏷 放置 AprilTag 物件 ID ＿ 邊長 ＿（位置、離地高度、正面朝向、平放／直立、碰撞） | 邊長＝黑框外緣（整張含白邊是 1.25 倍）。物件名稱「AprilTag ID」，可用圖片物件積木移動、旋轉、移除；同一個 ID 只放一個。平放給下鏡頭、上方朝「正面朝向」，無人機可以停在上面 |
+| 🏷 用 AprilTag 偵測（哪一台的）[下／前鏡頭] 畫面 | 640×480，依距離由近到遠排列；鏡頭畫面上畫橘框，粗邊是 tag 的上方 |
+| 偵測到 AprilTag 的數目／有偵測到 AprilTag ID ＿ ？／第 N 個 AprilTag 的 ID | ID 留空＝任何 tag |
+| AprilTag ID ＿ 的 [距離／在前方／在右方／在上方幾公尺／相對航向／方位角／中心 X／Y／偏離畫面中央 X／Y／寬度／畫面中的旋轉角度] | ID 留空＝最近的。前、右、上以機身方向為準（負數＝後、左、下）。相對航向：平放的 tag＝機頭要轉幾度才和 tag 上方同方向；直立的 tag＝要轉幾度才正對 tag |
+| 依機身方向移動 前方 ＿ 右方 ＿ 公尺 | 直接接「在前方／在右方幾公尺」修正位置 |
+| 🏷 精準降落到 AprilTag ID ＿ 上 [並對齊方向／不對齊方向] | 自動「看 → 修正 → 下降」：1.2、0.6、0.35 公尺各對準一次再降落；看不到時，tag 若在場上會先飛過去 |
+| 用 AprilTag 估算無人機的 [場地 X／Y／高度／航向] | 視覺定位：用放在已知位置的 tag 反推無人機位置；沒有可用的 tag 時 -99 |
+| 設定 AprilTag 實際邊長 ＿ 公尺／清除 AprilTag 偵測結果 | 邊長 0＝用放置時的邊長；不知道邊長的 tag 先當 0.2 m 並在記錄區提醒 |
+
+- 降落完成時，如果停在平放的 tag 上，記錄區顯示「🎯 降落在 AprilTag ID 3 上，偏離中心 1.2 公分」。
+- 實測（邊長 0.2 公尺）：下鏡頭離地 0.35～2.8 公尺都讀得到，位置誤差約 1～3 公分；前鏡頭 0.5～4 公尺讀得到，2 公尺內位置與航向準確，3～4 公尺時角度估算誤差變大（視覺定位誤差約 30～75 公分）。
+- 範例 39「AprilTag 精準降落」（積木一步步寫：看、依前方／右方修正、下降 0.25 公尺，重複 4 次）、40「AprilTag 停靠」（前鏡頭：轉到正對、修正到正前方 1 公尺與同高）、41「AprilTag 視覺定位」（4 個地標，估算位置並和實際比較誤差）。
+- 「AI 模型」面板有「AprilTag 試偵測前鏡頭／下鏡頭」；場景編輯器可加入 🏷 AprilTag（ID、平放／直立）。程式結束時清除結果。
+- 重新編譯 WebAssembly：`tools/apriltag/atwrap.c`（包裝程式）＋官方原始碼 https://github.com/AprilRobotics/apriltag ，以 `python3 -m ziglang cc --target=wasm32-wasi -O2 -mexec-model=reactor` 編譯（單執行緒），再把 .wasm 以 base64 放進 `apriltag.js`。
 
 ## Teachable Machine 圖像／姿態模型
 

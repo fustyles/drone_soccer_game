@@ -13,6 +13,7 @@
     <script src="lang/i18n.js"></script>
     <script src="lang/en.js"></script>
     <script src="lib/qrcode/qrcode.js"></script>
+    <script src="lib/apriltag/apriltag.js"></script>
     <style>
         * { box-sizing: border-box; }
         html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1220; font-family: system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif; color: #0f172a; }
@@ -96,7 +97,9 @@
         #splitInfo.fast { color: #4ade80; } #splitInfo.slow { color: #fca5a5; }
         #penInfo { font-size: 12px; color: #fca5a5; font-weight: 800; }
         #cargoInfo { font-size: 12px; color: #fed7aa; font-weight: 800; }
-        #splitInfo:empty, #penInfo:empty, #cargoInfo:empty { display: none; }
+        #tagInfo { font: 700 12px/1.35 ui-monospace, Consolas, monospace; color: #fdba74; white-space: pre-line; }
+        #splitInfo:empty, #penInfo:empty, #cargoInfo:empty, #tagInfo:empty { display: none; }
+        #atagFront { position: absolute; pointer-events: none; }
         #guide { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(244, 114, 182, .35); }
         #guideArrow { width: 30px; height: 30px; flex: none; transition: transform .12s linear; color: #facc15; }
         #guideArrow.ok { color: #4ade80; }
@@ -157,7 +160,7 @@
         <div id="props" class="panel"></div>
         <div id="edHint" class="panel">選取後拖曳控制點：<b style="color:#f97316">● 橘色</b> 旋轉　<b style="color:#2563eb">■ 藍色</b> 放大縮小　<b style="color:#16a34a">▲ 綠色</b> 升降（或 Shift＋拖曳物件）　Alt＝不貼齊　拖曳物件移動　方向鍵微調　<kbd>Q</kbd>/<kbd>E</kbd> 旋轉　<kbd>PgUp</kbd>/<kbd>PgDn</kbd> 升降　<kbd>Del</kbd> 刪除　<kbd>Ctrl</kbd>+<kbd>D</kbd> 複製　<kbd>Ctrl</kbd>+<kbd>Z</kbd> 復原　右鍵拖曳／滾輪：轉動與縮放視角</div>
 
-        <div id="timerBox" class="hud"><div id="timer">00:00.00</div><div id="timerState">待命：按 T 起飛，一離地就開始計時</div><div id="gateInfo"></div><div id="splitInfo"></div><div id="cargoInfo"></div><div id="penInfo"></div><div id="guide"><svg id="guideArrow" viewBox="0 0 30 30"><path d="M15 2 L26 24 L15 18 L4 24 Z" fill="currentColor" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/></svg><span id="guideText"></span></div></div>
+        <div id="timerBox" class="hud"><div id="timer">00:00.00</div><div id="timerState">待命：按 T 起飛，一離地就開始計時</div><div id="gateInfo"></div><div id="splitInfo"></div><div id="tagInfo"></div><div id="cargoInfo"></div><div id="penInfo"></div><div id="guide"><svg id="guideArrow" viewBox="0 0 30 30"><path d="M15 2 L26 24 L15 18 L4 24 Z" fill="currentColor" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/></svg><span id="guideText"></span></div></div>
         <canvas id="miniMap" class="hud" hidden></canvas>
         <div id="tele" class="hud"></div>
         <div id="keys" class="hud">
@@ -172,6 +175,7 @@
         <div id="camLabel" class="hud"></div>
         <div id="pipLabel" class="hud">前鏡頭 FPV</div>
         <div id="pipDown" class="hud" hidden><span id="pipDownLab">下鏡頭</span></div>
+        <div id="atagFront" hidden></div>
         <div id="result" class="hud" hidden></div>
         <div id="toast"></div>
 
@@ -192,6 +196,7 @@
             <div class="prow"><label>碰到限高或限遠一次（秒）</label><input id="ruleFence" type="number" min="0" max="30" step="0.5"></div>
             <div class="prow"><label>貨物摔壞一件（秒）</label><input id="ruleBroke" type="number" min="0" max="30" step="0.5"></div>
             <div class="prow"><label>貨物被撞掉一次（秒）</label><input id="ruleKnock" type="number" min="0" max="30" step="0.5"></div>
+            <div class="prow"><label>降落偏離 AprilTag 每 10 公分（秒）</label><input id="ruleTag" type="number" min="0" max="30" step="0.5"></div>
             <div class="muted">成績＝飛行時間＋罰秒。依序通過所有關卡、降落在降落地標上才算完賽，才會列入排行榜。</div>
             <div class="prow"><label>貼齊格線（設計）</label><select id="setSnap"><option value="0">不貼齊</option><option value="0.1">0.1 公尺</option><option value="0.25">0.25 公尺</option><option value="0.5">0.5 公尺</option><option value="1">1 公尺</option></select></div>
         </div>
@@ -255,7 +260,7 @@
                 <li>「關卡門」類的物件會依「關卡序號」排出穿越順序；飛行時按順序通過才算數。</li>
                 <li>場上一定有一個「起飛地標」與一個「降落地標」：起飛地標放在哪，無人機就從哪裡出發（機頭朝向＝地標朝向）。</li>
                 <li>山丘會改變地形高度；其他物件會自動放在地面（或山丘）上，「離地高度」是離開地面的距離。</li>
-                <li>上方可載入 12 種內建場景（10 種競賽賽道＋2 種載物任務），也可以「匯出」成檔案分享、再「載入」回來；目前的場景會自動存在瀏覽器。</li>
+                <li>上方可載入 13 種內建場景（10 種競賽賽道＋2 種載物任務＋1 種 AprilTag 精準降落），也可以「匯出」成檔案分享、再「載入」回來；目前的場景會自動存在瀏覽器。</li>
             </ul>
             <b>飛行</b>
             <ul>
@@ -275,6 +280,7 @@
                 <li><b>排行榜</b>：在上方輸入玩家名稱，完賽就會記錄；每個場景保留前 10 名，可匯出 CSV。</li>
                 <li><b>幽靈機</b>：起飛後會出現半透明的藍色無人機，重播第 1 名的飛行（<kbd>H</kbd> 開關）。</li>
                 <li><b>載物任務</b>：物件庫「載物任務」可放貨物與目標區。飛到貨物上（直接停在箱子上最容易）按 <kbd>K</kbd> 開啟磁力吸盤，對準中心就會吸住；飛到目標區再按 <kbd>K</kbd> 放下。載重會讓起飛、爬升、煞車變慢；易碎貨物從高處落下會摔壞，撞到東西太用力貨物會掉。有貨物的場景要全部送達才算完賽；停在貨物上不算降落。</li>
+                <li><b>AprilTag</b>：物件庫「AprilTag」可放平放的 tag（給下鏡頭）或直立看板（給前鏡頭），ID 0～586。飛行時會自動偵測鏡頭畫面，小畫面上用橘框標出 tag，計時面板顯示 tag 在前方、右方幾公分與要轉幾度；tag 靠近關卡門時標出門號。把平放的 tag 放在降落地標上，降落時會結算「偏離 tag 中心幾公分」，可在設定裡指定每 10 公分罰幾秒（內建場景「精準降落（AprilTag）」）。</li>
                 <li><b>分享碼</b>：「🔗 分享」把場景變成一串文字、連結或 QR Code；別人貼上分享碼或打開連結就能載入同一個場景。</li>
             </ul>
         </div>
@@ -858,6 +864,7 @@ function labelSprite(text, opts) {
     const s = opts.scale || 0.6; sp.scale.set(s, s / 2, 1);
     sp.material.color.set(opts.color || '#ffffff');
     sp.renderOrder = 5;
+    sp.layers.set(3);   // 文字標籤只給主畫面看：無人機的下鏡頭與 AprilTag 偵測看不到（不會擋住地上的 tag）
     return sp;
 }
 const imgTexCache = new Map();
@@ -1738,6 +1745,162 @@ const CG = {
 };
 
 // ============================================================
+// AprilTag（FPV 版）：tag36h11，ID 0～586（lib/apriltag/apriltag.js：AprilTag 3 官方 C 函式庫編成的 WebAssembly，BSD-2）
+//   · 物件：平放（給下鏡頭）或直立（看板，給前鏡頭）；放在降落地標上就成了「精準降落坪」
+//   · 飛行時每 0.15 秒輪流偵測下鏡頭、前鏡頭（640×480），HUD 顯示最近的 tag 在哪裡
+//   · 鏡頭小畫面上用橘框標出偵測到的 tag；tag 靠近關卡門時標出「門 N」
+//   · 降落時如果降落地標上有平放的 tag，結算「偏離 tag 中心幾公分」，可設定每 10 公分罰幾秒
+// ============================================================
+TYPES.apriltag = {
+    cat: 'tag', icon: '🏷', label: 'AprilTag', color: '#0f766e',
+    params: [P('tag', 'Tag ID (0-586)', 0, 586, 1), P('s', L('邊長（黑框外緣）'), 0.05, 2, 0.05),
+        P('lay', L('擺放'), 0, 0, 0, { kind: 'select', opts: [['flat', L('平放在地面（下鏡頭）')], ['stand', L('直立看板（前鏡頭）')]] }),
+        P('lift', L('直立時下緣離地'), 0, 5, 0.05), P('post', L('直立時的支柱'), 0, 0, 0, { kind: 'select', opts: [['yes', L('有支柱')], ['no', L('沒有（掛在門上）')]] })],
+    defaults: { tag: 0, s: 0.3, lay: 'flat', lift: 0.8, post: 'yes' },
+    build(it) {
+        const id = clamp(Math.round(+it.p.tag || 0), 0, 586), s = clamp(+it.p.s || 0.3, 0.05, 2), W = s * 1.25, g = new THREE.Group();
+        const tex = AT.texture(id), m = new THREE.MeshBasicMaterial({ map: tex, color: 0xf2f2f2 });
+        if (it.p.lay === 'stand') {
+            const lift = Math.max(0, +it.p.lift || 0), t = 0.012;
+            g.add(boxMesh(W + 0.02, W + 0.02, t, mat('#334155'), [0, lift + W / 2, -t / 2 - 0.001]));
+            g.add(mesh(new THREE.PlaneGeometry(W, W), m, [0, lift + W / 2, 0.001], false));
+            if (lift > 0.03 && it.p.post !== 'no') g.add(rodMesh([0, 0, -0.03], [0, lift, -0.03], 0.02, mat('#64748b')));
+            return { group: g, prims: [{ t: 'box', c: [0, lift + W / 2, -t / 2], h: [W / 2 + 0.01, W / 2 + 0.01, t / 2] }] };
+        }
+        const top = mesh(new THREE.PlaneGeometry(W, W).rotateX(-Math.PI / 2), m, [0, 0.024, 0], false);
+        top.rotation.y = Math.PI;   // 圖的上方朝「朝向」
+        m.polygonOffset = true; m.polygonOffsetFactor = -2;
+        g.add(top);
+        return { group: g, prims: [] };
+    }
+};
+PALETTE.push({ cat: 'tag', title: 'AprilTag' }, { type: 'apriltag' }, { type: 'apriltag', label: L('AprilTag 看板'), icon: '🪧', p: { lay: 'stand', s: 0.3, lift: 0.8 } });
+
+const AT = {
+    last: { down: [], front: [] }, _acc: 0, _turn: 0, rt: null, det: null, busy: false, ok: false,
+    _tex: new Map(),
+    // tag 圖（10×10 格，含白邊）：函式庫還沒載入時先用灰色方塊
+    texture(id) {
+        if (this._tex.has(id)) return this._tex.get(id);
+        const ok = window.AprilTag && AprilTag.tagBits;
+        const t = canvasTex(320, 320, (c) => {
+            const bits = ok ? AprilTag.tagBits(id) : null, k = 32;
+            for (let r = 0; r < 10; r++) for (let q = 0; q < 10; q++) { c.fillStyle = bits ? (bits[r][q] ? '#fff' : '#000') : (r === 0 || q === 0 || r === 9 || q === 9 ? '#fff' : '#555'); c.fillRect(q * k, r * k, k, k); }
+        });
+        t.magFilter = THREE.NearestFilter;
+        if (ok) this._tex.set(id, t);
+        return t;
+    },
+    items() { const a = []; objs.forEach(o => { if (o.it.type === 'apriltag') a.push(o); }); return a; },
+    has() { return course.items.some(i => i.type === 'apriltag'); },
+    init() {
+        if (!window.AprilTag) return;
+        AprilTag.ready.then(() => { this.ok = true; }).catch(() => { });
+    },
+    // 鏡頭：下鏡頭直接用；前鏡頭用掛在前鏡頭上、和 FPV 畫面同樣上仰角的 78° 4:3 鏡頭
+    cams() {
+        if (!this.det && camFront) { this.det = new THREE.PerspectiveCamera(78, 4 / 3, 0.02, 600); camFront.add(this.det); this.det.rotation.x = fpvCam ? fpvCam.rotation.x : 0; }
+        return { down: camDown, front: this.det };
+    },
+    step(dt) {
+        if (!this.ok || MODE !== 'fly' || !this.has()) { this.last.down = []; this.last.front = []; return; }
+        this._acc += dt; if (this._acc < 0.15) return; this._acc = 0;
+        const which = this._turn++ % 2 ? 'front' : 'down';
+        if (which === 'front' && !this.items().some(o => o.it.p.lay === 'stand')) { this.last.front = []; return; }
+        try { this.last[which] = this.detect(which); } catch (e) { this.last[which] = []; }
+    },
+    detect(which) {
+        const W = 640, H = 480, cam = this.cams()[which];
+        if (!cam) return [];
+        if (!this.rt) { this.rt = new THREE.WebGLRenderTarget(W, H); this.px = new Uint8Array(W * H * 4); this.gray = new Uint8Array(W * H); }
+        if (fpvCam && this.det) this.det.rotation.x = fpvCam.rotation.x;
+        const a = cam.aspect; cam.aspect = 4 / 3; cam.updateProjectionMatrix();
+        drone.visualParts.forEach(o => { o.visible = false; });
+        const held = CG.magnet.held; if (held) held.group.visible = false;
+        scene.updateMatrixWorld();
+        renderer.setRenderTarget(this.rt); renderer.render(scene, cam); renderer.readRenderTargetPixels(this.rt, 0, 0, W, H, this.px); renderer.setRenderTarget(null);
+        drone.visualParts.forEach(o => { o.visible = true; }); if (held) held.group.visible = true;
+        cam.aspect = a; cam.updateProjectionMatrix();
+        const px = this.px, g = this.gray;
+        for (let y = 0; y < H; y++) { const src = (H - 1 - y) * W * 4, dst = y * W; for (let x = 0; x < W; x++) { const j = src + x * 4; g[dst + x] = (px[j] * 77 + px[j + 1] * 150 + px[j + 2] * 29) >> 8; } }
+        const f = (H / 2) / Math.tan(cam.fov * Math.PI / 360);
+        const raw = AprilTag.detect(g, W, H, f, f, W / 2 - 0.5, H / 2 - 0.5);
+        const F = new THREE.Matrix4().makeScale(1, -1, -1), M = new THREE.Matrix4(), out = [];
+        const ry = drone.rotation.y, fw = { x: Math.sin(ry), z: Math.cos(ry) }, rt = { x: -Math.cos(ry), z: Math.sin(ry) };
+        raw.forEach(r => {
+            if (r.hamming > 1 || r.margin < 20) return;
+            const o = this.items().find(q => Math.round(+q.it.p.tag || 0) === r.id);
+            const s = o ? clamp(+o.it.p.s || 0.3, 0.05, 2) : 0.3, R = r.R;
+            M.set(R[0], R[1], R[2], r.t[0] * s, R[3], R[4], R[5], r.t[1] * s, R[6], R[7], R[8], r.t[2] * s, 0, 0, 0, 1);
+            const wT = cam.matrixWorld.clone().multiply(F).multiply(M).multiply(F);
+            const p = new THREE.Vector3().setFromMatrixPosition(wT), d = p.clone().sub(drone.position);
+            const e = wT.elements, n = { x: e[8], z: e[10], y: e[9] }, u = { x: e[4], z: e[6] };
+            const flat = Math.abs(n.y) > 0.7;
+            // 相對航向：平放＝機頭要轉幾度才和 tag 上方同方向；直立＝機頭要轉幾度才正對 tag（順時針為正）
+            const tgt = flat ? u : { x: -n.x, z: -n.z };
+            const yaw = Math.atan2(tgt.x * rt.x + tgt.z * rt.z, tgt.x * fw.x + tgt.z * fw.z) / DEG;
+            out.push({ id: r.id, obj: o, fwd: d.x * fw.x + d.z * fw.z, right: d.x * rt.x + d.z * rt.z, up: d.y, dist: d.length(), yaw, gate: o ? this.gateOf(o) : 0 });
+        });
+        return out.sort((a, b) => a.dist - b.dist);
+    },
+    // tag 在關卡門附近（水平 1 公尺內）＝這道門的標記
+    gateOf(o) {
+        let best = 0, bd = 1;
+        objs.forEach(q => { if (!isGate(q.it)) return; const dd = Math.hypot(q.it.x - o.it.x, q.it.y - o.it.y); if (dd < bd) { bd = dd; best = q.it.ord || 0; } });
+        return best;
+    },
+    hud() {
+        if (!this.has()) return '';
+        if (!this.ok) return L('🏷 AprilTag 偵測函式庫載入中…');
+        const parts = [], cm = v => (v * 100).toFixed(0);
+        const d = this.last.down[0];
+        if (d) parts.push(LT`🏷 下 ID ${d.id}：前 ${cm(d.fwd)}、右 ${cm(d.right)} cm，高 ${(-d.up).toFixed(2)} m，轉 ${d.yaw.toFixed(0)}°`);
+        const f = this.last.front[0];
+        if (f) parts.push((f.gate ? LT`🏷 前 ID ${f.id}（${f.gate} 號門）` : LT`🏷 前 ID ${f.id}`) + LT`：距離 ${f.dist.toFixed(2)} m，${f.right >= 0 ? L('偏右') : L('偏左')} ${Math.abs(f.right).toFixed(2)} m、${f.up >= 0 ? L('偏高') : L('偏低')} ${Math.abs(f.up).toFixed(2)} m`);
+        return parts.join('\n') || L('🏷 鏡頭裡沒有 AprilTag');
+    },
+    // 鏡頭小畫面上的框：用偵測到的 ID，把場上那個 tag 的四個角投影到畫面
+    overlay(cam, el, x0, y0, w, h, list) {
+        let cv = el.querySelector('canvas.atag');
+        if (!list || !list.length) { if (cv) cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); return; }
+        if (!cv) { cv = document.createElement('canvas'); cv.className = 'atag'; cv.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none'; el.appendChild(cv); }
+        if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+        const c = cv.getContext('2d'); c.clearRect(0, 0, w, h);
+        const a = cam.aspect; cam.aspect = w / h; cam.updateProjectionMatrix();
+        c.font = '700 10px ui-monospace, monospace';
+        list.forEach(d => {
+            if (!d.obj) return;
+            const s = clamp(+d.obj.it.p.s || 0.3, 0.05, 2) * 0.5, it = d.obj.it, gpos = d.obj.group;
+            const pts = (it.p.lay === 'stand'
+                ? [[-s, 1, 1], [s, 1, 1], [s, -1, 1], [-s, -1, 1]].map(([x, sy]) => new THREE.Vector3(x, (+it.p.lift || 0) + s * 1.25 + sy * s, 0.002))
+                : [[-s, -s], [s, -s], [s, s], [-s, s]].map(([x, z]) => new THREE.Vector3(x, 0.025, z))).map(v => v.applyMatrix4(gpos.matrixWorld).project(cam));
+            if (pts.some(p => p.z > 1)) return;
+            const P = pts.map(p => [(p.x + 1) / 2 * w, (1 - p.y) / 2 * h]);
+            c.strokeStyle = '#f97316'; c.lineWidth = 2; c.beginPath(); P.forEach((p, k) => k ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.stroke();
+            const t = `ID${d.id} ${d.dist.toFixed(2)}m`, tw = c.measureText(t).width + 6, tx = Math.max(0, Math.min(w - tw, Math.min(...P.map(p => p[0])))), ty = Math.max(0, Math.min(...P.map(p => p[1])) - 14);
+            c.fillStyle = 'rgba(194,65,12,.92)'; c.fillRect(tx, ty, tw, 13); c.fillStyle = '#fff'; c.fillText(t, tx + 3, ty + 10);
+        });
+        cam.aspect = a; cam.updateProjectionMatrix();
+    },
+    // 降落結算：降落地標上的平放 tag
+    padTag() {
+        const f = finishItem(); if (!f) return null;
+        let best = null;
+        this.items().forEach(o => {
+            if (o.it.p.lay === 'stand') return;
+            const l = rotLocal(o.it.x - f.x, o.it.y - f.y, f.hdg);
+            if (Math.abs(l[0]) <= f.p.size / 2 && Math.abs(l[1]) <= f.p.size / 2) best = o;
+        });
+        return best;
+    },
+    landErr() {
+        const o = this.padTag(); if (!o) return null;
+        const fp = toField(drone.position.x, drone.position.z);
+        return { id: Math.round(+o.it.p.tag || 0), cm: Math.round(Math.hypot(fp.x - o.it.x, fp.y - o.it.y) * 1000) / 10 };
+    }
+};
+
+// ============================================================
 // Web Serial 控制板（與積木飛控模擬器相同）：每行「左X,左Y,右X,右Y」（0～255）
 //   左搖桿：上下＝升降、左右＝偏航；右搖桿：上下＝前後、左右＝平移；5% 中央死區＋輕微指數曲線
 // ============================================================
@@ -1923,7 +2086,7 @@ function buildDrone() {
     drone.cageMat = cageMat;
     // 前鏡頭（跟著機身傾斜，與實機相同）；FPV 主畫面用同一個位置，可加上仰角
     camFront = new THREE.PerspectiveCamera(78, 4 / 3, 0.02, 600); camFront.position.set(0, 0, 0.085); camFront.lookAt(0, 0, 1); droneGroup.add(camFront);
-    fpvCam = new THREE.PerspectiveCamera(90, 16 / 9, 0.02, 600); camFront.add(fpvCam);
+    fpvCam = new THREE.PerspectiveCamera(90, 16 / 9, 0.02, 600); fpvCam.layers.enable(3); camFront.add(fpvCam);
     // 下鏡頭：機身底部正中央往下看，畫面上方＝機頭方向（看貨物、目標區、對準吸盤）
     camDown = new THREE.PerspectiveCamera(80, 4 / 3, 0.01, 200); camDown.position.set(0, -0.06, 0); camDown.up.set(0, 0, 1); camDown.lookAt(0, -1, 0); droneGroup.add(camDown);
     drone.visualParts = [inner, cage];
@@ -2165,6 +2328,7 @@ function endRun(aborted) {
     const onPad = !aborted && onFinishPad(), inPond = !aborted && !onPad && inPondNow();
     const total = totalGates(), inOrder = RUN.nextGate - 1;
     const res = { time: r2(RUN.elapsed), gates: inOrder, total, wrong: RUN.wrong, collisions: COLL.count - RUN.collisions0, onPad, inPond, aborted: !!aborted };
+    res.tagLand = onPad ? AT.landErr() : null;
     const cg = CG.counts(); res.cargo = cg.total; res.delivered = cg.delivered; res.broken = cg.broken; res.knocked = cg.knocked;
     res.failed = !aborted && !onPad;            // 沒有降落在降落地標上：遊戲失敗
     res.finished = !aborted && onPad && inOrder === total && cg.delivered === cg.total;   // 有貨物的場景：全部送達才算完賽
@@ -2193,6 +2357,7 @@ function showResult(res) {
     if (res.fence) penParts.push(LT`限高限遠 ${res.fence}×${R.fence}`);
     if (res.broken) penParts.push(LT`摔壞 ${res.broken}×${R.broke}`);
     if (res.knocked) penParts.push(LT`撞掉 ${res.knocked}×${R.knock}`);
+    if (res.tagLand && R.tag) penParts.push(LT`偏離 tag ${res.tagLand.cm} cm（每 10 cm ${R.tag} 秒）`);
     // 分段：每道門的時間、與第 1 名比較
     let splitHtml = '';
     if (res.splits.length) {
@@ -2208,6 +2373,7 @@ function showResult(res) {
         <tr><td>${LX('關卡', 'Gates')}</td><td>${res.total ? (res.gates === res.total ? yes(LT`依序通過 ${res.gates}／${res.total}`) : no(LT`依序通過 ${res.gates}／${res.total}`)) : L('（這個場景沒有關卡門）')}${res.wrong ? LT`，順序錯 ${res.wrong} 次` : ''}</td></tr>
         ${res.cargo ? `<tr><td>${L('貨物')}</td><td>${res.delivered === res.cargo ? yes(LT`送達 ${res.delivered}／${res.cargo}`) : no(LT`送達 ${res.delivered}／${res.cargo}`)}${res.broken ? LT`，摔壞 ${res.broken}` : ''}${res.knocked ? LT`，撞掉 ${res.knocked}` : ''}</td></tr>` : ''}
         <tr><td>${LX('降落', 'Landing')}</td><td>${res.onPad ? yes(L('在降落地標上')) : res.inPond ? no(L('掉進水池')) : no(L('不在降落地標上'))}</td></tr>
+        ${res.tagLand ? `<tr><td>${L('精準降落')}</td><td>${LT`偏離 AprilTag ${res.tagLand.id} 中心`} <b class="${res.tagLand.cm <= 5 ? 'ok' : res.tagLand.cm <= 15 ? '' : 'err'}">${res.tagLand.cm} cm</b></td></tr>` : ''}
         <tr><td>${LX('碰撞', 'Collisions')}</td><td>${res.collisions ? `<span class="err">${res.collisions}</span>` : '<span class="ok">0</span>'}${res.fence ? LT`　限高限遠 ${res.fence} 次` : ''}</td></tr>
         <tr><td>${L('排名')}</td><td>${res.finished ? LT`第 ${res.rank} 名（共 ${res.count} 筆）` : L('沒有完賽，不列入排行榜')}</td></tr>
         <tr><td>${L('最佳成績')}</td><td>${best ? `${fmtTime(best.score)}　${escapeHtml(best.name)}` : '—'}</td></tr>
@@ -2839,7 +3005,7 @@ function setupEditorUI() {
 }
 
 // ============================================================
-// 10 種內建競賽場景（參考一般 FPV／小型無人機競賽常見的配置，尺寸配合 20 公分無人機足球）
+// 內建競賽場景（參考一般 FPV／小型無人機競賽常見的配置，尺寸配合 20 公分無人機足球）
 //   座標：場地 X 西→東、Y 南→北；朝向 0＝北。關卡門的 ord＝穿越順序
 // ============================================================
 const BUILTIN_COURSES = (function () {
@@ -2971,6 +3137,17 @@ const BUILTIN_COURSES = (function () {
         I('dropzone', 0, 4, 0, { s: 1.0 }, { label: L('高台'), color: '#a855f7', z: 0.6 }),
         I('rock', -5, 5, 0, { s: 0.9 }), I('bush', 5, 5, 0, { s: 0.8 })
     ] });
+    // 13. 精準降落（AprilTag）：每道門上方的看板是 AprilTag（ID＝門號，正面朝南、面向飛來的無人機），降落坪中央是 ID 0，降落越準罰秒越少
+    C.push({ name: L('精準降落（AprilTag）'), desc: L('穿過 3 道門（門上的 AprilTag 看板 ID＝門號），最後降落在降落坪中央的 AprilTag 0 上：每偏 10 公分罰 1 秒'), limits: { alt: 4, radius: 10 }, ground: 'grass', sky: 'day', rules: { tag: 1 }, items: [
+        I('start', 0, -6, 0, { size: 0.8 }), I('finish', 0, 6, 0, { size: 1.2 }),
+        I('gate_square', -2, -2.5, 0, { w: 1.2, h: 1.0, bar: 0.08, lift: 0.3 }, { ord: 1, color: '#ec4899' }),
+        I('apriltag', -2, -2.5, 180, { tag: 1, s: 0.3, lay: 'stand', lift: 1.45, post: 'no' }),
+        I('gate_square', 2, 0.5, 0, { w: 1.2, h: 1.0, bar: 0.08, lift: 0.3 }, { ord: 2, color: '#8b5cf6' }),
+        I('apriltag', 2, 0.5, 180, { tag: 2, s: 0.3, lay: 'stand', lift: 1.45, post: 'no' }),
+        I('gate_ring', 0, 3, 0, { d: 0.8, t: 0.08, lift: 0.5 }, { ord: 3, color: '#22c55e' }),
+        I('apriltag', 180, 3, 180, { tag: 3, s: 0.3, lay: 'stand', lift: 1.5, post: 'no' }),
+        I('apriltag', 0, 6, 0, { tag: 0, s: 0.3, lay: 'flat' })
+    ] });
     return C;
 })();
 
@@ -2979,15 +3156,15 @@ const BUILTIN_COURSES = (function () {
 // ============================================================
 
 // ---------------- 罰秒規則（存在場景裡，跟著場景一起匯出、分享） ----------------
-const RULE_DEF = { col: 1, wrong: 2, fence: 1, broke: 5, knock: 2 };
+const RULE_DEF = { col: 1, wrong: 2, fence: 1, broke: 5, knock: 2, tag: 0 };
 function normRules(r) {
     r = r || {};
     const v = (k) => { const n = parseFloat(r[k]); return isFinite(n) ? clamp(Math.round(n * 10) / 10, 0, 30) : RULE_DEF[k]; };
-    return { col: v('col'), wrong: v('wrong'), fence: v('fence'), broke: v('broke'), knock: v('knock') };
+    return { col: v('col'), wrong: v('wrong'), fence: v('fence'), broke: v('broke'), knock: v('knock'), tag: v('tag') };
 }
 function penaltyOf(res) {
     const R = course.rules || RULE_DEF;
-    return r2(res.collisions * R.col + res.wrong * R.wrong + (res.fence || 0) * R.fence + (res.broken || 0) * (R.broke != null ? R.broke : 5) + (res.knocked || 0) * (R.knock != null ? R.knock : 2));
+    return r2(res.collisions * R.col + res.wrong * R.wrong + (res.fence || 0) * R.fence + (res.broken || 0) * (R.broke != null ? R.broke : 5) + (res.knocked || 0) * (R.knock != null ? R.knock : 2) + (res.tagLand ? res.tagLand.cm / 10 * (R.tag || 0) : 0));
 }
 
 // ---------------- 場景識別：名稱＋內容（改過場景就是新的排行榜） ----------------
@@ -3465,14 +3642,14 @@ function setupRace() {
     $('setMini').checked = MAP.mini; $('setMini').addEventListener('change', e => { if (e.target.checked !== MAP.mini) MAP.toggleMini(); });
     const applyRules = () => {
         const before = snapshot();
-        course.rules = normRules({ col: $('ruleCol').value, wrong: $('ruleWrong').value, fence: $('ruleFence').value, broke: $('ruleBroke').value, knock: $('ruleKnock').value });
+        course.rules = normRules({ col: $('ruleCol').value, wrong: $('ruleWrong').value, fence: $('ruleFence').value, broke: $('ruleBroke').value, knock: $('ruleKnock').value, tag: $('ruleTag').value });
         syncRulesUI(); commit(before);
     };
-    ['ruleCol', 'ruleWrong', 'ruleFence', 'ruleBroke', 'ruleKnock'].forEach(id => $(id).addEventListener('change', applyRules));
+    ['ruleCol', 'ruleWrong', 'ruleFence', 'ruleBroke', 'ruleKnock', 'ruleTag'].forEach(id => $(id).addEventListener('change', applyRules));
     syncRulesUI();
     SHARE.setup();
 }
-function syncRulesUI() { const R = course.rules || RULE_DEF; $('ruleCol').value = R.col; $('ruleWrong').value = R.wrong; $('ruleFence').value = R.fence; $('ruleBroke').value = R.broke; $('ruleKnock').value = R.knock; }
+function syncRulesUI() { const R = course.rules || RULE_DEF; $('ruleCol').value = R.col; $('ruleWrong').value = R.wrong; $('ruleFence').value = R.fence; $('ruleBroke').value = R.broke; $('ruleKnock').value = R.knock; $('ruleTag').value = R.tag || 0; }
 
 // ============================================================
 // 主程式：畫面、模式切換、鏡頭、HUD、主迴圈
@@ -3490,7 +3667,7 @@ function initScene() {
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     viewEl.appendChild(renderer.domElement);
     scene = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(60, 1, 0.05, 800);
+    camera = new THREE.PerspectiveCamera(60, 1, 0.05, 800); camera.layers.enable(3);
     hemi = new THREE.HemisphereLight(0xffffff, 0x4b6b3a, 0.75); scene.add(hemi);
     sun = new THREE.DirectionalLight(0xffffff, 0.95); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; scene.add(sun); scene.add(sun.target);
     scene.add(itemRoot);
@@ -3576,6 +3753,7 @@ function updateHUD(dt) {
     set('splitInfo', spl); $('splitInfo').className = SPLIT.lastDelta == null ? '' : SPLIT.lastDelta <= 0 ? 'fast' : 'slow';
     const pen = RUN.phase === 'air' ? penaltyOf({ collisions: COLL.count - RUN.collisions0, wrong: RUN.wrong, fence: RUN.fence, broken: CG.counts().broken, knocked: CG.knocked }) : 0;
     set('cargoInfo', CG.hud());
+    set('tagInfo', AT.hud());
     set('penInfo', pen ? LT`罰秒 +${pen.toFixed(1)} 秒` : '');
     const cgLeft = CG.has() && CG.counts().delivered < CG.counts().total;
     set('gateInfo', !tg ? (cgLeft ? L('沒有關卡門：把貨物送到目標區，再降落在降落地標') : L('這個場景沒有關卡門：起飛後直接降落在降落地標')) : RUN.nextGate > tg ? (cgLeft ? L('✅ 關卡全部完成 → 把貨物送到目標區') : L('✅ 關卡全部完成 → 降落在降落地標')) : LT`關卡 ${RUN.nextGate - 1}／${tg}　下一個：${RUN.nextGate} 號門`);
@@ -3623,6 +3801,10 @@ function render() {
         cam.aspect = a; cam.updateProjectionMatrix();
     };
     const lab = $('pipLabel'), lab2 = $('pipDown');
+    const af = $('atagFront'), fl = AT.last.front;
+    if (fpv && fl.length) { Object.assign(af.style, { left: '0px', top: '0px', width: w + 'px', height: h + 'px' }); af.hidden = false; AT.overlay(fpvCam, af, 0, 0, w, h, fl); }
+    else if (showFront && fl.length) { Object.assign(af.style, { right: '10px', left: 'auto', top: top + 'px', width: pw + 'px', height: ph + 'px' }); af.hidden = false; AT.overlay(fpvCam, af, 0, 0, pw, ph, fl); }
+    else af.hidden = true;
     if (showFront) { pip(fpvCam, w - pw - 10, top, pw, ph); lab.style.top = (top + 6) + 'px'; lab.style.right = '16px'; top += ph + 8; }
     lab.hidden = !showFront;
     if (showDown) {
@@ -3632,6 +3814,7 @@ function render() {
         pip(camDown, w - dw - 10, top, dw, dh);
         if (held) held.group.visible = true;
         lab2.style.top = top + 'px'; lab2.style.right = '10px'; lab2.style.width = dw + 'px'; lab2.style.height = dh + 'px';
+        AT.overlay(camDown, lab2, 0, 0, dw, dh, AT.last.down);
     }
     lab2.hidden = !showDown;
 }
@@ -3646,6 +3829,7 @@ function animate() {
         const n = MOTOR.subSteps(dt);
         for (let i = 0; i < n; i++) physicsStep(dt / n);
         CG.worldStep(dt);
+        AT.step(dt);
         runStep(dt);
         syncDroneMesh();
         const spin = (drone.motorThrust || 0) * 6 * dt;
@@ -3718,7 +3902,7 @@ function init() {
     try { course = saved ? normalizeCourse(saved) : normalizeCourse(BUILTIN_COURSES[0]); } catch (e) { course = normalizeCourse(BUILTIN_COURSES[0]); }
     $('courseName').value = course.name;
     rebuildAll(); placeDroneAtStart();
-    setupEditorUI(); setupTopbar(); setupKeys(); setupSerial(); setupRace();
+    setupEditorUI(); setupTopbar(); setupKeys(); setupSerial(); setupRace(); AT.init();
     MOTOR.setup({ mode: 'single' });
     frameCourse();
     updateGateLabels();

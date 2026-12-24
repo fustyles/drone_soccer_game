@@ -495,6 +495,13 @@
             </div>
             <div id="qrResult" class="yolo-list tech-font"></div>
             <hr class="ai-hr">
+            <h4>AprilTag 偵測（tag36h11，不需要模型，可離線）</h4>
+            <div class="tm-row">
+                <button id="atagTestFront" class="tbtn">AprilTag 試偵測前鏡頭</button>
+                <button id="atagTestDown" class="tbtn">AprilTag 試偵測下鏡頭</button>
+            </div>
+            <div id="atagResult" class="yolo-list tech-font"></div>
+            <hr class="ai-hr">
             <h4>Teachable Machine 模型（圖像／姿態，自動判斷）</h4>
             <div class="tm-row">
                 <input type="text" id="tmUrl" placeholder="https://teachablemachine.withgoogle.com/models/xxxxxx/">
@@ -2421,7 +2428,8 @@ const SCENE_TYPES = {
     gate: { label: L('穿越偵測區'), icon: '🚪', size: [['w', L('開口寬'), 0.8], ['h', L('開口高'), 0.8]], noCollide: true, shape: true },
     cargo: { label: L('貨物'), icon: '📦', size: [['s', L('邊長'), 0.1]], color: 'orange', cargo: true, noRot: true },
     zone: { label: L('目標區'), icon: '🎯', size: [['s', L('邊長'), 0.4]], color: 'green', noCollide: true, noRot: true },
-    qr: { label: 'QR Code', icon: '🔳', size: [['s', L('邊長'), 0.4], ['t', L('厚度'), 0.01]], qr: true }
+    qr: { label: 'QR Code', icon: '🔳', size: [['s', L('邊長'), 0.4], ['t', L('厚度'), 0.01]], qr: true },
+    atag: { label: 'AprilTag', icon: '🏷', size: [['s', L('邊長'), 0.2], ['t', L('厚度'), 0.01]], atag: true }
 };
 const SCENE_COLORS = [[L('藍色'), 'blue'], [L('紅色'), 'red'], [L('黃色'), 'yellow'], [L('綠色'), 'green'], [L('橘色'), 'orange'], [L('紫色'), 'purple'], [L('粉紅色'), 'pink'], [L('白色'), 'white'], [L('黑色'), 'black']];
 const builtinImages = () => (window.__BUILTIN_IMAGES ? window.__BUILTIN_IMAGES() : {});
@@ -2462,6 +2470,7 @@ function sanitizeSceneDef(raw) {
         if (T.shape) it.shape = o.shape === 'ellipse' ? 'ellipse' : 'rect';
         if (T.cargo) { it.mass = clampN(o.mass, 1, 5000, 50); it.fragile = o.fragile === true; it.target = str(o.target, 30); it.s = clampN(o.s, 0.03, 0.4, 0.1); }
         if (T.noRot) { it.pitch = 0; it.roll = 0; }
+        if (T.atag) { const n = Math.round(num(o.tagId, 0)); it.tagId = n >= 0 && n <= ATAG_MAX_ID ? n : 0; it.lay = o.lay === 'stand' ? 'stand' : 'flat'; it.s = clampN(o.s, 0.03, 2, 0.2); if (it.lay === 'flat') { it.pitch = 0; it.roll = 0; it.collide = false; } }
         if (T.qr) { it.qrText = String(o.qrText == null ? '' : o.qrText).replace(/[\u0000-\u0008\u000b-\u001f]/g, '').slice(0, 300) || 'NEXT=C5'; it.lay = o.lay === 'flat' ? 'flat' : 'stand'; it.s = clampN(o.s, 0.05, 3, 0.4); if (it.lay === 'flat') { it.pitch = 0; it.roll = 0; it.collide = false; } }
         if (T.pic) { it.pic = builtinImages()[o.pic] || /^[a-z0-9_]+$/.test(String(o.pic)) ? String(o.pic) : 'frans'; }
         if (T.data) {
@@ -2537,6 +2546,7 @@ const SceneItems = {
             case 'gate': ImageObjects.placeGate(Object.assign(o, { w: d.w, h: d.h, shape: d.shape })); break;
             case 'cargo': ImageObjects.placeCargo(Object.assign(o, { s: d.s, mass: (d.mass || 50) / 1000, fragile: !!d.fragile, target: d.target || '' })); CARGO.used = true; break;
             case 'zone': ImageObjects.placeZone(Object.assign(o, { s: d.s })); CARGO.used = true; break;
+            case 'atag': { const flat = d.lay !== 'stand', w = d.s * ATAG_TOTAL; await ImageObjects.place(Object.assign(o, { data: await atagDataUrl(d.tagId), w, h: w, thick: d.t || 0.01, flat, collide: !flat && o.collide, crisp: true, unlit: true })); atagMark(o.name, d.tagId, d.s); break; }
             case 'qr': { const flat = d.lay === 'flat'; await ImageObjects.place(Object.assign(o, { data: await qrDataUrl(d.qrText), w: d.s, h: d.s, thick: d.t || 0.01, flat, collide: !flat && o.collide, crisp: true, unlit: true })); break; }
         }
         const it = ImageObjects.get(d.name);
@@ -2791,6 +2801,7 @@ const SceneEditor = (function () {
         if (T.shape) d.shape = 'rect';
         if (T.cargo) { d.mass = 50; d.fragile = false; d.target = ''; }
         if (T.qr) { d.qrText = 'NEXT=C5'; d.lay = 'stand'; }
+        if (T.atag) { d.tagId = 0; d.lay = 'flat'; }
         if (extra) { delete extra.label; Object.assign(d, extra); }
         // 找一個空的格子中心（避免全部疊在中央）
         const spots = []; for (let yy = 0.25; yy < 3; yy += 0.5) for (const sy of [1, -1]) for (let xx = 0.25; xx < 1.5; xx += 0.5) for (const sx of [1, -1]) spots.push([sx * xx, sy * yy]);
@@ -2849,15 +2860,17 @@ const SceneEditor = (function () {
         if (T.pic) h += field(L('圖片'), `<select data-k="pic">${Object.entries(builtinImages()).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}</select>`);
         if (T.shape) h += field(L('開口形狀'), LT`<select data-k="shape"><option value="rect">方形（長方形）</option><option value="ellipse">圓形（橢圓）</option></select>`);
         if (T.data) h += field(L('圖檔'), LT`<button class="tbtn" data-act="pickimg">換一張圖…</button>`);
+        if (T.atag) h += field('Tag ID', `<input type="number" data-k="tagId" min="0" max="586" step="1">`) + field(L('擺放'), LT`<select data-k="lay"><option value="flat">平放在地面（給下鏡頭）</option><option value="stand">直立（看板，給前鏡頭）</option></select>`);
         if (T.qr) h += field(L('QR 內容'), `<input type="text" data-k="qrText" maxlength="300">`) + field(L('擺放'), LT`<select data-k="lay"><option value="stand">直立（看板，給前鏡頭）</option><option value="flat">平放在地面（給下鏡頭）</option></select>`);
         h += field(L('位置 X（西→東）'), n('x')) + field(L('位置 Y（南→北）'), n('y')) + field(L('離地高度'), n('z'));
         T.size.forEach(([k, lb]) => { h += field(lb, n(k)); });
         if (T.cargo) h += field(L('重量（公克）'), n('mass', 10)) + field(L('易碎'), LT`<select data-k="fragile"><option value="0">一般</option><option value="1">易碎</option></select>`) + field(L('目標區（空白＝任一個）'), `<input type="text" data-k="target" maxlength="30">`);
         h += field(L('正面朝向（度）'), n('heading', 15));
-        const flatPic = (d.type === 'builtin' && (builtinImages()[d.pic] || {}).flat) || (T.qr && d.lay === 'flat');
+        const flatPic = (d.type === 'builtin' && (builtinImages()[d.pic] || {}).flat) || (T.qr && d.lay === 'flat') || (T.atag && d.lay !== 'stand');
         if (!T.noRot && !flatPic) h += field(L('俯仰（度）'), n('pitch', 15)) + field(L('翻滾（度）'), n('roll', 15));
         if (T.color) h += field(L('顏色'), `<select data-k="color">${SCENE_COLORS.map(([a, b]) => `<option value="${b}">${a}</option>`).join('')}</select>`);
         if (!T.noCollide && !T.cargo && !flatPic) h += field(L('碰撞'), LT`<select data-k="collide"><option value="1">可碰撞</option><option value="0">不碰撞</option></select>`);
+        if (T.atag) h += L('<div class="se-note">AprilTag（tag36h11，ID 0～586）：邊長是黑框外緣，四周另有一格白邊。程式用「AprilTag 偵測」積木讀到 ID，並算出相對無人機的距離與方向；tag 放在場上時還能反推無人機的位置。同一個 ID 只放一個。</div>');
         if (T.qr) h += L('<div class="se-note">QR 內容可以寫任務指引，例如 NEXT=C5;ALT=1.2;MSG=前往下一站，程式用「QR 內容中 [NEXT] 的值」讀取。平放時 QR 上方朝向「正面朝向」的方位。邊長 0.4 公尺時，前鏡頭約 0.5～1.6 公尺、下鏡頭在離地約 0.5～1.5 公尺的高度讀得到（邊長越大讀得越遠）。</div>');
         if (d.type === 'gate') h += L('<div class="se-note">穿越偵測區看不見、不碰撞（只在編輯器裡顯示框線），可用「已穿過物件？」判斷無人機有沒有從開口穿過。圓形：開口寬＝開口高；寬高不同就是橢圓，只有機身中心穿過橢圓內才算。</div>');
         box.innerHTML = h;
@@ -2870,6 +2883,7 @@ const SceneEditor = (function () {
                 if (k === 'name') { v = String(v).trim().slice(0, 30); if (!v || S.def.items.some(q => q !== d && q.name === v)) { el.value = d.name; showSystemNotification(L('名稱不能空白或和其他物件重複')); return; } }
                 else if (k === 'collide' || k === 'fragile') v = v === '1';
                 else if (k === 'target') v = String(v).trim().slice(0, 30);
+                else if (k === 'tagId') { v = Math.round(Number(v)); if (!(v >= 0 && v <= 586)) { el.value = d.tagId; showSystemNotification(L('AprilTag ID 要是 0～586 的整數')); return; } }
                 else if (k === 'qrText') { v = String(v).trim().slice(0, 300); if (!v) { el.value = d.qrText; showSystemNotification(L('QR 內容不能空白')); return; } }
                 else if (el.type === 'number') { v = Number(v); if (!Number.isFinite(v)) { el.value = d[k]; return; } }
                 pushUndo();
@@ -3681,7 +3695,7 @@ const VIEW = {
         this.id = id;
         if (changed) {
             // 舊的偵測方框屬於上一台的畫面：全部隱藏（偵測結果資料仍保留）
-            [YOLO.byCam, SSD.byCam, TM.poseByCam, QR.byCam].forEach(m => { if (m) Object.values(m).forEach(Lv => { if (Lv) Lv.stale = true; }); });
+            [YOLO.byCam, SSD.byCam, TM.poseByCam, QR.byCam, ATAG.byCam].forEach(m => { if (m) Object.values(m).forEach(Lv => { if (Lv) Lv.stale = true; }); });
             if (cameraMode === 2) enterFreeCam();
             updateFeedLabels(); drawYoloOverlay('front'); drawYoloOverlay('down');
             TRACE.event('cam', id);
@@ -4039,7 +4053,7 @@ const api = {
             update() {
                 if (drone.position.y < 0.35 && FC.altRamp) FC.altRamp.rate = 0.25;   // 接近地面放慢
                 const ok = drone.position.y <= (drone._floor || ALT_MIN) + 0.01 && drone.targetAltitude <= ALT_MIN + 1e-6 && Math.abs(drone.velocity.y) < 0.05;   // 停穩才算降落完成（不會在最後 1 公分被當成撞地）
-                if (ok) { drone.position.y = drone._floor || ALT_MIN; drone.velocity.y = 0; drone.autoFlightState = 'none'; fcRelease(); showSystemNotification(L('降落完成，馬達關機')); log(L('降落完成'), 'ok'); }   // 貼地再關馬達：不會從最後 1 公分掉下去被當成撞地
+                if (ok) { drone.position.y = drone._floor || ALT_MIN; drone.velocity.y = 0; drone.autoFlightState = 'none'; fcRelease(); showSystemNotification(L('降落完成，馬達關機')); log(L('降落完成'), 'ok'); atagLandReport(); }   // 貼地再關馬達：不會從最後 1 公分掉下去被當成撞地
                 return ok;
             }
         });
@@ -4351,6 +4365,79 @@ const api = {
     },
     qrClear() { if (Prog.abort) throw new StopSignal(); qrClear(); },
     cellCenter(cell, axis) { return cellCenter(cell, axis); },
+    // ---------- AprilTag ----------
+    async atagPlace(id, side, x, y, z, heading, lay, collide) {
+        if (Prog.abort) throw new StopSignal();
+        const n = atagId(id);
+        if (n === null) throw new UserError(LT`請填 AprilTag ID（0～${ATAG_MAX_ID}）`);
+        const s = clamp(Math.abs(num(side, 0.2)), 0.03, 2), flat = lay === 'flat', name = 'AprilTag ' + n;
+        const data = await atagDataUrl(n);
+        if (Prog.abort) throw new StopSignal();
+        await ImageObjects.place({ data, name, x, y, z: Math.max(0, num(z, 0)), w: s * ATAG_TOTAL, h: s * ATAG_TOTAL, heading, thick: 0.01, collide: !flat && collide !== 'no', flat, crisp: true, unlit: true });
+        atagMark(name, n, s);
+        log(LT`🏷 放置 AprilTag ID ${n}（物件名稱「${name}」）：邊長 ${s.toFixed(2)} m（黑框外緣，含白邊 ${(s * ATAG_TOTAL).toFixed(2)} m），${flat ? LT`平放、上方朝 ${Math.round(num(heading, 0))}°` : LT`離地 ${num(z, 0).toFixed(2)} m、正面朝 ${Math.round(num(heading, 180))}°`}`, 'dim');
+    },
+    async atagDetect(cam, unit) {
+        if (Prog.abort) throw new StopSignal();
+        const r = await atagDetect(cam, true, unit), where = cam === 'down' ? L('下鏡頭') : L('前鏡頭');
+        if (!r.dets.length) { log(LT`🏷 ${aiWho(camUnit(unit))}${where}沒有偵測到 AprilTag`, 'dim'); return; }
+        log(LT`🏷 ${aiWho(camUnit(unit))}${where}讀到 ${r.dets.length} 個：${r.dets.map(d => LX(`ID ${d.id}（${d.dist.toFixed(2)} m）`, `ID ${d.id} (${d.dist.toFixed(2)} m)`)).join(LX('、', ', '))}`, 'dim');
+        const guess = r.dets.filter(d => !d.sizeKnown);
+        if (guess.length) log(LT`⚠ AprilTag ID ${guess.map(d => d.id).join(', ')} 不知道實際邊長，距離先當成邊長 0.2 m 計算：請用「設定 AprilTag 實際邊長」積木`, 'warn');
+    },
+    atagCount() { return ATAG.last ? ATAG.last.dets.length : 0; },
+    atagHas(id) { return !!atagFind(id); },
+    atagIdAt(n) { const d = ATAG.last && ATAG.last.dets[Math.round(num(n, 1)) - 1]; return d ? d.id : -1; },
+    atagGet(id, key) { return atagValue(atagFind(id), key); },
+    atagSize(sz) {
+        if (Prog.abort) throw new StopSignal();
+        const v = Math.abs(num(sz, 0));
+        ATAG.sizeOverride = v > 0 ? clamp(v, 0.01, 5) : 0;
+        log(ATAG.sizeOverride ? LT`🏷 AprilTag 實際邊長設定為 ${ATAG.sizeOverride.toFixed(3)} m（所有 ID）` : L('🏷 AprilTag 實際邊長：用放置時設定的邊長'), 'dim');
+    },
+    atagEstimate(key) { return atagEstimate(key); },
+    moveRel(f, r, speed) {
+        requireAirborne(L('移動'));
+        f = num(f, 0); r = num(r, 0);
+        const p0 = drone.position, F = dirWorld('F'), Rr = dirWorld('R');
+        const t = clampToField(p0.x + F.x * f + Rr.x * r, p0.z + F.z * f + Rr.z * r);
+        const dx = t.x - p0.x, dz = t.z - p0.z, d = Math.hypot(dx, dz);
+        if (d < 0.005) return Promise.resolve();
+        return api._goto(t.x, t.z, cruiseSpeed(speed), 'brake', LT`依機身方向移動 前 ${f.toFixed(2)} m、右 ${r.toFixed(2)} m`, { x: dx / d, z: dz / d }, d);
+    },
+    // 精準降落：用下鏡頭「看 → 修正 → 下降」，最後在 tag 正上方降落
+    async atagLand(id, align) {
+        requireAirborne(L('精準降落'));
+        const want = atagId(id), U = curUnit(), uid = U.master ? 'main' : U.id;
+        const label = want === null ? L('最近的 AprilTag') : `AprilTag ID ${want}`;
+        const look = async () => { await atagDetect('down', true, uid); return atagFind(want); };
+        let d = await look();
+        if (!d) {
+            const obj = want === null ? null : atagObjectOf(want);
+            if (!obj) throw new UserError(LT`精準降落：下鏡頭看不到${label}，請先飛到它的上方（離地 0.5～2 公尺）`);
+            log(LT`🏷 下鏡頭還看不到${label}，先飛到它的位置 (${obj.x.toFixed(2)}, ${obj.y.toFixed(2)})`, 'dim');
+            if (drone.position.y < 0.7) await this.altitude(0.9);
+            await this.gotoXY(obj.x, obj.y, 0.5);
+            d = await look();
+            if (!d) throw new UserError(LT`精準降落：飛到上方後還是看不到${label}`);
+        }
+        log(LT`🏷 精準降落到${label}：開始對準`, 'dim');
+        let aligned = align !== 'yes';
+        const stages = [Math.min(drone.position.y, 1.2), 0.6, 0.35].filter((h, i, a) => i === 0 || h < a[0] - 0.05);
+        for (const h of stages) {
+            if (Math.abs(drone.position.y - h) > 0.04) await this.altitude(h);
+            for (let k = 0; k < 4; k++) {
+                d = await look();
+                if (!d) throw new UserError(LT`精準降落：對準時看不到${label}了（可能太低或偏太多）`);
+                if (!aligned && Math.abs(d.yaw) > 2) { await this.face(-drone.rotation.y * 180 / Math.PI + d.yaw); aligned = true; continue; }
+                aligned = true;
+                if (Math.hypot(d.fwd, d.right) < 0.02) break;
+                await this.moveRel(d.fwd, d.right, 0.3);
+            }
+        }
+        await this.land();
+    },
+    atagClear() { if (Prog.abort) throw new StopSignal(); atagClear(); },
     inTri: xyInTriangle, inQuad: xyInQuadrilateral,
 
     // ---------- 圖片物件 ----------
@@ -5510,6 +5597,39 @@ function defineQrBlocks() {
             tooltip: L('地面格子（A1～F12，A～F 由西到東、1～12 由南到北，每格 0.5 公尺）中心的場地座標，例如 C5 的中心是 (-0.25, -0.75)。可以接「QR 內容中 NEXT 的值」，讓無人機飛到 QR 指定的格子。格子名稱不對時是 -99') }
     ]);
 }
+// ============================================================
+// AprilTag 積木：放置 tag、偵測、相對位置與姿態、視覺定位、精準降落
+// ============================================================
+const C_ATAG = '#0f766e';
+function defineAtagBlocks() {
+    const S = { previousStatement: null, nextStatement: null, colour: C_ATAG };
+    const VAL = [[L('距離（公尺）'), 'DIST'], [L('在前方幾公尺'), 'FWD'], [L('在右方幾公尺'), 'RIGHT'], [L('在上方幾公尺'), 'UP'], [L('相對航向（度，順時針為正）'), 'YAW'], [L('方位角（度，右為正）'), 'BEARING'],
+        [L('中心 X（像素）'), 'CX'], [L('中心 Y（像素）'), 'CY'], [L('中心偏離畫面中央 X'), 'OFFX'], [L('中心偏離畫面中央 Y'), 'OFFY'], [L('寬度（像素）'), 'W'], [L('畫面中的旋轉角度'), 'ANGLE']];
+    Blockly.defineBlocksWithJsonArray([
+        Object.assign({ type: 'atag_place', message0: L('🏷 放置 AprilTag 物件 ID %1 邊長 %2 公尺 %3 位置 X %4 Y %5 離地高度 %6 公尺 %7 正面朝向 %8 度 %9 %10'),
+            args0: [{ type: 'input_value', name: 'ID', check: 'Number' }, { type: 'input_value', name: 'SIZE', check: 'Number' }, { type: 'input_end_row' },
+                { type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'Z', check: 'Number' }, { type: 'input_end_row' },
+                { type: 'input_value', name: 'HDG', check: 'Number' },
+                { type: 'field_dropdown', name: 'LAY', options: [[L('平放在地面'), 'flat'], [L('直立（看板）'), 'stand']] }, { type: 'field_dropdown', name: 'COLLIDE', options: [[L('不碰撞'), 'no'], [L('可碰撞'), 'yes']] }],
+            inputsInline: true, tooltip: L('放一個 AprilTag（tag36h11，ID 0～586）。邊長＝黑框外緣，四周另有 1 格白邊（整張是邊長的 1.25 倍）。物件名稱是「AprilTag ID」（例如 AprilTag 3），可以用圖片物件積木移動、旋轉、移除；同一個 ID 只能放一個。平放：貼在地面給下鏡頭看，上方朝「正面朝向」的方位，無人機可以停在上面；直立：像看板，給前鏡頭看，離地高度是下緣') }, S),
+        Object.assign({ type: 'atag_detect', message0: L('🏷 用 AprilTag 偵測 %1 的 %2 畫面'), args0: [{ type: 'field_dropdown', name: 'UNIT', options: CAM_UNIT_OPTS }, { type: 'field_dropdown', name: 'CAM', options: [[L('下鏡頭'), 'down'], [L('前鏡頭'), 'front']] }],
+            tooltip: L('擷取一張 640×480 鏡頭畫面找 AprilTag（tag36h11），不需要載入模型。除了畫面位置，還會算出每個 tag 相對無人機的距離、前／右／上幾公尺與相對航向（要知道 tag 的實際邊長）。結果依距離由近到遠排列，保留到下一次偵測；鏡頭畫面上用橘框標出，粗邊是 tag 的上方') }, S),
+        { type: 'atag_count', message0: L('偵測到 AprilTag 的數目'), output: 'Number', colour: C_ATAG },
+        { type: 'atag_has', message0: L('有偵測到 AprilTag ID %1 ？'), args0: [{ type: 'input_value', name: 'ID' }], inputsInline: true, output: 'Boolean', colour: C_ATAG, tooltip: L('ID 留空＝任何 AprilTag') },
+        { type: 'atag_id', message0: L('第 %1 個 AprilTag 的 ID'), args0: [{ type: 'input_value', name: 'N', check: 'Number' }], inputsInline: true, output: 'Number', colour: C_ATAG, tooltip: L('依距離由近到遠，從 1 開始；沒有時是 -1') },
+        { type: 'atag_get', message0: L('AprilTag ID %1 的 %2'), args0: [{ type: 'input_value', name: 'ID' }, { type: 'field_dropdown', name: 'K', options: VAL }], inputsInline: true, output: 'Number', colour: C_ATAG,
+            tooltip: L('ID 留空＝最近的那個；沒偵測到時是 -1。前方／右方／上方是 tag 中心相對無人機（機身方向）的公尺數，負數代表後方／左方／下方，可以直接接「依機身方向移動」修正位置。相對航向：平放的 tag＝機頭要轉幾度才和 tag 上方同方向；直立的 tag＝機頭要轉幾度才正對 tag。方位角＝tag 偏離機頭正前方幾度') },
+        Object.assign({ type: 'atag_size', message0: L('設定 AprilTag 實際邊長 %1 公尺'), args0: [{ type: 'input_value', name: 'SIZE', check: 'Number' }], inputsInline: true,
+            tooltip: L('算距離要知道 tag 的實際大小（黑框外緣）。填 0＝用放置時設定的邊長（預設）。真實的無人機一定要先設定正確的邊長：設錯成 2 倍，算出來的距離也會變 2 倍') }, S),
+        { type: 'atag_pose', message0: L('用 AprilTag 估算無人機的 %1'), args0: [{ type: 'field_dropdown', name: 'K', options: [[L('場地 X'), 'X'], [L('場地 Y'), 'Y'], [L('高度'), 'ALT'], [L('航向'), 'HEADING']] }], output: 'Number', colour: C_ATAG,
+            tooltip: L('視覺定位：用最近一次偵測到、而且放在場上已知位置的 tag，反推無人機在場地的位置與航向（不用 GPS）。可以和「場地 X／Y」感測值比較誤差。沒有可用的 tag 時是 -99') },
+        Object.assign({ type: 'atag_move_rel', message0: L('依機身方向移動 前方 %1 右方 %2 公尺 速度 %3 m/s'), args0: [{ type: 'input_value', name: 'F', check: 'Number' }, { type: 'input_value', name: 'R', check: 'Number' }, { type: 'input_value', name: 'SPEED', check: 'Number' }], inputsInline: true,
+            tooltip: L('以目前機頭方向為準，往前 F 公尺、往右 R 公尺（負數＝往後／往左）飛過去後煞停。可以直接接「AprilTag ID … 的在前方／在右方幾公尺」，讓無人機移到 tag 正上方或正前方') }, S),
+        Object.assign({ type: 'atag_land', message0: L('🏷 精準降落到 AprilTag ID %1 上 %2'), args0: [{ type: 'input_value', name: 'ID' }, { type: 'field_dropdown', name: 'ALIGN', options: [[L('並對齊方向'), 'yes'], [L('不對齊方向'), 'no']] }], inputsInline: true,
+            tooltip: L('自動完成「下鏡頭看 tag → 修正位置 → 下降」：在 1.2、0.6、0.35 公尺各對準一次再降落，記錄區會顯示偏離 tag 中心幾公分。看不到 tag 時，如果它放在場上，會先飛到它的位置。ID 留空＝最近的 tag') }, S),
+        Object.assign({ type: 'atag_clear', message0: L('清除 AprilTag 偵測結果') }, S)
+    ]);
+}
 function defineGenerators() {
     const JS = javascript.javascriptGenerator, O = javascript.Order;
     const v = (b, n, d) => JS.valueToCode(b, n, O.NONE) || String(d);
@@ -5660,6 +5780,17 @@ function defineGenerators() {
     F.qr_field = b => [`api.qrField(${tv(b, 'TEXT', "''")}, ${tv(b, 'KEY', "''")})`, O.FUNCTION_CALL];
     F.qr_text = () => ['api.qrText()', O.FUNCTION_CALL];
     F.qr_clear = () => 'api.qrClear();\n';
+    F.atag_place = b => `await api.atagPlace(${v(b, 'ID', 0)}, ${v(b, 'SIZE', 0.2)}, ${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'Z', 0)}, ${v(b, 'HDG', 0)}, ${q(b.getFieldValue('LAY'))}, ${q(b.getFieldValue('COLLIDE'))});\n`;
+    F.atag_detect = b => `await api.atagDetect(${q(b.getFieldValue('CAM'))}, ${q(b.getFieldValue('UNIT') || 'view')});\n`;
+    F.atag_count = () => ['api.atagCount()', O.FUNCTION_CALL];
+    F.atag_has = b => [`api.atagHas(${tv(b, 'ID', "''")})`, O.FUNCTION_CALL];
+    F.atag_id = b => [`api.atagIdAt(${v(b, 'N', 1)})`, O.FUNCTION_CALL];
+    F.atag_get = b => [`api.atagGet(${tv(b, 'ID', "''")}, ${q(b.getFieldValue('K'))})`, O.FUNCTION_CALL];
+    F.atag_size = b => `api.atagSize(${v(b, 'SIZE', 0)});\n`;
+    F.atag_pose = b => [`api.atagEstimate(${q(b.getFieldValue('K'))})`, O.FUNCTION_CALL];
+    F.atag_move_rel = b => `await api.moveRel(${v(b, 'F', 0)}, ${v(b, 'R', 0)}, ${v(b, 'SPEED', 0.3)});\n`;
+    F.atag_land = b => `await api.atagLand(${tv(b, 'ID', "''")}, ${q(b.getFieldValue('ALIGN'))});\n`;
+    F.atag_clear = () => 'api.atagClear();\n';
     F.cell_center = b => [`api.cellCenter(${tv(b, 'CELL', "''")}, ${q(b.getFieldValue('AXIS'))})`, O.FUNCTION_CALL];
     F.image_remove = b => `api.removeImage(${tv(b, 'NAME', "''")});\n`;
     F.image_clear = () => 'api.clearImages();\n';
@@ -5784,6 +5915,25 @@ const TOOLBOX = {
             { kind: 'block', type: 'cell_center', fields: { AXIS: 'Y' }, inputs: { CELL: TXT('C5') } },
             { kind: 'block', type: 'qr_text' },
             { kind: 'block', type: 'qr_clear' }
+        ] },
+        { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_ATAG}', categorystyle: 'drone_atag_category', contents: [
+            { kind: 'block', type: 'atag_place', fields: { LAY: 'flat', COLLIDE: 'no' }, inputs: { ID: NUM(3), SIZE: NUM(0.2), X: NUM(0), Y: NUM(1), Z: NUM(0), HDG: NUM(0) } },
+            { kind: 'block', type: 'atag_place', fields: { LAY: 'stand', COLLIDE: 'no' }, inputs: { ID: NUM(10), SIZE: NUM(0.2), X: NUM(0), Y: NUM(2.5), Z: NUM(0.85), HDG: NUM(180) } },
+            { kind: 'block', type: 'atag_detect', fields: { UNIT: 'view', CAM: 'down' } },
+            { kind: 'block', type: 'atag_detect', fields: { UNIT: 'view', CAM: 'front' } },
+            { kind: 'block', type: 'atag_has', inputs: { ID: TXT('') } },
+            { kind: 'block', type: 'atag_count' },
+            { kind: 'block', type: 'atag_id', inputs: { N: NUM(1) } },
+            { kind: 'block', type: 'atag_get', inputs: { ID: TXT('') }, fields: { K: 'DIST' } },
+            { kind: 'block', type: 'atag_get', inputs: { ID: TXT('') }, fields: { K: 'FWD' } },
+            { kind: 'block', type: 'atag_get', inputs: { ID: TXT('') }, fields: { K: 'RIGHT' } },
+            { kind: 'block', type: 'atag_get', inputs: { ID: TXT('') }, fields: { K: 'YAW' } },
+            { kind: 'block', type: 'atag_move_rel', inputs: { F: NUM(0), R: NUM(0), SPEED: NUM(0.3) } },
+            { kind: 'block', type: 'atag_land', inputs: { ID: TXT('') }, fields: { ALIGN: 'yes' } },
+            { kind: 'block', type: 'atag_pose', fields: { K: 'X' } },
+            { kind: 'block', type: 'atag_pose', fields: { K: 'Y' } },
+            { kind: 'block', type: 'atag_size', inputs: { SIZE: NUM(0) } },
+            { kind: 'block', type: 'atag_clear' }
         ] },
         { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_TM}', categorystyle: 'drone_tm_category', contents: [
             { kind: 'block', type: 'tm_load', fields: { KIND: 'image' }, inputs: { URL: TXT(L('https://teachablemachine.withgoogle.com/models/你的模型代碼/')) } },
@@ -7049,6 +7199,114 @@ const EXAMPLES = {
         ]);
         p.variables = [{ name: L('派單'), id: V.o }, { name: L('貨物'), id: V.c }, { name: L('目標區'), id: V.z }];
         return p;
+    } },
+    atagLand: { name: L('39. AprilTag 精準降落：下鏡頭看 tag，邊修正邊下降'), indoor: 'basic', prog: () => {
+        const V = { h: 'v_atag_h' };
+        const G = k => B('atag_get', { K: k }, { ID: 3 });
+        const p = program([
+            B('set_start', {}, { X: -1, Y: -2, H: 0 }),
+            // 降落坪：ID 3 的 AprilTag 平放在地上，上方朝北
+            B('atag_place', { LAY: 'flat', COLLIDE: 'no' }, { ID: 3, SIZE: 0.2, X: 0.75, Y: 1.25, Z: 0, HDG: 0 }),
+            B('drone_takeoff', {}, { H: 1.2 }),
+            // 故意先飛到「大概」的位置（偏了 20～25 公分），之後靠 tag 修正
+            B('move_to_xy', {}, { X: 0.55, Y: 1, SPEED: 0.6 }),
+            B('variables_set', { VAR: { id: V.h } }, { VALUE: 1.2 }),
+            B('controls_repeat_ext', {}, { TIMES: 4, DO: [
+                B('atag_detect', { UNIT: 'view', CAM: 'down' }),
+                B('controls_if', {}, { IF0: B('atag_has', {}, { ID: 3 }), DO0: [
+                    B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: L('tag 在前方 '), ADD1: G('FWD'), ADD2: L(' m、右方 '), ADD3: G('RIGHT'), ADD4: ' m' }) }),
+                    B('atag_move_rel', {}, { F: G('FWD'), R: G('RIGHT'), SPEED: 0.3 })
+                ] }),
+                // 每修正一次就下降 0.25 公尺，越低看得越清楚、修正越準
+                B('math_change', { VAR: { id: V.h } }, { DELTA: -0.25 }),
+                B('drone_altitude', {}, { H: B('variables_get', { VAR: { id: V.h } }) })
+            ] }),
+            B('drone_land')
+        ]);
+        p.variables = [{ name: L('高度'), id: V.h }];
+        return p;
+    } },
+    atagDock: { name: L('40. AprilTag 停靠：前鏡頭對準牆上的 tag，停在正前方 1 公尺'), indoor: 'basic', prog: () => {
+        const V = { f: 'v_dock_f', r: 'v_dock_r' };
+        const get = k => B('variables_get', { VAR: { id: V[k] } });
+        const set = (k, val) => B('variables_set', { VAR: { id: V[k] } }, { VALUE: val });
+        const G = k => B('atag_get', { K: k }, { ID: 10 });
+        const ABS = x => B('math_single', { OP: 'ABS' }, { NUM: x });
+        const AR = (op, a, b) => B('math_arithmetic', { OP: op }, { A: a, B: b });
+        const LT = (a, b) => B('logic_compare', { OP: 'LT' }, { A: a, B: b });
+        const p = program([
+            B('set_start', {}, { X: -0.6, Y: -0.5, H: 25 }),
+            // 牆上的 tag：ID 10，正面朝南，中心離地 1 公尺
+            B('atag_place', { LAY: 'stand', COLLIDE: 'yes' }, { ID: 10, SIZE: 0.2, X: 0.2, Y: 2.5, Z: 0.875, HDG: 180 }),
+            B('drone_takeoff', {}, { H: 1.0 }),
+            B('controls_repeat_ext', {}, { TIMES: 6, DO: [
+                B('atag_detect', { UNIT: 'view', CAM: 'front' }),
+                B('controls_if', {}, { IF0: B('logic_negate', {}, { BOOL: B('atag_has', {}, { ID: 10 }) }), DO0: [
+                    B('drone_say', {}, { TEXT: L('前方看不到 tag 10') }),
+                    B('controls_flow_statements', { FLOW: 'BREAK' })
+                ] }),
+                // 1. 轉到正對 tag，重新看一次
+                B('drone_face', {}, { DEG: AR('ADD', B('sensor_value', { S: 'HEADING' }), G('YAW')) }),
+                B('atag_detect', { UNIT: 'view', CAM: 'front' }),
+                // 2. 還差多少：前後差＝在前方 − 1，左右差＝在右方
+                set('f', AR('MINUS', G('FWD'), 1)),
+                set('r', G('RIGHT')),
+                B('controls_if', {}, { IF0: B('logic_operation', { OP: 'AND' }, { A: LT(ABS(get('f')), 0.03), B: LT(ABS(get('r')), 0.03) }), DO0: [
+                    B('controls_flow_statements', { FLOW: 'BREAK' })
+                ] }),
+                // 3. 前後、左右、高度一起修正到「正前方 1 公尺、同高」
+                B('atag_move_rel', {}, { F: get('f'), R: get('r'), SPEED: 0.4 }),
+                B('drone_altitude', {}, { H: AR('ADD', B('sensor_value', { S: 'ALT' }), G('UP')) })
+            ] }),
+            B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: L('停靠完成：離 tag '), ADD1: G('DIST'), ADD2: L(' m，左右差 '), ADD3: G('RIGHT'), ADD4: ' m' }) }),
+            B('drone_hover', {}, { SEC: 1 }),
+            B('drone_land')
+        ]);
+        p.variables = [{ name: L('前後差'), id: V.f }, { name: L('左右差'), id: V.r }];
+        return p;
+    } },
+    atagMap: { name: L('41. AprilTag 視覺定位：用地上的 tag 估算自己的位置'), indoor: 'basic', prog: () => {
+        const V = { px: 'p_ax', py: 'p_ay', ex: 'v_est_x', ey: 'v_est_y', err: 'v_est_err' };
+        const get = k => B('variables_get', { VAR: { id: V[k] } });
+        const set = (k, val) => B('variables_set', { VAR: { id: V[k] } }, { VALUE: val });
+        const AR = (op, a, b) => B('math_arithmetic', { OP: op }, { A: a, B: b });
+        const SQ = x => AR('POWER', x, 2);
+        const SEN = k => B('sensor_value', { S: k });
+        const CALL = (x, y) => { const b = B('procedures_callnoreturn', {}, { ARG0: x, ARG1: y }); b.extraState = { name: L('定位一次'), params: ['x', 'y'] }; return b; };
+        const p = program([
+            B('set_start', {}, { X: -1, Y: -2, H: 0 }),
+            // 四個地標：ID 20～23 平放在已知位置（就像地圖）
+            B('atag_place', { LAY: 'flat', COLLIDE: 'no' }, { ID: 20, SIZE: 0.2, X: -1, Y: -1, Z: 0, HDG: 0 }),
+            B('atag_place', { LAY: 'flat', COLLIDE: 'no' }, { ID: 21, SIZE: 0.2, X: 1, Y: -1, Z: 0, HDG: 0 }),
+            B('atag_place', { LAY: 'flat', COLLIDE: 'no' }, { ID: 22, SIZE: 0.2, X: 1, Y: 1, Z: 0, HDG: 0 }),
+            B('atag_place', { LAY: 'flat', COLLIDE: 'no' }, { ID: 23, SIZE: 0.2, X: -1, Y: 1, Z: 0, HDG: 0 }),
+            B('drone_takeoff', {}, { H: 1.0 }),
+            // 飛到地標附近（故意不在正上方），只靠看到的 tag 算出自己在哪裡
+            CALL(-0.8, -0.85), CALL(0.75, -1.2), CALL(1.25, 0.9), CALL(-0.9, 1.25),
+            B('go_home', { MODE: 'land' }, { SPEED: 0.6 })
+        ]);
+        // 函式「定位一次」：飛過去 → 偵測 → 估算位置 → 和實際位置比較
+        const def = chain([
+            B('move_to_xy', {}, { X: get('px'), Y: get('py'), SPEED: 0.6 }),
+            B('atag_detect', { UNIT: 'view', CAM: 'down' }),
+            B('controls_if', {}, { IF0: B('atag_has', {}, { ID: '' }),
+                DO0: [
+                    set('ex', B('atag_pose', { K: 'X' })),
+                    set('ey', B('atag_pose', { K: 'Y' })),
+                    // 誤差（公分）＝估算位置到實際位置（場地 X／Y 感測值）的距離
+                    set('err', B('math_round', { OP: 'ROUND' }, { NUM: AR('MULTIPLY', B('math_single', { OP: 'ROOT' }, { NUM: AR('ADD', SQ(AR('MINUS', get('ex'), SEN('FX'))), SQ(AR('MINUS', get('ey'), SEN('FY')))) }), 100) })),
+                    B('drone_say', {}, { TEXT: B('text_join', {}, { ADD0: L('看到 ID '), ADD1: B('atag_id', {}, { N: 1 }), ADD2: L('，估算位置 ('), ADD3: get('ex'), ADD4: ', ', ADD5: get('ey'), ADD6: L(')，誤差 '), ADD7: get('err'), ADD8: L(' 公分') }) })
+                ],
+                ELSE: [B('drone_say', {}, { TEXT: L('這裡看不到 tag') })] }),
+            B('drone_hover', {}, { SEC: 0.5 })
+        ]);
+        const fn = B('procedures_defnoreturn', { NAME: L('定位一次') }, {});
+        fn.extraState = { params: [{ name: 'x', id: V.px }, { name: 'y', id: V.py }] };
+        fn.inputs.STACK = { block: def };
+        fn.x = 24; fn.y = 24;
+        p.blocks.blocks.push(fn);
+        p.variables = [['px', 'x'], ['py', 'y'], ['ex', L('估算X')], ['ey', L('估算Y')], ['err', L('誤差')]].map(([k, name]) => ({ name, id: V[k] }));
+        return p;
     } }
 };
 // text_join 的輸入數量要寫在 extraState（依 ADD0、ADD1… 的個數）
@@ -7075,12 +7333,12 @@ const STORE_KEY = 'droneSoccerBlockly.v1';
 // 工具箱分類名稱：連續工具箱用訊息代號對應分類與捲動位置
 const CATEGORY_MSG = {
     CAT_DRONE_FLY: L('起降與姿態'), CAT_DRONE_MOVE: LX('移動', 'Movement'), CAT_DRONE_STICK: L('搖桿'), CAT_DRONE_SENSE: L('感測'),
-    CAT_DRONE_YOLO: 'AI YOLO', CAT_DRONE_SSD: 'AI SSD', CAT_DRONE_QR: 'QR Code', CAT_DRONE_TM: 'AI TM', CAT_DRONE_OBJECT: L('圖片物件'), CAT_DRONE_CARGO: L('載物'), CAT_DRONE_COLL: L('碰撞'), CAT_DRONE_SET: L('設定'), CAT_DRONE_KEY: L('鍵盤'), CAT_DRONE_BC: L('廣播'), CAT_DRONE_VOICE: L('語音'), CAT_DRONE_GEMINI: 'AI Gemini', CAT_DRONE_FLEET: L('群控'),
+    CAT_DRONE_YOLO: 'AI YOLO', CAT_DRONE_SSD: 'AI SSD', CAT_DRONE_QR: 'QR Code', CAT_DRONE_ATAG: 'AprilTag', CAT_DRONE_TM: 'AI TM', CAT_DRONE_OBJECT: L('圖片物件'), CAT_DRONE_CARGO: L('載物'), CAT_DRONE_COLL: L('碰撞'), CAT_DRONE_SET: L('設定'), CAT_DRONE_KEY: L('鍵盤'), CAT_DRONE_BC: L('廣播'), CAT_DRONE_VOICE: L('語音'), CAT_DRONE_GEMINI: 'AI Gemini', CAT_DRONE_FLEET: L('群控'),
     CATLOGIC: L('邏輯'), CATLOOPS: L('迴圈'), CATMATH: L('數學'), CATTEXT: L('文字'), CATLISTS: L('清單'), CATVARIABLES: L('變數'), CATFUNCTIONS: L('函式'), CATAUTOCLOSE: L('自動關閉')
 };
 const CATEGORY_STYLES = {
     drone_fly_category: { colour: C_FLY }, drone_move_category: { colour: C_MOVE }, drone_stick_category: { colour: C_STICK },
-    drone_sense_category: { colour: C_SENSE }, drone_yolo_category: { colour: C_YOLO }, drone_ssd_category: { colour: C_SSD }, drone_qr_category: { colour: C_QR }, drone_tm_category: { colour: C_AI },
+    drone_sense_category: { colour: C_SENSE }, drone_yolo_category: { colour: C_YOLO }, drone_ssd_category: { colour: C_SSD }, drone_qr_category: { colour: C_QR }, drone_atag_category: { colour: C_ATAG }, drone_tm_category: { colour: C_AI },
     drone_object_category: { colour: C_OBJ }, drone_cargo_category: { colour: C_CARGO }, drone_coll_category: { colour: C_COLL }, drone_set_category: { colour: C_SET }, drone_fleet_category: { colour: C_FLEET }, drone_key_category: { colour: C_KEY }, drone_bc_category: { colour: C_BC }, drone_voice_category: { colour: C_VOICE }, drone_gemini_category: { colour: C_GEM },
     element_category: { colour: '#94a3b8' }
 };
@@ -7098,6 +7356,7 @@ function initBlockly() {
     defineImageBlocks();
     defineCargoBlocks();
     defineQrBlocks();
+    defineAtagBlocks();
     defineGenerators();
     const theme = Blockly.Theme.defineTheme('pinkDay', {
         base: Blockly.Themes.Classic,
@@ -7855,6 +8114,7 @@ async function runProgram() {
         timerRender(true);
         SSD.last = null; SSD.byCam = {}; renderSsdList();
         QR.last = null; QR.byCam = {}; renderQrList();
+        ATAG.last = null; ATAG.byCam = {}; ATAG.sizeOverride = 0; renderAtagList();
         yoloClear();   // 程式結束（完成、停止或失敗）就清掉鏡頭畫面上的 YOLO 方框與姿態骨架
         if (!isGrounded()) { fcHold(); FC.altRamp = null; if (drone.autoFlightState === 'takingoff') drone.autoFlightState = 'none'; }
         else fcRelease();
@@ -8794,6 +9054,159 @@ function renderQrList() {
         ? LT`${where}（${Lv.ms} 毫秒）：` + Lv.dets.map((d, i) => LT`#${i + 1}「${d.text}」（中心 ${d.cx}, ${d.cy}，寬 ${d.w}，旋轉 ${d.angle}°）`).join('\n')
         : LT`${where}（${Lv.ms} 毫秒）：沒有偵測到 QR Code`;
 }
+// ============================================================
+// AprilTag（tag36h11，ID 0～586）：AprilTag 3 官方 C 函式庫編成的 WebAssembly（lib/apriltag/apriltag.js，BSD-2）
+//   · 偵測前／下鏡頭畫面，算出 tag 相對無人機的位置（前、右、上幾公尺）與相對航向
+//   · tag 放在已知位置時，可以反推無人機在場地的位置（視覺定位）
+//   · 姿態要知道 tag 的實際邊長（黑框外緣）：預設用放置時的邊長，也可以用積木指定
+// ============================================================
+const ATAG = { last: null, byCam: {}, sizeOverride: 0 };
+const ATAG_MAX_ID = 586;
+let atagLoading = null;
+function ensureAprilTag() {
+    if (window.AprilTag && window.AprilTag.detect) return window.AprilTag.ready;
+    if (!atagLoading) atagLoading = loadScriptWithFallback('lib/apriltag/apriltag.js', 'https://fustyles.github.io/drone_soccer_game/Blockly/lib/apriltag/apriltag.js')
+        .then(() => { if (!window.AprilTag) throw new Error(L('AprilTag 載入失敗')); return window.AprilTag.ready; })
+        .catch(e => { atagLoading = null; throw new UserError(L('AprilTag 偵測函式庫載入失敗：') + (e.message || e)); });
+    return atagLoading;
+}
+function atagId(v) {
+    const s = String(v == null ? '' : v).trim();
+    if (s === '') return null;
+    const n = Number(s);
+    if (!Number.isInteger(n) || n < 0 || n > ATAG_MAX_ID) throw new UserError(LT`AprilTag ID 要是 0～${ATAG_MAX_ID} 的整數（目前是「${s}」）`);
+    return n;
+}
+// tag 圖：10×10 格（外圈 1 格白邊＋8 格黑框與資料），每格 48 像素
+const _atagImgCache = new Map();
+async function atagDataUrl(id) {
+    if (_atagImgCache.has(id)) return _atagImgCache.get(id);
+    await ensureAprilTag();
+    const g = AprilTag.tagBits(id), N = AprilTag.SIZE, k = 48;
+    const cv = document.createElement('canvas'); cv.width = cv.height = N * k;
+    const c = cv.getContext('2d');
+    for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) { c.fillStyle = g[r][q] ? '#fff' : '#000'; c.fillRect(q * k, r * k, k, k); }
+    const url = cv.toDataURL('image/png');
+    _atagImgCache.set(id, url);
+    return url;
+}
+const ATAG_TOTAL = 10 / 8;   // 整張圖（含白邊）÷ 黑框邊長
+// 場上的 tag 物件（圖片物件上記著 tagId、tagS）
+function atagObjects() { return ImageObjects.names().map(n => ImageObjects.get(n)).filter(it => it && it.tagId !== undefined); }
+function atagObjectOf(id) { return atagObjects().find(it => it.tagId === id) || null; }
+function atagMark(name, id, s) { const it = ImageObjects.get(name); if (it) { it.tagId = id; it.tagS = s; } return it; }
+// 鏡頭在機身上的位置與方向（主機、副機都一樣）
+const _atagF = new THREE.Matrix4().makeScale(1, -1, -1);   // OpenCV 鏡頭座標（x 右、y 下、z 前）↔ three.js（x 右、y 上、z 後）；tag 座標同理
+function atagCamMatrix(cam) { const c = cam === 'down' ? camDown : camFront; c.updateMatrix(); return c.matrix.clone(); }
+const _atagM = new THREE.Matrix4(), _atagM2 = new THREE.Matrix4(), _atagV = new THREE.Vector3(), _atagQ = new THREE.Quaternion(), _atagS = new THREE.Vector3();
+async function atagDetect(cam, fromProgram, unitId) {
+    cam = cam === 'down' ? 'down' : 'front';
+    const U = camUnit(unitId);
+    await ensureAprilTag();
+    if (fromProgram && (Prog.abort || !Prog.running)) throw new StopSignal();
+    const W = YOLO_IMG_W, H = YOLO_IMG_H;
+    const img = DroneCam.capture(cam, W, H, U), d = img.data, gray = new Uint8Array(W * H);
+    for (let i = 0, j = 0; i < gray.length; i++, j += 4) gray[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
+    const fov = cam === 'down' ? 80 : 78, f = (H / 2) / Math.tan(fov * Math.PI / 360);
+    const t0 = performance.now();
+    const raw = AprilTag.detect(gray, W, H, f, f, W / 2 - 0.5, H / 2 - 0.5);
+    const ms = Math.round(performance.now() - t0);
+    const camM = atagCamMatrix(cam);
+    const dets = raw.filter(r => r.hamming <= 1 && r.margin > 20).map(r => {
+        const obj = atagObjectOf(r.id);
+        const s = ATAG.sizeOverride > 0 ? ATAG.sizeOverride : obj ? obj.tagS : 0.2;
+        const R = r.R;
+        // 鏡頭(three) ← tag(物件)：F · [R | t·s] · F
+        _atagM.set(R[0], R[1], R[2], r.t[0] * s, R[3], R[4], R[5], r.t[1] * s, R[6], R[7], R[8], r.t[2] * s, 0, 0, 0, 1);
+        const camTtag = _atagF.clone().multiply(_atagM).multiply(_atagF);
+        const droneTtag = camM.clone().multiply(camTtag);          // 機身(three：x 左、y 上、z 前) ← tag
+        const p = new THREE.Vector3().setFromMatrixPosition(droneTtag);
+        const e = droneTtag.elements, n = { x: e[8], y: e[9], z: e[10] }, u = { x: e[4], y: e[5], z: e[6] };   // tag 正面法線、tag 上方（機身座標）
+        const flat = Math.abs(n.y) > 0.7;
+        const yaw = flat ? Math.atan2(-u.x, u.z) : Math.atan2(n.x, -n.z);   // 機頭要轉多少度（順時針為正）才對齊：平放＝tag 上方；直立＝正對 tag
+        const P = r.p.map(q => ({ x: q[0], y: q[1] }));
+        const xs = P.map(q => q.x), ys = P.map(q => q.y), x = Math.min(...xs), y = Math.min(...ys);
+        const det = { id: r.id, s, sizeKnown: ATAG.sizeOverride > 0 || !!obj, cx: Math.round(r.c[0]), cy: Math.round(r.c[1]), x: Math.round(x), y: Math.round(y),
+            w: Math.round(Math.max(...xs) - x), h: Math.round(Math.max(...ys) - y), corners: P.map(q => ({ x: Math.round(q.x), y: Math.round(q.y) })),
+            angle: Math.round(Math.atan2(P[2].y - P[3].y, P[2].x - P[3].x) * 1800 / Math.PI) / 10,
+            fwd: p.z, right: -p.x, up: p.y, dist: p.length(), yaw: yaw * 180 / Math.PI, bearing: Math.atan2(-p.x, p.z) * 180 / Math.PI, flat, est: null };
+        // 視覺定位：場地(世界) ← 機身 ＝ 場地 ← tag 物件 · (機身 ← tag)⁻¹
+        if (obj) {
+            obj.group.updateMatrixWorld(true);
+            const wTtag = obj.group.matrixWorld.clone().multiply(_atagM2.makeTranslation(0, 0, obj.hd));   // tag 圖在正面（板子前表面）
+            const wTdrone = wTtag.multiply(droneTtag.clone().invert());
+            wTdrone.decompose(_atagV, _atagQ, _atagS);
+            const fwdW = new THREE.Vector3(0, 0, 1).applyQuaternion(_atagQ);
+            const fp = toField(_atagV.x, _atagV.z);
+            det.est = { x: fp.x, y: fp.y, alt: _atagV.y, heading: ((Math.atan2(-fwdW.x, fwdW.z) * 180 / Math.PI) % 360 + 360) % 360 };
+        }
+        return det;
+    }).sort((a, b) => a.dist - b.dist);
+    ATAG.last = { cam, unit: U.id, dets, imgW: W, imgH: H, ms, time: Prog.simTime };
+    ATAG.last.pose = detPose(U); ATAG.byCam[cam] = ATAG.last;
+    drawYoloOverlay(cam);
+    renderAtagList();
+    return ATAG.last;
+}
+function atagFind(id) {
+    const Lv = ATAG.last; if (!Lv) return null;
+    const n = atagId(id);
+    return n === null ? (Lv.dets[0] || null) : (Lv.dets.find(d => d.id === n) || null);
+}
+function atagValue(d, key) {
+    if (!d) return -1;
+    const r2 = v => Math.round(v * 1000) / 1000, r1 = v => Math.round(v * 10) / 10;
+    switch (key) {
+        case 'DIST': return r2(d.dist);
+        case 'FWD': return r2(d.fwd);
+        case 'RIGHT': return r2(d.right);
+        case 'UP': return r2(d.up);
+        case 'YAW': return r1(d.yaw);
+        case 'BEARING': return r1(d.bearing);
+        case 'CX': return d.cx;
+        case 'CY': return d.cy;
+        case 'OFFX': return d.cx - YOLO_IMG_W / 2;
+        case 'OFFY': return d.cy - YOLO_IMG_H / 2;
+        case 'W': return d.w;
+        case 'ANGLE': return d.angle;
+    }
+    return 0;
+}
+function atagEstimate(key) {
+    const Lv = ATAG.last; if (!Lv) return -99;
+    const d = Lv.dets.find(q => q.est);
+    if (!d) return -99;
+    const r = v => Math.round(v * 1000) / 1000;
+    switch (key) {
+        case 'X': return r(d.est.x);
+        case 'Y': return r(d.est.y);
+        case 'ALT': return r(d.est.alt);
+        case 'HEADING': return Math.round(d.est.heading * 10) / 10;
+    }
+    return -99;
+}
+function atagClear() { ATAG.last = null; ATAG.byCam = {}; drawYoloOverlay('front'); drawYoloOverlay('down'); renderAtagList(); }
+function renderAtagList() {
+    const box = $('atagResult'), Lv = ATAG.last;
+    if (!box) return;
+    if (!Lv) { box.textContent = ''; return; }
+    const where = Lv.cam === 'down' ? L('下鏡頭') : L('前鏡頭');
+    box.textContent = Lv.dets.length
+        ? LT`${where}（${Lv.ms} 毫秒）：` + Lv.dets.map(d => LT`ID ${d.id}：距離 ${d.dist.toFixed(2)} m（前 ${d.fwd.toFixed(2)}、右 ${d.right.toFixed(2)}、上 ${d.up.toFixed(2)}），相對航向 ${d.yaw.toFixed(1)}°${d.sizeKnown ? '' : L('（邊長未知，先當 0.2 m）')}`).join('\n')
+        : LT`${where}（${Lv.ms} 毫秒）：沒有偵測到 AprilTag`;
+}
+// 降落完成時：如果停在平放的 tag 上，報告偏離 tag 中心幾公分
+function atagLandReport() {
+    const p = toField(drone.position.x, drone.position.z);
+    let best = null;
+    atagObjects().forEach(it => {
+        if (!it.flat) return;
+        const dd = Math.hypot(p.x - it.x, p.y - it.y);
+        if (dd < it.w * 0.8 && (!best || dd < best.d)) best = { it, d: dd };
+    });
+    if (best) log(LT`🎯 降落在 AprilTag ID ${best.it.tagId} 上，偏離中心 ${(best.d * 100).toFixed(1)} 公分`, 'ok');
+    return best;
+}
 // 在鏡頭框上畫出偵測框
 // ---- 偵測框自動隱藏 ----
 // 偵測框只對「偵測當下」的畫面有意義：機身轉動或移動後，舊框會疊在新畫面上、位置不對。
@@ -8812,7 +9225,7 @@ function detStale(Lv) {
 // 每一格檢查一次：有框剛變成「過時」就重畫鏡頭疊圖（把它擦掉）
 function detStaleCheck() {
     let changed = false;
-    [YOLO.byCam, SSD.byCam, TM.poseByCam, QR.byCam].forEach(m => { if (!m) return; Object.values(m).forEach(Lv => { if (Lv && Lv.pose && !Lv.stale && detStale(Lv)) changed = true; }); });
+    [YOLO.byCam, SSD.byCam, TM.poseByCam, QR.byCam, ATAG.byCam].forEach(m => { if (!m) return; Object.values(m).forEach(Lv => { if (Lv && Lv.pose && !Lv.stale && detStale(Lv)) changed = true; }); });
     if (changed) { drawYoloOverlay('front'); drawYoloOverlay('down'); }
 }
 function drawYoloOverlay(cam) {
@@ -8868,6 +9281,22 @@ function drawDetections(g, dpr, ox, oy, w, h, cam) {
             const raw = `QR${Q.dets.length > 1 ? i + 1 : ''} ${d.text.replace(/\s+/g, ' ')}`, t = raw.length > 28 ? raw.slice(0, 27) + '…' : raw, tw = g.measureText(t).width + 6;
             const tx = Math.min(Math.max(0, d.x * sx), w - tw), ty = Math.max(0, d.y * sy - 14);
             g.fillStyle = 'rgba(21,128,61,.92)'; g.fillRect(tx, ty, tw, 13);
+            g.fillStyle = '#fff'; g.fillText(t, tx + 3, ty + 10);
+        });
+    }
+    // AprilTag：橘色四邊形、上緣加粗（tag 的上方）、ID 與距離
+    const A = ATAG.byCam[cam];
+    if (A && !detStale(A)) {
+        const sx = w / A.imgW, sy = h / A.imgH;
+        g.font = '700 10px ui-monospace, Consolas, monospace';
+        A.dets.forEach(d => {
+            const P = d.corners.map(p => ({ x: p.x * sx, y: p.y * sy }));
+            g.strokeStyle = '#f97316'; g.lineWidth = 2; g.beginPath(); P.forEach((p, k) => k ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); g.closePath(); g.stroke();
+            g.lineWidth = 4; g.beginPath(); g.moveTo(P[3].x, P[3].y); g.lineTo(P[2].x, P[2].y); g.stroke();
+            g.fillStyle = '#f97316'; g.beginPath(); g.arc(d.cx * sx, d.cy * sy, 2.5, 0, Math.PI * 2); g.fill();
+            const t = `ID${d.id} ${d.dist.toFixed(2)}m`, tw = g.measureText(t).width + 6;
+            const tx = Math.min(Math.max(0, d.x * sx), w - tw), ty = Math.max(0, d.y * sy - 14);
+            g.fillStyle = 'rgba(194,65,12,.92)'; g.fillRect(tx, ty, tw, 13);
             g.fillStyle = '#fff'; g.fillText(t, tx + 3, ty + 10);
         });
     }
@@ -9871,6 +10300,8 @@ function bindUIEvents() {
     $('ssdTestDown').addEventListener('click', () => ssdDetect('down').catch(e => aiStatus('ssdStatus', e.message, true)));
     $('qrTestFront').addEventListener('click', () => qrDetect('front').catch(e => { $('qrResult').textContent = e.message; }));
     $('qrTestDown').addEventListener('click', () => qrDetect('down').catch(e => { $('qrResult').textContent = e.message; }));
+    $('atagTestFront').addEventListener('click', () => atagDetect('front').catch(e => { $('atagResult').textContent = e.message; }));
+    $('atagTestDown').addEventListener('click', () => atagDetect('down').catch(e => { $('atagResult').textContent = e.message; }));
     $('yoloTestFront').addEventListener('click', () => yoloDetect('front').catch(e => aiStatus('yoloStatus', e.message, true)));
     $('yoloTestDown').addEventListener('click', () => yoloDetect('down').catch(e => aiStatus('yoloStatus', e.message, true)));
     document.querySelectorAll('.feed-snap').forEach(b => b.addEventListener('click', () => { saveSnapshot(b.dataset.cam); b.blur(); }));
