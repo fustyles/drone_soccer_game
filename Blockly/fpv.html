@@ -90,9 +90,27 @@
         #replayBar { left: 50%; bottom: 10px; transform: translateX(-50%); width: min(640px, 96%); padding: 8px 12px; z-index: 24; }
         #replayBar .rpTop, #replayBar .rpRow { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
         #replayBar input[type=range] { flex: 1; accent-color: #db2777; }
-        #replayBar .rpT { width: 112px; font: 12px monospace; text-align: right; }
+        #replayBar .rpT { width: 136px; font: 12px monospace; text-align: right; }
         #replayBar .rpL { width: 40px; font-size: 12px; color: #9d174d; font-weight: 700; }
         #replayBar .grow { flex: 1; }
+        #rpNote { flex: 1; min-width: 0; padding: 4px 8px; border: 1px solid #f9a8d4; border-radius: 8px; font-size: 13px; }
+        #takeCount { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); font: 900 120px/1 Arial, sans-serif; color: #fff; text-shadow: 0 4px 18px rgba(0,0,0,.6); z-index: 40; pointer-events: none; }
+        #anaPanel { width: min(1000px, 96vw); max-height: 88vh; overflow: auto; }
+        #anaTabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 8px; border-bottom: 2px solid #fbcfe8; }
+        #anaTabs button { border: 0; background: #fdf2f8; color: #9d174d; font-weight: 800; padding: 6px 12px; border-radius: 8px 8px 0 0; cursor: pointer; }
+        #anaTabs button.on { background: #db2777; color: #fff; }
+        .anaH { margin: 10px 0 4px; color: #be185d; font-size: 14px; }
+        .anaChart { width: 100%; display: block; background: #fff; border: 1px solid #fce7f3; border-radius: 8px; cursor: crosshair; }
+        .anaT { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .anaT th, .anaT td { border-bottom: 1px solid #fce7f3; padding: 3px 6px; text-align: left; }
+        .anaT tbody tr[data-i] { cursor: pointer; } .anaT tbody tr[data-i]:hover { background: #fdf2f8; }
+        .anaChips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+        .anaChips span { border: 1px solid #f9a8d4; border-radius: 999px; padding: 2px 10px; font-size: 13px; background: #fff; }
+        .anaCard ul { margin: 2px 0 6px 18px; padding: 0; } .anaCard li { margin: 2px 0; }
+        .anaHead { font-size: 15px; margin-bottom: 4px; }
+        .anaRow { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+        .anaDims div { display: flex; gap: 10px; align-items: baseline; font-size: 15px; margin: 3px 0; }
+        .anaDims span { width: 48px; } .anaDims b { color: #be185d; font-size: 20px; width: 40px; }
         #runs { width: 100%; border-collapse: collapse; font-size: 12px; margin: 6px 0; }
         #runs th, #runs td { border-bottom: 1px solid #fce7f3; padding: 3px 5px; text-align: left; white-space: nowrap; }
         #runs tr.sel td { background: #fdf2f8; }
@@ -106,7 +124,9 @@
         #penInfo { font-size: 12px; color: #fca5a5; font-weight: 800; }
         #cargoInfo { font-size: 12px; color: #fed7aa; font-weight: 800; }
         #tagInfo { font: 700 12px/1.35 ui-monospace, Consolas, monospace; color: #fdba74; white-space: pre-line; }
-        #splitInfo:empty, #penInfo:empty, #cargoInfo:empty, #tagInfo:empty { display: none; }
+        #devInfo { font: 700 13px ui-monospace, Consolas, monospace; margin-top: 2px; }
+        #devInfo.in { color: #4ade80; } #devInfo.out { color: #fca5a5; }
+        #splitInfo:empty, #penInfo:empty, #cargoInfo:empty, #tagInfo:empty, #devInfo:empty { display: none; }
         #atagFront { position: absolute; pointer-events: none; }
         #guide { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(244, 114, 182, .35); }
         #guideArrow { width: 30px; height: 30px; flex: none; transition: transform .12s linear; color: #facc15; }
@@ -153,6 +173,7 @@
         <span class="grow"></span>
         <input id="playerName" class="txt" type="text" maxlength="16" placeholder="玩家名稱" title="玩家名稱（記在排行榜上）" style="width:104px">
         <button id="btnBoard" class="btn" title="這個場景的排行榜（前 10 名）">🏆 排行榜</button>
+        <button id="btnAna" class="btn" title="飛行分析與講評：事件、分段、操控、對照、進步、熱點">📊 分析</button>
         <button id="btnPace" class="btn" title="伴飛：最佳紀錄軌跡（H）、參考最佳軌跡（J）、AI 實機伴飛（I）">🧭 伴飛</button>
         <button id="btnSettings" class="btn" title="限高、限遠、地面與鏡頭設定">⚙ 設定</button>
         <button id="btnSerial" class="btn" title="連接 PS2 控制板（Web Serial）">🎮 控制板</button>
@@ -169,7 +190,7 @@
         <div id="props" class="panel"></div>
         <div id="edHint" class="panel">選取後拖曳控制點：<b style="color:#f97316">● 橘色</b> 旋轉　<b style="color:#2563eb">■ 藍色</b> 放大縮小　<b style="color:#16a34a">▲ 綠色</b> 升降（或 Shift＋拖曳物件）　Alt＝不貼齊　拖曳物件移動　方向鍵微調　<kbd>Q</kbd>/<kbd>E</kbd> 旋轉　<kbd>PgUp</kbd>/<kbd>PgDn</kbd> 升降　<kbd>Del</kbd> 刪除　<kbd>Ctrl</kbd>+<kbd>D</kbd> 複製　<kbd>Ctrl</kbd>+<kbd>Z</kbd> 復原　右鍵拖曳／滾輪：轉動與縮放視角</div>
 
-        <div id="timerBox" class="hud"><div id="timer">00:00.00</div><div id="timerState">待命：按 T 起飛，一離地就開始計時</div><div id="gateInfo"></div><div id="splitInfo"></div><div id="tagInfo"></div><div id="cargoInfo"></div><div id="penInfo"></div><div id="guide"><svg id="guideArrow" viewBox="0 0 30 30"><path d="M15 2 L26 24 L15 18 L4 24 Z" fill="currentColor" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/></svg><span id="guideText"></span></div></div>
+        <div id="timerBox" class="hud"><div id="timer">00:00.00</div><div id="timerState">待命：按 T 起飛，一離地就開始計時</div><div id="gateInfo"></div><div id="splitInfo"></div><div id="tagInfo"></div><div id="cargoInfo"></div><div id="penInfo"></div><div id="devInfo"></div><div id="guide"><svg id="guideArrow" viewBox="0 0 30 30"><path d="M15 2 L26 24 L15 18 L4 24 Z" fill="currentColor" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/></svg><span id="guideText"></span></div></div>
         <canvas id="miniMap" class="hud" hidden></canvas>
         <div id="tele" class="hud"></div>
         <div id="keys" class="hud">
@@ -208,6 +229,11 @@
             <div class="prow"><label>貨物被撞掉一次（秒）</label><input id="ruleKnock" type="number" min="0" max="30" step="0.5"></div>
             <div class="prow"><label>降落偏離 AprilTag 每 10 公分（秒）</label><input id="ruleTag" type="number" min="0" max="30" step="0.5"></div>
             <div class="muted">成績＝飛行時間＋罰秒。依序通過所有關卡、降落在降落地標上才算完賽，才會列入排行榜。</div>
+            <div style="margin:8px 0 2px;font-weight:900;color:#be185d;font-size:13px">路徑跟隨評分（和參考最佳軌跡比較）</div>
+            <div class="prow"><label>計分方式</label><select id="ruleMode"><option value="time">飛行時間（＋罰秒）</option><option value="path">路徑跟隨分數</option><option value="both">時間＋路徑（分數不足加罰秒）</option></select></div>
+            <div class="prow"><label>走廊寬度（公分）</label><input id="ruleDevW" type="number" min="10" max="100" step="5"></div>
+            <div class="prow"><label>路徑分數每少 10 分（秒）</label><input id="ruleDevPen" type="number" min="0" max="30" step="0.5"></div>
+            <div class="muted">每次飛行都會算「路徑跟隨分數」（0～100）：在走廊內的時間比例占 60 分、平均偏離越小越高占 40 分，再乘上完成路線的比例。打開參考最佳軌跡（J）或選了路徑計分時，計時框會即時顯示偏左右、偏高低，參考軌跡靠近無人機的那一段在走廊內是綠色、偏出去是紅色。計分方式改了就是新的排行榜。</div>
             <div class="prow"><label>貼齊格線（設計）</label><select id="setSnap"><option value="0">不貼齊</option><option value="0.1">0.1 公尺</option><option value="0.25">0.25 公尺</option><option value="0.5">0.5 公尺</option><option value="1">1 公尺</option></select></div>
         </div>
 
@@ -224,7 +250,7 @@
             <h3>〰 飛行軌跡紀錄<button class="btn x" data-close="tracePanel">✕</button></h3>
             <div class="muted">每次「起飛到降落」記錄一筆（每秒 20 筆資料）：位置、高度、離地高度、航向、速度、姿態、油門、搖桿、事件（起飛、通過關卡、碰撞、電子圍籬、降落）。</div>
             <table id="runs"><thead><tr><th>顯示</th><th>#</th><th>玩家</th><th>場景</th><th>時間</th><th>關卡</th><th>碰撞</th><th>結果</th><th>重播</th></tr></thead><tbody></tbody></table>
-            <div class="pbtns"><button id="traceAll" class="btn">全部顯示</button><button id="traceNone" class="btn">全部取消</button><button id="traceFrame" class="btn">鏡頭對準軌跡</button></div>
+            <div class="pbtns"><button id="traceAll" class="btn">全部顯示</button><button id="traceNone" class="btn">全部取消</button><button id="traceFrame" class="btn">鏡頭對準軌跡</button><select id="traceColor" class="sel" title="軌跡線的顏色"><option value="auto">顏色：速度／每條一色</option><option value="dev">顏色：路徑偏離（綠＝走廊內）</option></select></div>
             <div class="muted">勾選要顯示的軌跡（可同時顯示多條，每條一種顏色）；只勾一條時用速度著色（藍＝慢、紅＝快）。按 ▶ 重播那一次飛行：可用拉霸選起點與終點、播放／暫停、調整速度。</div>
             <div class="pbtns"><button id="traceCsv" class="btn pri">匯出選取的 CSV</button><button id="traceCsvAll" class="btn">匯出全部 CSV</button><button id="traceClear" class="btn">清除紀錄</button></div>
         </div>
@@ -232,7 +258,7 @@
         <div id="boardPanel" class="panel dlg" hidden>
             <h3>🏆 排行榜：<span id="boardCourse" style="margin-left:4px"></span><button class="btn x" data-close="boardPanel">✕</button></h3>
             <div class="muted">每個場景各自保留前 10 名（存在這台電腦的瀏覽器）。成績＝飛行時間＋罰秒；場景改過就是新的排行榜。</div>
-            <table id="boardTable"><thead><tr><th>名次</th><th>玩家</th><th>成績</th><th>飛行時間</th><th>罰秒</th><th>日期</th></tr></thead><tbody></tbody></table>
+            <table id="boardTable"><thead><tr><th>名次</th><th>玩家</th><th>成績</th><th>飛行時間</th><th>罰秒</th><th>路徑分數</th><th>日期</th></tr></thead><tbody></tbody></table>
             <div class="pbtns"><button id="boardCsv" class="btn pri">匯出排行榜 CSV</button><button id="boardClear" class="btn">清除這個場景的排行榜</button></div>
         </div>
 
@@ -256,6 +282,16 @@
             <div class="rpRow"><span class="rpL">起點</span><input id="rpFrom" type="range" min="0" max="100" value="0"><span id="rpFromT" class="rpT"></span></div>
             <div class="rpRow"><span class="rpL">終點</span><input id="rpTo" type="range" min="0" max="100" value="100"><span id="rpToT" class="rpT"></span></div>
             <div id="rpInfo" class="muted"></div>
+            <div class="rpRow"><input id="rpNote" type="text" placeholder="教練註解（例如：轉彎太晚）" maxlength="60"><button id="rpMark" class="btn" title="在現在的時間加上書籤">🔖 書籤 <b id="rpMarkN"></b></button><button id="rpTake" class="btn pri" title="從這一刻接手飛（練習這一段，不列入排行榜）">✈ 從這裡接手飛</button></div>
+        </div>
+        <div id="takeCount" hidden></div>
+
+        <div id="anaPanel" class="panel dlg" hidden>
+            <h3>📊 飛行分析與講評<button class="btn x" data-close="anaPanel">✕</button></h3>
+            <div class="prow"><label>分析哪一次</label><select id="anaRun" class="sel"></select></div>
+            <div id="anaTabs"><button data-tab="card">講評卡</button><button data-tab="events">事件</button><button data-tab="sectors">分段與能量</button><button data-tab="sticks">操控與預看</button><button data-tab="compare">對照</button><button data-tab="progress">進步</button><button data-tab="heat">熱點</button><button data-tab="th">門檻</button></div>
+            <div id="anaBody"></div>
+            <input id="anaFile" type="file" accept=".json,application/json" hidden>
         </div>
 
         <div id="sharePanel" class="panel dlg" hidden>
@@ -311,6 +347,8 @@
                 <li><b>罰秒</b>：成績＝飛行時間＋罰秒（碰撞、門的順序錯、碰到限高或限遠），秒數在 ⚙ 設定調整，跟著場景存檔。</li>
                 <li><b>排行榜</b>：在上方輸入玩家名稱，完賽就會記錄；每個場景保留前 10 名，可匯出 CSV。</li>
                 <li><b>伴飛</b>（🧭 按鈕）：<kbd>H</kbd> 飛行時顯示排行榜第 1 名的完整軌跡；<kbd>J</kbd> 顯示依關卡自動產生的參考最佳軌跡與預估時間；<kbd>I</kbd> 讓 AI 無人機用相同的飛行模型一起飛（保守／標準／極限），也可以只看 AI 示範。</li>
+                <li><b>路徑跟隨評分</b>：每次飛行都和參考最佳軌跡比較，算出 0～100 分（在走廊內的時間、平均偏離、完成路線的比例）；打開 <kbd>J</kbd> 時計時框即時顯示偏左右、偏高低，成績視窗列出分數與偏最多的一段。⚙ 設定可改走廊寬度與計分方式（飛行時間／路徑跟隨／時間＋路徑）；軌跡面板可改成依偏離著色（綠＝走廊內、橘＝稍偏、紅＝偏很多）。</li>
+                <li><b>飛行分析與講評</b>（📊）：自動找出碰撞、超限（傾角到極限、太靠近障礙物、飛太低、急煞、高度驟降、門前遲疑）與教練書籤；分段計時與理論最佳、能量管理、搖桿操作品質、預看（機頭多早對準下一道門）、雙機對照時間差、進步曲線與五項能力雷達圖、全班熱點、自動講評卡（可列印成 PDF）。重播列可以加書籤，也可以「從這裡接手飛」練習那一段。</li>
                 <li><b>軌跡比較與重播</b>（〰）：勾選多條軌跡同時顯示；按 ▶ 重播某一次飛行，拉霸可選起點與終點、播放／暫停（空白鍵）、調整速度。</li>
                 <li><b>載物任務</b>：物件庫「載物任務」可放貨物與目標區。飛到貨物上（直接停在箱子上最容易）按 <kbd>K</kbd> 開啟磁力吸盤，對準中心就會吸住；飛到目標區再按 <kbd>K</kbd> 放下。載重會讓起飛、爬升、煞車變慢；易碎貨物從高處落下會摔壞，撞到東西太用力貨物會掉。有貨物的場景要全部送達才算完賽；停在貨物上不算降落。</li>
                 <li><b>AprilTag</b>：物件庫「AprilTag」可放平放的 tag（給下鏡頭）或直立看板（給前鏡頭），ID 0～586。飛行時會自動偵測鏡頭畫面，小畫面上用橘框標出 tag，計時面板顯示 tag 在前方、右方幾公分與要轉幾度；tag 靠近關卡門時標出門號。把平放的 tag 放在降落地標上，降落時會結算「偏離 tag 中心幾公分」，可在設定裡指定每 10 公分罰幾秒（內建場景「精準降落（AprilTag）」）。</li>
@@ -2342,6 +2380,7 @@ function runStep(dt) {
         // 一降落就結束：停在降落地標上＝成功，降落在別的地方（包括水池）＝遊戲失敗；兩種都留下軌跡紀錄可以查看
         if (grounded) { RUN.groundT += dt; if (RUN.groundT > 0.35) { endRun(); return; } } else RUN.groundT = 0;
         gateStep();
+        DEV.update(RUN.dev, drone.position, dt, RUN.elapsed);
         TRACE.tick(dt);
         GHOST.tick(RUN.elapsed);
     }
@@ -2360,7 +2399,8 @@ function startRun() {
     CG.reset();   // 載物：貨物回到原位、吸盤關閉
     SPLIT.start(); GHOST.begin(); REPLAY.close(); AIP.raceStart();
     gatePrev.clear();
-    RUN.cur = TRACE.begin();
+    RUN.practice = null;
+    RUN.dev = DEV.make(); RUN.cur = TRACE.begin(); RUN.cur.dev = RUN.dev;
     RUN.event('takeoff', '');
     $('result').hidden = true;
     updateGateLabels();
@@ -2382,10 +2422,15 @@ function endRun(aborted) {
     const cg = CG.counts(); res.cargo = cg.total; res.delivered = cg.delivered; res.broken = cg.broken; res.knocked = cg.knocked;
     res.failed = !aborted && !onPad;            // 沒有降落在降落地標上：遊戲失敗
     res.finished = !aborted && onPad && inOrder === total && cg.delivered === cg.total;   // 有貨物的場景：全部送達才算完賽
-    res.fence = RUN.fence; res.pen = penaltyOf(res); res.score = r2(res.time + res.pen);
+    res.fence = RUN.fence; res.pen = penaltyOf(res);
+    // 路徑跟隨：和參考最佳軌跡比較；「時間＋路徑」計分時，分數每少 10 分加罰秒
+    res.path = DEV.result(RUN.dev);
+    if (DEV.mode() === 'both') { const R = course.rules || RULE_DEF; res.devPen = r2((100 - (res.path ? res.path.score : 0)) / 10 * (R.devPen != null ? R.devPen : 1)); res.pen = r2(res.pen + res.devPen); }
+    res.score = r2(res.time + res.pen);
     res.splits = SPLIT.times.slice(); res.ref = SPLIT.ref;
     // 完賽才上排行榜；拿到第 1 名就把這次的飛行存成最佳紀錄軌跡
-    if (res.finished) { const b = BOARD.add(res, res.splits); res.rank = b.rank; res.count = b.count; if (b.rank === 1) GHOST.store(RUN.cur, res); }
+    if (RUN.practice) { res.practice = RUN.practice; RUN.practice = null; }
+    if (res.finished && !res.practice) { const b = BOARD.add(res, res.splits); res.rank = b.rank; res.count = b.count; if (b.rank === 1) GHOST.store(RUN.cur, res); }
     RUN.lastRes = res;
     RUN.event(aborted ? 'reset' : res.failed ? 'fail' : 'landing', aborted ? '' : onPad ? L('降落地標') : inPond ? L('水池') : L('不在降落地標上'));
     if (res.failed) SOUND.thud();
@@ -2400,13 +2445,14 @@ function fmtTime(s) { s = Math.max(0, s); const m = Math.floor(s / 60), r = s - 
 function showResult(res) {
     const yes = t => `<span class="ok">✔ ${t}</span>`, no = t => `<span class="err">✘ ${t}</span>`;
     const best = BOARD.best(), R = course.rules || RULE_DEF;
-    const title = res.finished ? (res.rank === 1 ? L('🏆 完賽！新紀錄') : L('🏁 完賽！')) : res.failed ? (res.inPond ? L('💦 失敗：掉進水池') : L('✘ 失敗：沒有降落在降落地標上')) : L('🛬 已降落');
+    const title = res.practice ? L('🧪 練習完成（接手重飛，不列入排行榜）') : res.finished ? (res.rank === 1 ? L('🏆 完賽！新紀錄') : L('🏁 完賽！')) : res.failed ? (res.inPond ? L('💦 失敗：掉進水池') : L('✘ 失敗：沒有降落在降落地標上')) : L('🛬 已降落');
     const penParts = [];
     if (res.collisions) penParts.push(LT`碰撞 ${res.collisions}×${R.col}`);
     if (res.wrong) penParts.push(LT`順序錯 ${res.wrong}×${R.wrong}`);
     if (res.fence) penParts.push(LT`限高限遠 ${res.fence}×${R.fence}`);
     if (res.broken) penParts.push(LT`摔壞 ${res.broken}×${R.broke}`);
     if (res.knocked) penParts.push(LT`撞掉 ${res.knocked}×${R.knock}`);
+    if (res.devPen) penParts.push(LT`路徑 ${res.path ? res.path.score : 0} 分（每少 10 分 ${R.devPen} 秒）`);
     if (res.tagLand && R.tag) penParts.push(LT`偏離 tag ${res.tagLand.cm} cm（每 10 cm ${R.tag} 秒）`);
     // 分段：每道門的時間、與第 1 名比較
     let splitHtml = '';
@@ -2417,22 +2463,25 @@ function showResult(res) {
         }).join('') + '</table>';
     }
     $('result').innerHTML = `<h2>${title}</h2>
-        <div class="big">${fmtTime(res.finished ? res.score : res.time)}</div>
+        <div class="big">${res.finished && DEV.mode() === 'path' ? LT`${res.path ? res.path.score : 0} 分` : fmtTime(res.finished ? res.score : res.time)}</div>
+        ${res.finished && DEV.mode() === 'path' ? `<div class="muted">${LT`路徑跟隨計分；飛行時間 ${fmtTime(res.time)}，罰秒 ${res.pen.toFixed(1)} 秒`}</div>` : ''}
         ${res.finished && res.pen ? `<div class="muted">${LT`飛行 ${fmtTime(res.time)} ＋ 罰秒 ${res.pen.toFixed(1)} 秒（${penParts.join('、')}）`}</div>` : res.finished ? `<div class="muted">${L('零罰秒，漂亮！')}</div>` : ''}
         <table>
         <tr><td>${LX('關卡', 'Gates')}</td><td>${res.total ? (res.gates === res.total ? yes(LT`依序通過 ${res.gates}／${res.total}`) : no(LT`依序通過 ${res.gates}／${res.total}`)) : L('（這個場景沒有關卡門）')}${res.wrong ? LT`，順序錯 ${res.wrong} 次` : ''}</td></tr>
         ${res.cargo ? `<tr><td>${L('貨物')}</td><td>${res.delivered === res.cargo ? yes(LT`送達 ${res.delivered}／${res.cargo}`) : no(LT`送達 ${res.delivered}／${res.cargo}`)}${res.broken ? LT`，摔壞 ${res.broken}` : ''}${res.knocked ? LT`，撞掉 ${res.knocked}` : ''}</td></tr>` : ''}
         <tr><td>${LX('降落', 'Landing')}</td><td>${res.onPad ? yes(L('在降落地標上')) : res.inPond ? no(L('掉進水池')) : no(L('不在降落地標上'))}</td></tr>
         ${res.tagLand ? `<tr><td>${L('精準降落')}</td><td>${LT`偏離 AprilTag ${res.tagLand.id} 中心`} <b class="${res.tagLand.cm <= 5 ? 'ok' : res.tagLand.cm <= 15 ? '' : 'err'}">${res.tagLand.cm} cm</b></td></tr>` : ''}
+        ${res.path ? `<tr><td>${L('路徑跟隨')}</td><td><b class="${res.path.score >= 80 ? 'ok' : res.path.score < 50 ? 'err' : ''}">${LT`${res.path.score} 分`}</b>　${LT`走廊（±${res.path.W} cm）內 ${res.path.inPct}%，平均偏離 ${res.path.rms} cm，最大 ${res.path.max} cm`}${res.path.cover < 98 ? LT`，只完成路線的 ${res.path.cover}%` : ''}${res.path.worst && res.path.worstRms >= 5 ? `<br><span class="muted">${LT`偏最多的一段：${res.path.worst}（平均 ${res.path.worstRms} cm）`}</span>` : ''}</td></tr>` : ''}
         <tr><td>${LX('碰撞', 'Collisions')}</td><td>${res.collisions ? `<span class="err">${res.collisions}</span>` : '<span class="ok">0</span>'}${res.fence ? LT`　限高限遠 ${res.fence} 次` : ''}</td></tr>
         <tr><td>${L('排名')}</td><td>${res.finished ? LT`第 ${res.rank} 名（共 ${res.count} 筆）` : L('沒有完賽，不列入排行榜')}</td></tr>
-        <tr><td>${L('最佳成績')}</td><td>${best ? `${fmtTime(best.score)}　${escapeHtml(best.name)}` : '—'}</td></tr>
+        <tr><td>${L('最佳成績')}</td><td>${best ? `${BOARD.fmt(best)}　${escapeHtml(best.name)}` : '—'}</td></tr>
         </table>${splitHtml}
-        <div class="pbtns" style="justify-content:center"><button id="resAgain" class="btn pri">${L('🔁 再飛一次')}</button><button id="resTrace" class="btn">${L('〰 查看這次軌跡')}</button><button id="resBoard" class="btn">${L('🏆 排行榜')}</button><button id="resMap" class="btn">${L('🗺 路線預覽')}</button></div>
+        <div class="pbtns" style="justify-content:center"><button id="resAgain" class="btn pri">${L('🔁 再飛一次')}</button><button id="resTrace" class="btn">${L('〰 查看這次軌跡')}</button><button id="resAna" class="btn">${L('📊 分析與講評')}</button><button id="resBoard" class="btn">${L('🏆 排行榜')}</button><button id="resMap" class="btn">${L('🗺 路線預覽')}</button></div>
         <div class="muted">${L('按「再飛一次」、T 或推油門：自動回到起飛地標重新開始')}</div>`;
     $('result').hidden = false;
     $('resAgain').addEventListener('click', () => { newRun(); toast(L('↺ 回到起飛地標：按 T 起飛')); });
     $('resTrace').addEventListener('click', () => { $('result').hidden = true; TRACE.show(TRACE._s.runs.length ? TRACE._s.runs[TRACE._s.runs.length - 1].id : null); });
+    $('resAna').addEventListener('click', () => { $('result').hidden = true; const rs = TRACE._s.runs.filter(r => !r.ai); if (rs.length) ANA.open(rs[rs.length - 1].id); });
     $('resBoard').addEventListener('click', () => { $('result').hidden = true; BOARD.open(); });
     $('resMap').addEventListener('click', () => { $('result').hidden = true; MAP.openPreview(); });
 }
@@ -2497,12 +2546,13 @@ function updateNextMarker(t) {
 // ============================================================
 const TRACE = (function () {
     const HZ = 20, MAX_RUNS = 30;
-    const S = { runs: [], seq: 0, acc: 0, sel: null, shown: new Set(), lines: [] };
+    const S = { runs: [], seq: 0, acc: 0, sel: null, shown: new Set(), lines: [], color: 'auto' };   // color：auto＝速度／每條一色、dev＝路徑偏離
     // 每筆軌跡的顏色（同時顯示多筆時用）；只顯示一筆時改用速度顏色（藍＝慢、紅＝快）
     const colorOf = id => new THREE.Color().setHSL(((id * 0.161) % 1), 0.85, 0.55);
     function begin(name, ai) {
         S.seq++;
-        const r = { id: S.seq, name: name || playerName(), ai: !!ai, scene: course.name, started: new Date(), samples: [], events: [], pending: [], result: null };
+        const r = { id: S.seq, name: name || playerName(), ai: !!ai, scene: course.name, key: courseKey(), started: new Date(), samples: [], events: [], pending: [], marks: [], result: null,
+            maxTilt: Math.round(drone.constants.maxTilt / DEG * 10) / 10, refEst: PLAN.est || 0, refLen: PLAN.len || 0, ng: 1 };
         S.runs.push(r); while (S.runs.length > MAX_RUNS) { const x = S.runs.shift(); S.shown.delete(x.id); }
         if (!ai) { S.acc = 1 / HZ; S.sel = r.id; }
         return r;
@@ -2511,26 +2561,42 @@ const TRACE = (function () {
     function sampleOf(e, r, t, st, src) {
         const p = e.position, f = toField(p.x, p.z);
         let hd = (-e.rotation.y / DEG) % 360; if (hd < 0) hd += 360;
+        const dl = r.dev && r.dev.started && !r.dev.done ? r.dev.last : null;   // 和參考最佳軌跡的偏差（沒有參考軌跡或還沒開始評分＝空白）
         const v = e.velocity, vx = -v.x, vy = v.z, vz = v.y, r3 = n => Math.round(n * 1000) / 1000;
         r.samples.push({ t: r3(t), x: r3(f.x), y: r3(f.y), alt: r3(p.y - DRONE_R), agl: r3(p.y - DRONE_R - groundW(p.x, p.z)), hd: Math.round(hd * 10) / 10,
             vx: r3(vx), vy: r3(vy), vz: r3(vz), sp: r3(Math.hypot(vx, vy, vz)), pitch: Math.round(e.currentPitch / DEG * 10) / 10, roll: Math.round(e.currentRoll / DEG * 10) / 10,
-            thr: r3(e.input.throttle), sx: r3(st.x), sy: r3(st.y), syaw: r3(st.yaw), sz: r3(st.z), src, ev: r.pending.join('|') });
+            thr: r3(e.input.throttle), sx: r3(st.x), sy: r3(st.y), syaw: r3(st.yaw), sz: r3(st.z), src, ev: r.pending.join('|'),
+            dh: dl ? r3(dl.dh) : null, dv: dl ? r3(dl.dv) : null,
+            pr: r.dev && PLAN.pts ? Math.round(PLAN.pts[r.dev.idx].s * 100) / 100 : null,   // 沿參考軌跡走了幾公尺
+            clr: Math.round(clearanceAt(p) * 100) / 100,                                      // 離最近障礙物幾公尺（最多 1.5）
+            ng: r.ng, ...gateLook(e, r.ng) });                                                // 下一道門、機頭和下一道門的夾角、距離
         r.pending = [];
     }
-    function sample(r) { sampleOf(drone, r, RUN.simTime - RUN.t0, STICK, drone.autoFlightState !== 'none' ? 'auto' : STICK.src); }
+    function sample(r) { r.ng = RUN.nextGate; sampleOf(drone, r, RUN.simTime - RUN.t0, STICK, drone.autoFlightState !== 'none' ? 'auto' : STICK.src); }
     function tick(dt) { const r = RUN.cur; if (!r) return; S.acc += dt; if (S.acc >= 1 / HZ) { S.acc -= 1 / HZ; sample(r); } }
     function end(res) { const r = RUN.cur; if (!r) return; sample(r); finish(r, res); }
-    function finish(r, res) { r.result = res; if (r.samples.length < 3) S.runs = S.runs.filter(x => x !== r); else if (!r.ai) S.sel = r.id; redraw(); renderPanel(); }
+    function finish(r, res) { r.result = res; if (r.samples.length < 3) S.runs = S.runs.filter(x => x !== r); else { if (!r.ai) S.sel = r.id; ANA.record(r); } redraw(); renderPanel(); }
     function byId(id) { return S.runs.find(r => r.id === id) || null; }
     function selected() { return byId(S.sel); }
+    // 路徑偏離著色：走廊內＝綠、2 倍走廊內＝橘、更遠＝紅、沒有偏離資料＝灰
+    function devColor(s, c) {
+        if (s.dh == null) return c.set(0x94a3b8);
+        const d = Math.hypot(s.dh, s.dv), W = DEV.W();
+        return c.set(d <= W ? 0x22c55e : d <= 2 * W ? 0xf97316 : 0xdc2626);
+    }
     function lineOf(r, color) {
-        const pos = [], col = [], c = new THREE.Color(), vmax = Math.max(1, ...r.samples.map(s => s.sp));
-        r.samples.forEach(s => { const w = toWorld(s.x, s.y); pos.push(w.x, s.alt + DRONE_R, w.z); if (color) c.copy(color); else c.setHSL(0.66 * (1 - s.sp / vmax), 0.9, 0.5); col.push(c.r, c.g, c.b); });
+        const pos = [], col = [], c = new THREE.Color(), vmax = Math.max(1, ...r.samples.map(s => s.sp)), byDev = S.color === 'dev';
+        r.samples.forEach(s => { const w = toWorld(s.x, s.y); pos.push(w.x, s.alt + DRONE_R, w.z); if (byDev) devColor(s, c); else if (color) c.copy(color); else c.setHSL(0.66 * (1 - s.sp / vmax), 0.9, 0.5); col.push(c.r, c.g, c.b); });
+        // 用細管子畫（一般線條只有 1 像素，顏色看不清楚）
+        const P = [], C = [];
+        for (let i = 0; i < pos.length; i += 3) P.push(new THREE.Vector3(pos[i], pos[i + 1], pos[i + 2])), C.push(new THREE.Color(col[i], col[i + 1], col[i + 2]));
+        const ln = colorTube(P, C, 0.016, 1); ln.userData.run = r.id;
+        // 再疊一條 1 像素的線：從遠處看管子太細時也看得到
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-        const ln = new THREE.Line(g, new THREE.LineBasicMaterial({ vertexColors: true })); ln.userData.run = r.id; return ln;
+        ln.add(new THREE.Line(g, new THREE.LineBasicMaterial({ vertexColors: true }))); return ln;
     }
     function redraw() {
-        S.lines.forEach(l => { scene.remove(l); l.geometry.dispose(); }); S.lines = [];
+        S.lines.forEach(l => { scene.remove(l); l.geometry.dispose(); l.children.forEach(c => c.geometry.dispose()); }); S.lines = [];
         const list = S.runs.filter(r => S.shown.has(r.id) && r.samples.length >= 2 && r.scene === course.name);
         list.forEach(r => { const l = lineOf(r, list.length > 1 ? colorOf(r.id) : null); scene.add(l); S.lines.push(l); });
     }
@@ -2546,21 +2612,23 @@ const TRACE = (function () {
         const multi = [...S.shown].filter(id => byId(id)).length > 1;
         S.runs.slice().reverse().forEach(r => {
             const tr = document.createElement('tr'); if (r.id === S.sel) tr.className = 'sel';
-            const res = r.result || {}, sw = S.shown.has(r.id) ? (multi ? `#${colorOf(r.id).getHexString()}` : 'linear-gradient(90deg,#3b82f6,#ef4444)') : 'transparent';
-            tr.innerHTML = `<td><input type="checkbox" ${S.shown.has(r.id) ? 'checked' : ''} ${r.scene !== course.name ? `disabled title="${escapeHtml(L('不是目前的場景'))}"` : ''}><span class="sw" style="background:${sw}"></span></td><td>${r.id}</td><td>${escapeHtml(r.name || '')}</td><td>${escapeHtml(r.scene)}</td><td>${r.result ? fmtTime(res.time) : L('飛行中')}</td><td>${r.result && res.total != null ? `${res.gates}/${res.total}` : ''}</td><td>${r.result ? res.collisions : ''}</td><td>${resultText(r.result)}</td><td>${r.result && r.scene === course.name ? `<button class="btn mini" title="${escapeHtml(L('重播這次飛行'))}">▶</button>` : ''}</td>`;
+            const res = r.result || {}, sw = S.shown.has(r.id) ? (S.color === 'dev' ? 'linear-gradient(90deg,#22c55e,#f97316,#dc2626)' : multi ? `#${colorOf(r.id).getHexString()}` : 'linear-gradient(90deg,#3b82f6,#ef4444)') : 'transparent';
+            tr.innerHTML = `<td><input type="checkbox" ${S.shown.has(r.id) ? 'checked' : ''} ${r.scene !== course.name ? `disabled title="${escapeHtml(L('不是目前的場景'))}"` : ''}><span class="sw" style="background:${sw}"></span></td><td>${r.id}</td><td>${escapeHtml(r.name || '')}</td><td>${escapeHtml(r.scene)}</td><td>${r.result ? fmtTime(res.time) : L('飛行中')}</td><td>${r.result && res.total != null ? `${res.gates}/${res.total}` : ''}</td><td>${r.result ? res.collisions : ''}</td><td>${resultText(r.result)}</td><td>${r.result && r.scene === course.name ? `<button class="btn mini rp" title="${escapeHtml(L('重播這次飛行'))}">▶</button>` : ''}${r.result ? `<button class="btn mini an" title="${escapeHtml(L('分析這次飛行'))}">📊</button>` : ''}</td>`;
             const cb = tr.querySelector('input');
             cb.addEventListener('click', ev => { ev.stopPropagation(); if (cb.checked) S.shown.add(r.id); else S.shown.delete(r.id); S.sel = r.id; redraw(); renderPanel(); if (cb.checked) frame(); });
-            const pb = tr.querySelector('button.mini'); if (pb) pb.addEventListener('click', ev => { ev.stopPropagation(); S.sel = r.id; REPLAY.open(r); });
+            const ab = tr.querySelector('button.an'); if (ab) ab.addEventListener('click', ev => { ev.stopPropagation(); S.sel = r.id; ANA.open(r.id); });
+            const pb = tr.querySelector('button.rp'); if (pb) pb.addEventListener('click', ev => { ev.stopPropagation(); S.sel = r.id; REPLAY.open(r); });
             tr.addEventListener('click', () => { S.sel = r.id; renderPanel(); });
             tb.appendChild(tr);
         });
     }
+    function setColor(m) { S.color = m === 'dev' ? 'dev' : 'auto'; redraw(); renderPanel(); }
     function setAll(on) { S.shown.clear(); if (on) S.runs.forEach(r => { if (r.scene === course.name && r.result) S.shown.add(r.id); }); redraw(); renderPanel(); if (on) frame(); }
-    const COLS = ['run', 'name', 'scene', 't', 'x', 'y', 'alt', 'agl', 'heading', 'vx', 'vy', 'vz', 'speed', 'pitch', 'roll', 'throttle', 'stick_roll', 'stick_pitch', 'stick_yaw', 'stick_throttle', 'input', 'event'];
+    const COLS = ['run', 'name', 'scene', 't', 'x', 'y', 'alt', 'agl', 'heading', 'vx', 'vy', 'vz', 'speed', 'pitch', 'roll', 'throttle', 'stick_roll', 'stick_pitch', 'stick_yaw', 'stick_throttle', 'input', 'event', 'path_dh', 'path_dv'];
     function csv(list) {
         const q = s => /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
         const rows = [COLS.join(',')];
-        list.forEach(r => r.samples.forEach(s => rows.push([r.id, q(r.name || ''), q(r.scene), s.t, s.x, s.y, s.alt, s.agl, s.hd, s.vx, s.vy, s.vz, s.sp, s.pitch, s.roll, s.thr, s.sx, s.sy, s.syaw, s.sz, s.src, q(s.ev)].join(','))));
+        list.forEach(r => r.samples.forEach(s => rows.push([r.id, q(r.name || ''), q(r.scene), s.t, s.x, s.y, s.alt, s.agl, s.hd, s.vx, s.vy, s.vz, s.sp, s.pitch, s.roll, s.thr, s.sx, s.sy, s.syaw, s.sz, s.src, q(s.ev), s.dh != null ? s.dh : '', s.dv != null ? s.dv : ''].join(','))));
         return '\ufeff' + rows.join('\n');
     }
     function exportCsv(all) {
@@ -2586,7 +2654,7 @@ const TRACE = (function () {
         redraw(); renderPanel(); frame();
         ['settings', 'serialPanel', 'help', 'pacePanel'].forEach(x => { if ($(x)) $(x).hidden = true; }); $('tracePanel').hidden = false;
     }
-    return { begin, tick, end, finish, sampleOf, renderPanel, redraw, exportCsv, clear, show, frame, hideAll, setAll, byId, _s: S };
+    return { begin, tick, end, finish, sampleOf, setColor, colorOf, renderPanel, redraw, exportCsv, clear, show, frame, hideAll, setAll, byId, _s: S };
 })();
 function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function download(name, text, type) {
@@ -3223,11 +3291,14 @@ const BUILTIN_COURSES = (function () {
 // ============================================================
 
 // ---------------- 罰秒規則（存在場景裡，跟著場景一起匯出、分享） ----------------
-const RULE_DEF = { col: 1, wrong: 2, fence: 1, broke: 5, knock: 2, tag: 0 };
+const RULE_DEF = { col: 1, wrong: 2, fence: 1, broke: 5, knock: 2, tag: 0, mode: 'time', devW: 0.3, devPen: 1 };
+// 計分方式：time＝飛行時間＋罰秒；path＝路徑跟隨分數（高分在前）；both＝飛行時間＋罰秒＋路徑分數每少 10 分罰 devPen 秒
 function normRules(r) {
     r = r || {};
     const v = (k) => { const n = parseFloat(r[k]); return isFinite(n) ? clamp(Math.round(n * 10) / 10, 0, 30) : RULE_DEF[k]; };
-    return { col: v('col'), wrong: v('wrong'), fence: v('fence'), broke: v('broke'), knock: v('knock'), tag: v('tag') };
+    const w = parseFloat(r.devW);
+    return { col: v('col'), wrong: v('wrong'), fence: v('fence'), broke: v('broke'), knock: v('knock'), tag: v('tag'),
+        mode: ['time', 'path', 'both'].includes(r.mode) ? r.mode : 'time', devW: isFinite(w) ? clamp(Math.round(w * 100) / 100, 0.1, 1) : 0.3, devPen: v('devPen') };
 }
 function penaltyOf(res) {
     const R = course.rules || RULE_DEF;
@@ -3236,7 +3307,9 @@ function penaltyOf(res) {
 
 // ---------------- 場景識別：名稱＋內容（改過場景就是新的排行榜） ----------------
 function courseKey() {
-    const s = JSON.stringify({ n: course.name, l: course.limits, r: course.rules, i: course.items.map(i => [i.type, i.x, i.y, i.z, i.hdg, i.ord, i.p, i.solid]) });
+    // 計分方式是預設的「飛行時間」時，不把路徑跟隨的設定算進去（舊場景的排行榜不會因為新功能而換掉）
+    const r = Object.assign({}, course.rules); if (!r.mode || r.mode === 'time') { delete r.mode; delete r.devW; delete r.devPen; }
+    const s = JSON.stringify({ n: course.name, l: course.limits, r, i: course.items.map(i => [i.type, i.x, i.y, i.z, i.hdg, i.ord, i.p, i.solid]) });
     let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
     return course.name + '#' + h.toString(36);
 }
@@ -3251,11 +3324,15 @@ const BOARD = {
     list() { try { const a = JSON.parse(localStorage.getItem(this.key()) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } },
     save(a) { try { localStorage.setItem(this.key(), JSON.stringify(a)); } catch (e) { } },
     best() { return this.list()[0] || null; },
+    // 「路徑跟隨」計分：分數高的在前，同分比成績；其他：成績（秒）少的在前
+    sort(a) { if (DEV.mode() === 'path') a.sort((x, y) => (y.ps || 0) - (x.ps || 0) || x.score - y.score); else a.sort((x, y) => x.score - y.score || x.time - y.time); return a; },
+    // 排行榜「成績」欄：路徑跟隨計分顯示分數，其他顯示秒數
+    fmt(e) { return DEV.mode() === 'path' ? LT`${e.ps != null ? e.ps : 0} 分` : fmtTime(e.score); },
     // 完賽才上榜；回傳名次（1 起算）與是否進前 10
     add(res, splits) {
         const a = this.list();
-        const e = { name: playerName(), score: res.score, time: res.time, pen: res.pen, col: res.collisions, wrong: res.wrong, fence: res.fence, splits: splits.slice(), date: new Date().toISOString() };
-        a.push(e); a.sort((x, y) => x.score - y.score || x.time - y.time);
+        const e = { name: playerName(), score: res.score, time: res.time, pen: res.pen, col: res.collisions, wrong: res.wrong, fence: res.fence, ps: res.path ? res.path.score : null, splits: splits.slice(), date: new Date().toISOString() };
+        a.push(e); this.sort(a);
         const rank = a.indexOf(e) + 1, count = a.length;
         this.save(a.slice(0, this.MAX));
         return { rank, count: Math.min(count, this.MAX), inTop: rank <= this.MAX };
@@ -3265,19 +3342,19 @@ const BOARD = {
         const tb = $('boardTable').querySelector('tbody'); tb.innerHTML = '';
         $('boardCourse').textContent = course.name;
         const a = this.list();
-        if (!a.length) { tb.innerHTML = `<tr><td colspan="6" class="muted">${L('還沒有成績：依序通過所有關卡、降落在降落地標上就會上榜')}</td></tr>`; return; }
+        if (!a.length) { tb.innerHTML = `<tr><td colspan="7" class="muted">${L('還沒有成績：依序通過所有關卡、降落在降落地標上就會上榜')}</td></tr>`; return; }
         a.forEach((e, i) => {
             const tr = document.createElement('tr');
             const d = new Date(e.date), ds = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-            tr.innerHTML = `<td>${['🥇', '🥈', '🥉'][i] || i + 1}</td><td>${escapeHtml(e.name)}</td><td><b>${fmtTime(e.score)}</b></td><td>${fmtTime(e.time)}</td><td>${e.pen ? '+' + e.pen.toFixed(1) : '0'}</td><td>${ds}</td>`;
+            tr.innerHTML = `<td>${['🥇', '🥈', '🥉'][i] || i + 1}</td><td>${escapeHtml(e.name)}</td><td><b>${this.fmt(e)}</b></td><td>${fmtTime(e.time)}</td><td>${e.pen ? '+' + e.pen.toFixed(1) : '0'}</td><td>${e.ps != null ? e.ps : '—'}</td><td>${ds}</td>`;
             tb.appendChild(tr);
         });
     },
     exportCsv() {
         const a = this.list(); if (!a.length) { toast(L('排行榜還沒有成績')); return; }
         const q = s => /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-        const rows = ['rank,name,score,time,penalty,collisions,wrong_order,geofence,date,splits'];
-        a.forEach((e, i) => rows.push([i + 1, q(e.name), e.score, e.time, e.pen, e.col, e.wrong, e.fence, e.date, q((e.splits || []).join(' '))].join(',')));
+        const rows = ['rank,name,score,time,penalty,collisions,wrong_order,geofence,path_score,date,splits'];
+        a.forEach((e, i) => rows.push([i + 1, q(e.name), e.score, e.time, e.pen, e.col, e.wrong, e.fence, e.ps != null ? e.ps : '', e.date, q((e.splits || []).join(' '))].join(',')));
         download('fpv_leaderboard_' + course.name.replace(/[\\/:*?"<>|,\s]+/g, '_') + '.csv', '\ufeff' + rows.join('\n'), 'text/csv');
     },
     open() { ['settings', 'serialPanel', 'tracePanel', 'help', 'sharePanel', 'pacePanel'].forEach(x => { $(x).hidden = true; }); $('boardPanel').hidden = false; this.render(); }
@@ -3543,8 +3620,9 @@ const MAP = {
             <div class="pvRow"><span>${L('門的順序錯一次')}</span><b>+${R.wrong} s</b></div>
             <div class="pvRow"><span>${L('碰到限高或限遠一次')}</span><b>+${R.fence} s</b></div>
             ${CG.has() ? `<div class="pvRow"><span>${L('貨物摔壞一件')}</span><b>+${R.broke} s</b></div><div class="pvRow"><span>${L('貨物被撞掉一次')}</span><b>+${R.knock} s</b></div>` : ''}
+            ${R.mode && R.mode !== 'time' ? `<div class="pvRow"><span>${L('計分方式')}</span><b>${DEV.modeName()}</b></div><div class="pvRow"><span>${L('路徑走廊')}</span><b>±${Math.round(R.devW * 100)} cm</b></div>` : ''}
             <div class="pvSub">${L('排行榜')}</div>
-            ${b.length ? b.slice(0, 3).map((e, i) => `<div class="pvRow"><span>${['🥇', '🥈', '🥉'][i]} ${escapeHtml(e.name)}</span><b>${fmtTime(e.score)}</b></div>`).join('') : `<div class="muted">${L('還沒有成績，搶第一！')}</div>`}
+            ${b.length ? b.slice(0, 3).map((e, i) => `<div class="pvRow"><span>${['🥇', '🥈', '🥉'][i]} ${escapeHtml(e.name)}</span><b>${BOARD.fmt(e)}</b></div>`).join('') : `<div class="muted">${L('還沒有成績，搶第一！')}</div>`}
             ${PLAN.est ? `<div class="pvRow"><span>${L('📐 參考最佳軌跡預估（不含起降）')}</span><b>${fmtTime(PLAN.est)}</b></div>` : ''}
             <div class="muted" style="margin-top:6px">${[g && GHOST.on ? L('🏆 飛行時顯示第 1 名的完整軌跡（青色虛線）') : '', AIP.on ? LT`🤖 起飛時 AI 伴飛機（${AIP.levelName()}）同時出發` : ''].filter(Boolean).join('　')}</div>`;
         $('pvAuto').checked = this.pref;
@@ -3693,21 +3771,65 @@ function setupRace() {
     $('setMini').checked = MAP.mini; $('setMini').addEventListener('change', e => { if (e.target.checked !== MAP.mini) MAP.toggleMini(); });
     const applyRules = () => {
         const before = snapshot();
-        course.rules = normRules({ col: $('ruleCol').value, wrong: $('ruleWrong').value, fence: $('ruleFence').value, broke: $('ruleBroke').value, knock: $('ruleKnock').value, tag: $('ruleTag').value });
+        course.rules = normRules({ col: $('ruleCol').value, wrong: $('ruleWrong').value, fence: $('ruleFence').value, broke: $('ruleBroke').value, knock: $('ruleKnock').value, tag: $('ruleTag').value,
+            mode: $('ruleMode').value, devW: +$('ruleDevW').value / 100, devPen: $('ruleDevPen').value });
         syncRulesUI(); commit(before);
     };
-    ['ruleCol', 'ruleWrong', 'ruleFence', 'ruleBroke', 'ruleKnock', 'ruleTag'].forEach(id => $(id).addEventListener('change', applyRules));
+    ['ruleCol', 'ruleWrong', 'ruleFence', 'ruleBroke', 'ruleKnock', 'ruleTag', 'ruleMode', 'ruleDevW', 'ruleDevPen'].forEach(id => $(id).addEventListener('change', applyRules));
     syncRulesUI();
     SHARE.setup();
 }
-function syncRulesUI() { const R = course.rules || RULE_DEF; $('ruleCol').value = R.col; $('ruleWrong').value = R.wrong; $('ruleFence').value = R.fence; $('ruleBroke').value = R.broke; $('ruleKnock').value = R.knock; $('ruleTag').value = R.tag || 0; }
+function syncRulesUI() { const R = course.rules || RULE_DEF; $('ruleCol').value = R.col; $('ruleWrong').value = R.wrong; $('ruleFence').value = R.fence; $('ruleBroke').value = R.broke; $('ruleKnock').value = R.knock; $('ruleTag').value = R.tag || 0; $('ruleMode').value = R.mode || 'time'; $('ruleDevW').value = Math.round((R.devW || 0.3) * 100); $('ruleDevPen').value = R.devPen != null ? R.devPen : 1; }
 
 // ============================================================
-// 參考最佳軌跡（PLAN）、AI 實機伴飛（AIP）、實機飛行重播（REPLAY）
+// 參考最佳軌跡（PLAN）、AI 實機伴飛（AIP）、實機飛行重播（REPLAY）、路徑跟隨評分（DEV）
 // ============================================================
+
+// 沿著一串點畫細管子，每個點一種顏色（軌跡線、參考軌跡、偏離提示共用）
+function colorTube(pts, cols, r, op) {
+    const P = [], Cc = [];
+    pts.forEach((p, i) => { if (!P.length || p.distanceToSquared(P[P.length - 1]) > 1e-6) { P.push(p); Cc.push(cols[i]); } });
+    if (P.length < 2) { P.push(P[0] ? P[0].clone().add(new THREE.Vector3(0, 0.001, 0)) : new THREE.Vector3()); Cc.push(Cc[0] || new THREE.Color()); if (P.length < 2) P.unshift(new THREE.Vector3()), Cc.unshift(new THREE.Color()); }
+    const L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + P[i].distanceTo(P[i - 1]));
+    const segs = Math.min(1500, Math.max(8, P.length * 2)), rad = 5, curve = new THREE.CatmullRomCurve3(P, false, 'centripetal');
+    const g = new THREE.TubeGeometry(curve, segs, r, rad, false), tot = L[L.length - 1] || 1, ca = new Float32Array(g.attributes.position.count * 3);
+    let k = 0;
+    for (let j = 0; j <= segs; j++) {
+        const u = j / segs * tot; while (k < L.length - 2 && L[k + 1] < u) k++;
+        const c = Cc[k]; for (let q = 0; q <= rad; q++) { const o = (j * (rad + 1) + q) * 3; ca[o] = c.r; ca[o + 1] = c.g; ca[o + 2] = c.b; }
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(ca, 3));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: op < 1, opacity: op, depthWrite: op >= 1 }));
+    m.renderOrder = 3; return m;
+}
 
 // AI 飛手程度：v＝最高速度用到幾成、a＝轉彎與加減速用到幾成的傾斜角
 const AI_LEVELS = { safe: { name: L('保守'), v: 0.55, a: 0.45 }, std: { name: L('標準'), v: 0.8, a: 0.65 }, max: { name: L('極限'), v: 0.97, a: 0.85 } };
+
+// 離最近的障礙物多遠（公尺，最多 cap）：起降地標、貨物、目標區不算
+const CLR_SKIP = { start: 1, finish: 1, cargo: 1, dropzone: 1, pond: 1 };
+function clearanceAt(p, cap) {
+    cap = cap || 1.5; let best = cap;
+    for (let k = 0; k < worldCols.length; k++) {
+        const o = worldCols[k]; if (CLR_SKIP[o.it.type]) continue;
+        if (p.distanceTo(o.bs.center) - o.bs.radius - DRONE_R > best) continue;
+        const ct = Math.cos(-o.theta), st = Math.sin(-o.theta), gp = o.group.position;
+        const wx = p.x - gp.x, wy = p.y - gp.y, wz = p.z - gp.z, lx = wx * ct + wz * st, lz = -wx * st + wz * ct;
+        for (let j = 0; j < o.prims.length; j++) {
+            const q = closestLocal(o.prims[j], lx, wy, lz);
+            const d = q.inside ? 0 : Math.hypot(lx - q.x, wy - q.y, lz - q.z) - DRONE_R;
+            if (d < best) best = d;
+        }
+    }
+    return Math.max(0, best);
+}
+// 機頭和下一道門的夾角（度，正＝門在右邊）與距離（公尺）
+function gateLook(e, ng) {
+    const o = ng ? gateObjByOrd(ng) : null; if (!o) return { ag: null, gd: null };
+    const gp = o.group.position, dx = gp.x - e.position.x, dz = gp.z - e.position.z, ry = e.rotation.y;
+    const fw = dx * Math.sin(ry) + dz * Math.cos(ry), rt = dx * -Math.cos(ry) + dz * Math.sin(ry);
+    return { ag: Math.round(Math.atan2(rt, fw) / DEG * 10) / 10, gd: Math.round(Math.hypot(dx, dz, gp.y + gateCenterLocalY(o.zone) - e.position.y) * 100) / 100 };
+}
 
 // ---------------- 參考最佳軌跡：依關卡產生的平順曲線＋速度規劃 ----------------
 //   · 路線：起飛地標上方 → 1、2、3…號門的開口中心（垂直穿過）→ 降落地標上方
@@ -3772,15 +3894,16 @@ const PLAN = {
             if (w.n) return w.n.clone();
             const d = flat(i === 0 ? next.clone().sub(w.p) : w.p.clone().sub(prev)); return d.lengthSq() > 1e-6 ? d.normalize() : new THREE.Vector3(0, 0, 1);
         });
-        const pts = [];
+        const pts = []; let seg = 0;   // seg：第幾段（0＝起飛→1 號門、1＝1→2 號門…）
         for (let i = 0; i < W.length - 1; i++) {
+            if (i > 0 && W[i].ord) seg++;
             const P0 = W[i].p, P1 = W[i + 1].p, D = P0.distanceTo(P1), M0 = dirs[i].clone().multiplyScalar(D), M1 = dirs[i + 1].clone().multiplyScalar(D);
             const n = Math.max(4, Math.ceil(D / 0.04));
             for (let k = i ? 1 : 0; k <= n; k++) {
                 const u = k / n, u2 = u * u, u3 = u2 * u;
                 const p = P0.clone().multiplyScalar(2 * u3 - 3 * u2 + 1).addScaledVector(M0, u3 - 2 * u2 + u).addScaledVector(P1, -2 * u3 + 3 * u2).addScaledVector(M1, u3 - u2);
                 p.y = clamp(p.y, groundW(p.x, p.z) + DRONE_R + 0.15, course.limits.alt - DRONE_R - 0.05);
-                pts.push(p);
+                p.seg = seg; pts.push(p);
             }
         }
         // 速度規劃
@@ -3810,6 +3933,8 @@ const PLAN = {
     },
     clearLine() {
         if (this.line) { scene.remove(this.line); this.line.geometry.dispose(); this.line = null; }
+        if (this.tube) { scene.remove(this.tube); this.tube.geometry.dispose(); this.tube = null; }
+        if (typeof DEV !== 'undefined') DEV.clearPaint();
         if (this.label) { scene.remove(this.label); this.label.material.map.dispose(); this.label = null; }
     },
     sigNow() { return [MOTOR.state.type, MOTOR.state.gear, AIP.level, course.items.length, MODE].join('|'); },
@@ -3823,6 +3948,8 @@ const PLAN = {
             const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
             this.line = new THREE.Line(g, new THREE.LineDashedMaterial({ vertexColors: true, dashSize: 0.12, gapSize: 0.06 }));
             this.line.computeLineDistances(); this.line.renderOrder = 3; scene.add(this.line);
+            this.baseCol = Float32Array.from(col); DEV.clearPaint();
+            this.tube = colorTube(this.pts, this.pts.map(p => p.hit ? red : gold), 0.012, 0.45); scene.add(this.tube);
             const p0 = this.pts[Math.min(this.pts.length - 1, Math.round(this.pts.length * 0.06))];
             this.label = labelSprite(LT`📐 參考 ${fmtTime(this.est)}`, { color: '#fde68a', scale: 0.5 });
             this.label.position.copy(p0).add(new THREE.Vector3(0, 0.3, 0)); scene.add(this.label);
@@ -3890,8 +4017,8 @@ const AIP = {
         e.input.pitch = e.input.roll = e.input.yaw = e.input.throttle = 0;
         e.targetAltitude = e.baroAlt = e.position.y; e.support = true; e.motorThrust = 0; e.flightTime = 0;
         MOTOR.apply(e);
-        this.phase = 'takeoff'; this.idx = 0; this.t = 0; this.acc = 0; this.prev.clear(); this.nextGate = 1; this.passed = []; this.wrong = 0; this.cols = 0; this.contact = {};
-        this.run = TRACE.begin(LX('🤖 AI（', '🤖 AI (') + this.levelName() + LX('）', ')'), true);
+        this.dev = DEV.make(); this.phase = 'takeoff'; this.idx = 0; this.t = 0; this.acc = 0; this.prev.clear(); this.nextGate = 1; this.passed = []; this.wrong = 0; this.cols = 0; this.contact = {};
+        this.run = TRACE.begin(LX('🤖 AI（', '🤖 AI (') + this.levelName() + LX('）', ')'), true); this.run.dev = this.dev;
         this.setLabel('🤖 AI ' + this.levelName());
         this.mesh.visible = true; this.sync();
     },
@@ -3964,8 +4091,9 @@ const AIP = {
             if (ord === this.nextGate) { this.nextGate++; this.passed.push(ord); if (this.run) this.run.pending.push('gate:' + ord); }
             else if (!this.passed.includes(ord)) { this.wrong++; if (this.run) this.run.pending.push('gate_wrong:' + ord); }
         });
+        DEV.update(this.dev, e.position, dt, this.t);
         this.t += dt; this.acc += dt;
-        if (this.run && this.acc >= 0.05) { this.acc -= 0.05; TRACE.sampleOf(e, this.run, this.t, this.st, 'ai'); }
+        if (this.run && this.acc >= 0.05) { this.acc -= 0.05; this.run.ng = this.nextGate; TRACE.sampleOf(e, this.run, this.t, this.st, 'ai'); }
         this.sync();
         if (this.label) this.label.visible = this.mesh.position.distanceTo(drone.position) > 1.5 && this.mesh.position.distanceTo(camera.position) > 1.6;
         if (this.phase === 'land' && e.support && e.velocity.length() < 0.12) this.finish();
@@ -3975,9 +4103,9 @@ const AIP = {
         const e = this.e, f = finishItem(), fp = toField(e.position.x, e.position.z), l = rotLocal(fp.x - f.x, fp.y - f.y, f.hdg);
         const onPad = Math.abs(l[0]) <= f.p.size / 2 && Math.abs(l[1]) <= f.p.size / 2, total = totalGates();
         const res = { time: Math.round(this.t * 100) / 100, gates: this.passed.length, total, collisions: this.cols, wrong: this.wrong, onPad, finished: onPad && this.passed.length === total, failed: !onPad };
-        res.score = res.time; res.level = this.levelName();
+        res.score = res.time; res.level = this.levelName(); res.path = DEV.result(this.dev);
         if (course.items.some(i => i.type === 'cargo')) { res.finished = false; res.noCargo = true; }
-        if (this.run) { TRACE.sampleOf(e, this.run, this.t, this.st, 'ai'); this.run.pending = []; TRACE.finish(this.run, res); }
+        if (this.run) { this.run.ng = this.nextGate; TRACE.sampleOf(e, this.run, this.t, this.st, 'ai'); this.run.pending = []; TRACE.finish(this.run, res); }
         this.run = null; this.phase = 'done'; this.last = res; this.release();
         toast(res.noCargo ? LT`🤖 AI（${res.level}）示範路線：${fmtTime(res.time)}（AI 不搬運貨物，只飛門的順序）` : res.finished ? LT`🤖 AI（${this.levelName()}）完成：${fmtTime(res.time)}（碰撞 ${res.collisions}）` : LT`🤖 AI（${this.levelName()}）沒有完成：通過 ${res.gates}／${res.total}，碰撞 ${res.collisions}`);
         this.info();
@@ -3985,7 +4113,7 @@ const AIP = {
     info() {
         const el = $('aiInfo'); if (!el) return;
         const r = this.last;
-        el.innerHTML = r ? LT`上一次 AI（${r.level}）：<b>${fmtTime(r.time)}</b>，依序通過 ${r.gates}／${r.total}，碰撞 ${r.collisions}，${r.onPad ? L('降落在降落地標上') : L('沒有降落在降落地標上')}` : '';
+        el.innerHTML = r ? LT`上一次 AI（${r.level}）：<b>${fmtTime(r.time)}</b>，依序通過 ${r.gates}／${r.total}，碰撞 ${r.collisions}，${r.onPad ? L('降落在降落地標上') : L('沒有降落在降落地標上')}` + (r.path ? LT`，路徑跟隨 ${r.path.score} 分` : '') : '';
     },
     toggle(v) {
         this.on = v == null ? !this.on : !!v;
@@ -4005,27 +4133,42 @@ const AIP = {
 
 // ---------------- 實機飛行重播：拉霸選起點與終點、播放／暫停、速度、鏡頭跟隨 ----------------
 const REPLAY = {
-    run: null, mesh: null, label: null, seg: null, t: 0, from: 0, to: 0, T: 0, playing: false, speed: 1,
-    build() {
-        if (this.mesh) return;
-        const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.85, depthWrite: false });
+    run: null, cmp: null, mesh: null, mesh2: null, label: null, label2: null, seg: null, t: 0, from: 0, to: 0, T: 0, playing: false, speed: 1,
+    ghost(color) {
+        const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false });
         drone.visualParts.forEach(p => { const c = p.clone(true); c.traverse(o => { if (o.isMesh || o.isLine || o.isLineSegments) o.material = m; o.castShadow = false; }); g.add(c); });
-        g.visible = false; scene.add(g); this.mesh = g;
+        g.visible = false; scene.add(g); return g;
     },
-    open(run) {
+    build() { if (!this.mesh) this.mesh = this.ghost(0xa855f7); if (!this.mesh2) this.mesh2 = this.ghost(0x06b6d4); },
+    tag(mesh, old, text, color) {
+        if (old) { mesh.remove(old); old.material.map.dispose(); }
+        const l = labelSprite(text, { color, scale: 0.45 }); l.position.set(0, 0.34, 0); mesh.add(l); return l;
+    },
+    // 從事件清單跳過來：前後各 3 秒，馬上播放
+    jump(run, t) {
+        this.open(run); if (!this.run) return;
+        this.from = Math.max(0, t - 3); this.to = Math.min(this.T, t + 3); this.t = this.from;
+        $('rpFrom').value = Math.round(this.from * 100); $('rpTo').value = Math.round(this.to * 100);
+        this.apply(); this.ui(true); this.followCam(true); this.playing = true; this.ui();
+    },
+    // run：要重播的飛行；cmp：同時重播、拿來對照的另一次飛行（可省略）
+    open(run, cmp) {
         if (!run || !run.samples || run.samples.length < 2) return;
         if (MODE === 'fly' && RUN.phase === 'air') { toast(L('飛行中不能重播：先降落')); return; }
         if (AIP.phase !== 'idle' && AIP.phase !== 'done' && RUN.phase !== 'air') AIP.stop();
         this.build();
-        this.run = run; this.T = run.samples[run.samples.length - 1].t; this.from = 0; this.to = this.T; this.t = 0; this.playing = false;
-        TRACE._s.shown.add(run.id); TRACE.redraw(); TRACE.renderPanel();
-        if (this.label) { this.mesh.remove(this.label); this.label.material.map.dispose(); }
-        this.label = labelSprite(`▶ #${run.id} ${String(run.name || '').slice(0, 12)}`, { color: '#e9d5ff', scale: 0.45 }); this.label.position.set(0, 0.34, 0); this.mesh.add(this.label);
-        this.mesh.visible = true;
+        this.run = run; this.cmp = cmp && cmp !== run && cmp.samples && cmp.samples.length > 1 ? cmp : null;
+        this.T = Math.max(run.samples[run.samples.length - 1].t, this.cmp ? this.cmp.samples[this.cmp.samples.length - 1].t : 0);
+        this.from = 0; this.to = this.T; this.t = 0; this.playing = false;
+        TRACE._s.shown.add(run.id); if (this.cmp) TRACE._s.shown.add(this.cmp.id); TRACE.redraw(); TRACE.renderPanel();
+        this.label = this.tag(this.mesh, this.label, `▶ #${run.id} ${String(run.name || '').slice(0, 12)}`, '#e9d5ff');
+        this.mesh.visible = true; this.mesh2.visible = !!this.cmp;
+        if (this.cmp) this.label2 = this.tag(this.mesh2, this.label2, `#${this.cmp.id} ${String(this.cmp.name || '').slice(0, 12)}`, '#a5f3fc');
+        $('rpMarkN').textContent = run.marks && run.marks.length ? run.marks.length : '';
         const cs = Math.round(this.T * 100);
         ['rpPos', 'rpFrom', 'rpTo'].forEach(id => { $(id).max = cs; });
         $('rpFrom').value = 0; $('rpTo').value = cs; $('rpPos').value = 0;
-        $('rpTitle').textContent = LT`重播 #${run.id} ${run.name || ''}（${run.scene}）`;
+        $('rpTitle').textContent = LT`重播 #${run.id} ${run.name || ''}（${run.scene}）` + (this.cmp ? LT`　對照 #${this.cmp.id} ${this.cmp.name || ''}（青色）` : '');
         $('tracePanel').hidden = true; $('replayBar').hidden = false;
         this.seg && (scene.remove(this.seg), this.seg.geometry.dispose(), this.seg = null);
         this.apply(); this.ui(true);
@@ -4034,8 +4177,8 @@ const REPLAY = {
     },
     close() {
         if (!this.run && (!this.mesh || !this.mesh.visible)) { if ($('replayBar')) $('replayBar').hidden = true; return; }
-        this.run = null; this.playing = false;
-        if (this.mesh) this.mesh.visible = false;
+        this.run = null; this.cmp = null; this.playing = false;
+        if (this.mesh) this.mesh.visible = false; if (this.mesh2) this.mesh2.visible = false;
         if (this.seg) { scene.remove(this.seg); this.seg.geometry.dispose(); this.seg = null; }
         if ($('replayBar')) $('replayBar').hidden = true;
     },
@@ -4045,8 +4188,8 @@ const REPLAY = {
         this.playing = !this.playing; this.ui();
     },
     // 在時間 t 的位置與姿態（前後兩筆資料內插）
-    at(t) {
-        const s = this.run.samples; if (t <= s[0].t) return s[0]; if (t >= s[s.length - 1].t) return s[s.length - 1];
+    at(t, run) {
+        const s = (run || this.run).samples; if (t <= s[0].t) return s[0]; if (t >= s[s.length - 1].t) return s[s.length - 1];
         let lo = 0, hi = s.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (s[m].t <= t) lo = m; else hi = m; }
         const a = s[lo], b = s[hi], k = (t - a.t) / Math.max(1e-6, b.t - a.t), mix = (x, y) => x + (y - x) * k;
         let dh = b.hd - a.hd; if (dh > 180) dh -= 360; if (dh < -180) dh += 360;
@@ -4058,7 +4201,15 @@ const REPLAY = {
         // 到目前為止最後一個事件（通過門、碰撞…）
         let ev = ''; const s = this.run.samples; for (let i = Math.min(q.i != null ? q.i : s.length - 1, s.length - 1); i >= 0; i--) { if (s[i].ev) { ev = s[i].ev; break; } }
         const src = { kb: L('鍵盤'), pad: L('控制板'), 'kb+pad': L('鍵盤＋控制板'), auto: L('自動'), ai: 'AI' }[q.src] || '—';
-        $('rpInfo').textContent = LT`速度 ${q.sp.toFixed(2)} m/s　離地 ${q.agl.toFixed(2)} m　航向 ${Math.round((q.hd + 360) % 360)}°　輸入 ${src}` + (ev ? LT`　事件 ${ev}` : '');
+        let cmpTxt = '';
+        if (this.cmp) {
+            const c = this.at(this.t, this.cmp), cw = toWorld(c.x, c.y);
+            this.mesh2.position.set(cw.x, c.alt + DRONE_R, cw.z); this.mesh2.rotation.set(c.pitch * DEG, -c.hd * DEG, c.roll * DEG, 'YXZ');
+            // 時間差：我現在飛到的位置（沿參考軌跡的距離），對照的那次是幾秒到的
+            const d = ANA.gapAt(this.run, this.cmp, this.t);
+            if (d != null) cmpTxt = Math.abs(d) < 0.05 ? LT`　對照：同步` : d > 0 ? LT`　對照：落後 ${d.toFixed(2)} s` : LT`　對照：領先 ${(-d).toFixed(2)} s`;
+        }
+        $('rpInfo').textContent = LT`速度 ${q.sp.toFixed(2)} m/s　離地 ${q.agl.toFixed(2)} m　航向 ${Math.round((q.hd + 360) % 360)}°　輸入 ${src}` + (ev ? LT`　事件 ${ev}` : '') + cmpTxt;
     },
     // 起點～終點這一段用亮黃色標出來
     drawSeg() {
@@ -4094,6 +4245,55 @@ const REPLAY = {
             this.apply(); this.ui(); this.followCam();
         }
         if (this.label) this.label.visible = this.mesh.position.distanceTo(camera.position) > 1.6;
+        if (this.label2) this.label2.visible = this.mesh2.position.distanceTo(camera.position) > 1.6;
+    },
+    // 教練書籤：記下現在的時間與註解
+    mark() {
+        if (!this.run) return;
+        const note = ($('rpNote').value || '').trim() || L('（書籤）');
+        this.run.marks = this.run.marks || []; this.run.marks.push({ t: Math.round(this.t * 100) / 100, note }); this.run.marks.sort((a, b) => a.t - b.t);
+        $('rpNote').value = ''; $('rpMarkN').textContent = this.run.marks.length;
+        ANA.saveMarks(this.run);
+        toast(LT`🔖 已加書籤：${this.t.toFixed(2)} s　${note}`);
+    }
+};
+
+// ---------------- 從重播的某一點接手重飛（練習那一段，不列入排行榜） ----------------
+const TAKE = {
+    freeze: 0, shown: -1,
+    start() {
+        const run = REPLAY.run; if (!run) return;
+        if (run.scene !== course.name) { toast(L('不是目前的場景，不能接手')); return; }
+        const t = REPLAY.t, q = REPLAY.at(t), s = run.samples[Math.min(run.samples.length - 1, (q.i || 0) + 1)];
+        if (q.agl < 0.15) { toast(L('這一刻還在地面上：把時間拉到飛行中再接手')); return; }
+        if (MODE !== 'fly') setMode('fly');
+        REPLAY.close(); MAP.closePreview(); AIP.stop();
+        newRun();
+        const w = toWorld(q.x, q.y);
+        drone.position.set(w.x, q.alt + DRONE_R, w.z);
+        drone.velocity.set(-(s.vx || 0), s.vz || 0, s.vy || 0);
+        drone.rotation.y = -q.hd * DEG; drone.currentPitch = q.pitch * DEG; drone.currentRoll = q.roll * DEG;
+        drone.support = false; drone.autoFlightState = 'none'; drone.targetAltitude = drone.baroAlt = drone.position.y;
+        drone.motorThrust = drone.constants.mass * G; drone.input.pitch = drone.input.roll = drone.input.yaw = 0;
+        syncDroneMesh();
+        startRun();
+        // 已經通過的門＝那次飛行到這一刻為止依序通過的門
+        let ng = 1; run.samples.forEach(x => { if (x.t <= t && x.ev) x.ev.split('|').forEach(e => { if (e === 'gate:' + ng) ng++; }); });
+        RUN.nextGate = ng; RUN.passed = []; for (let i = 1; i < ng; i++) RUN.passed.push(i);
+        RUN.t0 = RUN.simTime - t; RUN.elapsed = t;
+        RUN.practice = { from: run.id, t: Math.round(t * 100) / 100 };
+        RUN.cur.name = LT`🧪 練習（接手 #${run.id}，${t.toFixed(1)} s）`; RUN.cur.practice = RUN.practice;
+        if (PLAN.pts && s.pr != null) { let i = 0; while (i < PLAN.pts.length - 1 && PLAN.pts[i].s < s.pr) i++; RUN.dev.idx = i; RUN.dev.started = true; }
+        updateGateLabels();
+        this.freeze = 2.4; this.shown = -1;
+        if (camMode !== 1) setCamMode(0);
+    },
+    // 倒數時無人機停在空中（物理暫停），讓玩家準備好再接手
+    tick(dt) {
+        this.freeze -= dt;
+        const n = Math.ceil(this.freeze / 0.8), el = $('takeCount');
+        if (this.freeze <= 0) { el.hidden = true; toast(L('✈ 接手！')); return; }
+        if (n !== this.shown) { this.shown = n; el.hidden = false; el.textContent = n; }
     }
 };
 
@@ -4123,7 +4323,630 @@ function setupPace() {
         if (REPLAY.t > REPLAY.to) { REPLAY.t = REPLAY.to; REPLAY.apply(); } REPLAY.ui(true);
     });
     $('rpFollow').addEventListener('change', e => { if (e.target.checked) REPLAY.followCam(true); });
+    $('rpMark').addEventListener('click', () => REPLAY.mark());
+    $('rpNote').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') REPLAY.mark(); });
+    $('rpTake').addEventListener('click', () => TAKE.start());
 }
+
+
+// ---------------- 路徑跟隨評分：玩家（或 AI）離參考最佳軌跡多遠 ----------------
+//   · 每一刻找參考軌跡上最近的點，算出水平偏差（偏左／偏右）與高度偏差（偏高／偏低）
+//   · 走廊＝離參考軌跡 devW 公尺以內（預設 30 公分，⚙ 設定可改）
+//   · 分數（0～100）＝ 60 ×（在走廊內的時間比例）＋ 40 ×（1 − 均方根偏差 ÷ 走廊寬度的 2 倍），再乘上「沿著路線完成的比例」
+const DEV = {
+    painted: null,
+    W() { return (course.rules && course.rules.devW) || 0.3; },
+    mode() { return (course.rules && course.rules.mode) || 'time'; },
+    modeName(m) { return { time: L('飛行時間'), path: L('路徑跟隨'), both: L('時間＋路徑') }[m || this.mode()]; },
+    make() { return { idx: 0, endIdx: 0, started: false, done: false, tAll: 0, tIn: 0, sq: 0, max: 0, maxSeg: 0, seg: {}, last: null }; },
+    // 每一個畫面呼叫：p＝無人機中心（世界座標）、dt＝經過時間、tRun＝起飛後幾秒
+    update(k, p, dt, tRun) {
+        const pts = PLAN.pts; if (!k || !pts || pts.length < 3) return null;
+        const last = pts.length - 1;
+        let best = k.idx, bd = Infinity;
+        for (let i = Math.max(0, k.idx - 10); i <= Math.min(last, k.idx + 150); i++) { const q = pts[i], d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2 + (q.z - p.z) ** 2; if (d < bd) { bd = d; best = i; } }
+        k.idx = best; k.endIdx = Math.max(k.endIdx, best);
+        const a = pts[Math.max(0, best - 1)], b = pts[Math.min(last, best + 1)], q = pts[best];
+        let tx = b.x - a.x, tz = b.z - a.z; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+        const dx = p.x - q.x, dz = p.z - q.z;
+        const dh = dx * -tz + dz * tx, dv = p.y - q.y, d = Math.hypot(dh, dv), W = this.W();   // dh：＋偏右、－偏左；dv：＋偏高、－偏低
+        if (!k.started && (d < W || tRun > 3)) k.started = true;
+        if (k.started && !k.done) {
+            k.tAll += dt; k.sq += d * d * dt; if (d <= W) k.tIn += dt;
+            if (d > k.max) { k.max = d; k.maxSeg = q.seg; }
+            const sg = k.seg[q.seg] || (k.seg[q.seg] = { t: 0, sq: 0 }); sg.t += dt; sg.sq += d * d * dt;
+        }
+        if (best >= last - 1) k.done = true;
+        k.last = { dh, dv, d, inside: d <= W, idx: best };
+        return k.last;
+    },
+    segName(sg) {
+        const n = totalGates();
+        if (!n) return L('起飛→降落');
+        return sg <= 0 ? L('起飛→1 號門') : sg >= n ? LT`${n} 號門→降落` : LT`${sg}→${sg + 1} 號門`;
+    },
+    result(k) {
+        if (!k || !PLAN.pts || k.tAll < 0.5) return null;
+        const W = this.W(), inPct = k.tIn / k.tAll, rms = Math.sqrt(k.sq / k.tAll), cover = clamp(PLAN.pts[k.endIdx].s / (PLAN.len || 1), 0, 1);
+        const score = Math.round(clamp(cover * (60 * inPct + 40 * Math.max(0, 1 - rms / (2 * W))), 0, 100));
+        let worst = null, wr = -1;
+        Object.keys(k.seg).forEach(sg => { const g = k.seg[sg]; if (g.t < 0.3) return; const r = Math.sqrt(g.sq / g.t); if (r > wr) { wr = r; worst = +sg; } });
+        return { score, inPct: Math.round(inPct * 100), rms: Math.round(rms * 100), max: Math.round(k.max * 100), cover: Math.round(cover * 100), W: Math.round(W * 100), worst: worst == null ? '' : this.segName(worst), worstRms: Math.round(wr * 100) };
+    },
+    // 計時框裡的即時提示
+    show() { return !!PLAN.pts && (PLAN.on || this.mode() !== 'time'); },
+    hud() {
+        const k = RUN.dev, v = k && k.last;
+        if (RUN.phase !== 'air' || !this.show() || !v || !k.started || k.done) return ['', ''];
+        const cm = x => Math.round(Math.abs(x) * 100);
+        const h = Math.abs(v.dh) < 0.05 ? L('水平對準') : v.dh > 0 ? LT`偏右 ${cm(v.dh)} cm` : LT`偏左 ${cm(v.dh)} cm`;
+        const z = Math.abs(v.dv) < 0.05 ? L('高度對準') : v.dv > 0 ? LT`偏高 ${cm(v.dv)} cm` : LT`偏低 ${cm(v.dv)} cm`;
+        return [`📐 ${h}　${z}　${v.inside ? '✓' : '✗'}`, v.inside ? 'in' : 'out'];
+    },
+    // 參考軌跡上靠近無人機的那一段：在走廊內＝綠色、偏出去＝紅色（疊一段比較粗的管子）
+    seg: null,
+    clearPaint() { if (this.seg) { scene.remove(this.seg); this.seg.geometry.dispose(); this.seg = null; } this.painted = null; },
+    paint() {
+        const k = RUN.dev, v = PLAN.line && RUN.phase === 'air' && k && k.started && !k.done ? k.last : null;
+        const key = v ? (v.idx >> 1) + (v.inside ? 'g' : 'r') : null;
+        if (key === this.painted) return;
+        this.clearPaint(); this.painted = key; if (!v) return;
+        const pts = PLAN.pts.slice(Math.max(0, v.idx - 4), Math.min(PLAN.pts.length, v.idx + 40)); if (pts.length < 2) return;
+        const c = new THREE.Color(v.inside ? 0x22c55e : 0xef4444);
+        this.seg = colorTube(pts, pts.map(() => c), 0.024, 0.9); scene.add(this.seg);
+    }
+};
+
+// ============================================================
+// 飛行分析（教練用）：事件與超限、分段與能量、操控品質、預看、對照、進步、熱點、講評卡
+//   · 每次飛行的軌跡資料（每秒 20 筆）在降落後計算各項指標
+//   · 玩家的每次飛行會留下一筆「摘要」存在瀏覽器（最多 600 筆），用來畫進步曲線、班級統計與熱點
+//   · 摘要可以匯出／匯入 JSON：老師收集各台電腦的檔案，就能看全班的資料
+// ============================================================
+const ANA = (function () {
+    const HKEY = 'fpvAnaHist', TKEY = 'fpvAnaTH', MAXH = 600, DT = 0.05;
+    const TH_DEF = { tilt: 95, clr: 20, agl: 25, brake: 2.5, drop: 30, hes: 0.3 };
+    let TH = Object.assign({}, TH_DEF);
+    try { Object.assign(TH, JSON.parse(localStorage.getItem(TKEY) || '{}')); } catch (e) { }
+    let hist = [];
+    try { hist = JSON.parse(localStorage.getItem(HKEY) || '[]'); if (!Array.isArray(hist)) hist = []; } catch (e) { hist = []; }
+    const saveHist = () => { try { localStorage.setItem(HKEY, JSON.stringify(hist.slice(-MAXH))); } catch (e) { } };
+    const r1 = n => Math.round(n * 10) / 10, r2 = n => Math.round(n * 100) / 100;
+    const clamp100 = v => Math.round(Math.max(0, Math.min(100, v)));
+    const evs = s => (s.ev ? s.ev.split('|') : []);
+    const KIND = {
+        collision: { icon: '💥', name: L('碰撞'), color: '#dc2626' },
+        gate_wrong: { icon: '🔀', name: L('順序錯'), color: '#ea580c' },
+        geofence: { icon: '🚧', name: L('限高限遠'), color: '#ea580c' },
+        fail: { icon: '✘', name: L('降落失敗'), color: '#dc2626' },
+        tilt: { icon: '↗', name: L('傾角到極限'), color: '#d97706' },
+        clr: { icon: '⚠', name: L('太靠近障礙物'), color: '#d97706' },
+        low: { icon: '⬇', name: L('飛太低'), color: '#d97706' },
+        brake: { icon: '🛑', name: L('急煞'), color: '#7c3aed' },
+        drop: { icon: '📉', name: L('高度驟降'), color: '#7c3aed' },
+        hes: { icon: '⏸', name: L('門前遲疑'), color: '#2563eb' },
+        gate: { icon: '✔', name: L('通過門'), color: '#16a34a' },
+        mark: { icon: '🔖', name: L('書籤'), color: '#be185d' }
+    };
+    const kindName = k => L(KIND[k] ? KIND[k].name : k);
+
+    // ---------- 1＋6：事件與超限 ----------
+    function events(run) {
+        const S = run.samples, N = S.length, T = N ? S[N - 1].t : 0, out = [], maxTilt = run.maxTilt || 15;
+        const open = {};
+        const flag = (kind, on, i, val) => {
+            const s = S[i];
+            if (on) {
+                const o = open[kind];
+                if (o && s.t - o.t1 <= 0.3) { o.t1 = s.t; if (val > o.peak) { o.peak = val; o.x = s.x; o.y = s.y; o.alt = s.alt; } }
+                else { if (o) out.push(o); open[kind] = { kind, t0: s.t, t1: s.t, peak: val, x: s.x, y: s.y, alt: s.alt }; }
+            }
+        };
+        const fin = course.items.find(i => i.type === 'finish');
+        for (let i = 0; i < N; i++) {
+            const s = S[i];
+            evs(s).forEach(e => {
+                const [k, ...rest] = e.split(':'); const txt = rest.join(':');
+                if (k === 'collision' || k === 'gate_wrong' || k === 'geofence' || k === 'fail') out.push({ kind: k, t0: s.t, t1: s.t, text: txt, x: s.x, y: s.y, alt: s.alt });
+                if (k === 'gate') out.push({ kind: 'gate', t0: s.t, t1: s.t, text: txt, x: s.x, y: s.y, alt: s.alt, sp: s.sp });
+            });
+            const air = s.t > 1.2 && s.t < T - 1.2;
+            flag('tilt', air && Math.max(Math.abs(s.pitch), Math.abs(s.roll)) >= maxTilt * TH.tilt / 100 - 0.05, i, Math.max(Math.abs(s.pitch), Math.abs(s.roll)));
+            if (s.clr != null) flag('clr', air && s.clr < TH.clr / 100, i, -s.clr);
+            const nearFin = fin && Math.hypot(s.x - fin.x, s.y - fin.y) < 1.0;
+            flag('low', air && !nearFin && s.agl < TH.agl / 100, i, -s.agl);
+            if (i >= 5) {
+                const a = S[i - 5], vh = x => Math.hypot(x.vx || 0, x.vy || 0), dec = (vh(a) - vh(s)) / Math.max(0.05, s.t - a.t);
+                flag('brake', air && dec > TH.brake, i, dec);
+            }
+            if (i >= 10) { const drop = S[i - 10].alt - s.alt; flag('drop', air && drop > TH.drop / 100, i, drop); }
+            if (s.gd != null) flag('hes', air && s.gd < 1.0 && Math.hypot(s.vx || 0, s.vy || 0) < TH.hes, i, -Math.hypot(s.vx || 0, s.vy || 0));
+        }
+        Object.values(open).forEach(o => out.push(o));
+        (run.marks || []).forEach(m => out.push({ kind: 'mark', t0: m.t, t1: m.t, text: m.note }));
+        out.forEach(o => { o.dur = r2(o.t1 - o.t0); });
+        // 「門前遲疑」至少 0.4 秒才算；其他超限至少 1 筆資料
+        return out.filter(o => o.kind !== 'hes' || o.dur >= 0.4).sort((a, b) => a.t0 - b.t0);
+    }
+    function evText(o, maxTilt) {
+        switch (o.kind) {
+            case 'collision': return LT`撞到 ${o.text || L('物件')}`;
+            case 'gate_wrong': return LT`${o.text} 號門順序不對`;
+            case 'geofence': return LT`碰到 ${o.text || L('電子圍籬')}`;
+            case 'fail': return L('沒有降落在降落地標上');
+            case 'tilt': return o.dur >= 0.05 ? LT`傾角 ${r1(o.peak)}°（上限 ${maxTilt}°），持續 ${o.dur.toFixed(2)} s` : LT`傾角 ${r1(o.peak)}°（上限 ${maxTilt}°）`;
+            case 'clr': return LT`離障礙物只剩 ${Math.round(-o.peak * 100)} cm`;
+            case 'low': return o.dur >= 0.05 ? LT`離地只剩 ${Math.round(-o.peak * 100)} cm，持續 ${o.dur.toFixed(2)} s` : LT`離地只剩 ${Math.round(-o.peak * 100)} cm`;
+            case 'brake': return LT`減速 ${r1(o.peak)} m/s²`;
+            case 'drop': return LT`0.5 秒內掉了 ${Math.round(o.peak * 100)} cm`;
+            case 'hes': return LT`在門前 1 m 內慢下來 ${o.dur.toFixed(1)} s`;
+            case 'gate': return LT`${o.text} 號門（${(o.sp || 0).toFixed(2)} m/s）`;
+            case 'mark': return o.text;
+        }
+        return o.text || '';
+    }
+
+    // ---------- 4＋8：分段計時與能量管理 ----------
+    function sectors(run) {
+        const S = run.samples; if (S.length < 3) return [];
+        const marks = [{ t: 0, label: L('起飛'), i: 0 }];
+        S.forEach((s, i) => evs(s).forEach(e => { const m = /^gate:(\d+)$/.exec(e); if (m) marks.push({ t: s.t, label: LT`${m[1]} 號門`, i, ord: +m[1] }); }));
+        const res = run.result || {};
+        if (res.finished || res.onPad) marks.push({ t: S[S.length - 1].t, label: L('降落'), i: S.length - 1 });
+        const out = [];
+        for (let k = 1; k < marks.length; k++) {
+            const a = marks[k - 1], b = marks[k], seg = S.slice(a.i, b.i + 1); if (seg.length < 2) continue;
+            const vh = s => Math.hypot(s.vx || 0, s.vy || 0);
+            let pk = 0, pki = 0; seg.forEach((s, i) => { if (vh(s) > pk) { pk = vh(s); pki = i; } });
+            let mn = pk, mni = pki; for (let i = pki; i < seg.length; i++) if (vh(seg[i]) < mn) { mn = vh(seg[i]); mni = i; }
+            // 煞車：從最高速掉到最低速；回速：最低速之後回到最高速 80% 花多久
+            let rec = null; for (let i = mni; i < seg.length; i++) if (vh(seg[i]) >= pk * 0.8) { rec = r2(seg[i].t - seg[mni].t); break; }
+            const land = k === marks.length - 1 && b.label === L('降落');   // 最後降落那一段本來就要停下來，不算減速
+            const loss = land ? null : pk > 0.2 ? Math.round((pk - mn) / pk * 100) : 0;
+            out.push({ from: a.label, to: b.label, name: `${a.label}→${b.label}`, dur: r2(b.t - a.t), vIn: r2(vh(seg[0])), vOut: r2(vh(seg[seg.length - 1])), vMax: r2(pk), vMin: r2(mn), vAvg: r2(seg.reduce((x, s) => x + vh(s), 0) / seg.length), loss, rec, brakeAt: seg[pki], slowAt: seg[mni] });
+        }
+        return out;
+    }
+    // 同一場景所有紀錄裡，每一段最快的時間（理論最佳＝每段最快加起來）
+    function bestSectors(scene, name) {
+        const best = {}, mine = {};
+        const add = (secs, who) => (secs || []).forEach(x => {
+            if (!best[x.name] || x.dur < best[x.name].dur) best[x.name] = { dur: x.dur, who };
+            if (name != null && who === name && (!mine[x.name] || x.dur < mine[x.name])) mine[x.name] = x.dur;
+        });
+        hist.filter(h => h.scene === scene && !h.practice).forEach(h => add(h.sec, h.name));
+        TRACE._s.runs.filter(r => r.scene === scene && r.result && !r.practice).forEach(r => { if (!r.__inHist) add(sectors(r), r.name); });
+        return { best, mine };
+    }
+
+    // ---------- 7：操控品質 ----------
+    function sticks(run) {
+        const S = run.samples.filter(s => s.src !== 'auto' && s.t > 0.5); const N = S.length;
+        if (N < 10) return null;
+        let rate = 0, full = 0, coordN = 0, coordOk = 0, kb = 0;
+        const rev = { sx: 0, sy: 0, syaw: 0 }, last = { sx: null, sy: null, syaw: null };
+        for (let i = 0; i < N; i++) {
+            const s = S[i];
+            if (i) rate += (Math.abs(s.sx - S[i - 1].sx) + Math.abs(s.sy - S[i - 1].sy) + Math.abs(s.syaw - S[i - 1].syaw)) / 3 / DT;
+            if (s.src === 'kb') kb++;
+            else if (Math.max(Math.abs(s.sx), Math.abs(s.sy), Math.abs(s.syaw)) >= 0.95) full++;
+            // 反打（過度修正）：0.8 秒內搖桿從一邊（超過 0.3）打到另一邊
+            ['sx', 'sy', 'syaw'].forEach(k => {
+                const v = s[k]; if (Math.abs(v) < 0.3) return;
+                const sg = Math.sign(v), l = last[k];
+                if (l && l.sg !== sg && s.t - l.t <= 0.8) rev[k]++;
+                last[k] = { sg, t: s.t };
+            });
+            if (Math.abs(s.syaw) > 0.3 && s.sp > 0.4) { coordN++; if (s.sx * s.syaw > 0) coordOk++; }
+        }
+        const mins = Math.max(0.1, (S[N - 1].t - S[0].t) / 60), revAll = rev.sx + rev.sy + rev.syaw;
+        // 鍵盤只有「按／放」（一按就是滿桿），所以鍵盤操作只算反打，不算滿桿與變化率
+        const kbPct = Math.round(kb / N * 100);
+        return { kbPct, rate: r2(rate / Math.max(1, N - 1)), fullPct: N - kb > 10 ? Math.round(full / (N - kb) * 100) : null, rev, revAll, revPerMin: r1(revAll / mins), coordPct: coordN > 10 ? Math.round(coordOk / coordN * 100) : null, coordN };
+    }
+
+    // ---------- 9：預看（機頭多早對準下一道門） ----------
+    function lookAhead(run) {
+        const S = run.samples; let aligned = 0, n = 0; const turns = [];
+        S.forEach(s => { if (s.ag == null || s.t < 1) return; n++; if (Math.abs(s.ag) <= 15) aligned++; });
+        S.forEach((s, i) => evs(s).forEach(e => {
+            const m = /^gate:(\d+)$/.exec(e); if (!m) return;
+            const nx = S.slice(i + 1).find(x => x.ng === +m[1] + 1 && x.ag != null); if (!nx) return;
+            const ok = S.slice(i + 1).find(x => x.ag != null && Math.abs(x.ag) <= 20);
+            turns.push({ gate: +m[1], ag0: Math.round(Math.abs(nx.ag)), turn: ok ? r2(ok.t - s.t) : null });
+        }));
+        const tt = turns.filter(x => x.turn != null);
+        return { alignedPct: n ? Math.round(aligned / n * 100) : null, turns, turnAvg: tt.length ? r2(tt.reduce((a, x) => a + x.turn, 0) / tt.length) : null };
+    }
+
+    // ---------- 10：五項能力分數 ----------
+    function radar(run, m) {
+        const res = run.result || {}, T = res.time || (run.samples.length ? run.samples[run.samples.length - 1].t : 0);
+        const out = {};
+        // 速度：和參考最佳軌跡比（預估時間＋起降約 4 秒）；沒有參考軌跡就用平均速度
+        const prMax = Math.max(0, ...run.samples.map(s => s.pr || 0));
+        if (run.refLen > 0 && run.refEst > 0 && prMax > 0) {
+            const tAt = (run.samples.find(s => (s.pr || 0) >= prMax - 0.01) || {}).t || T;
+            const vMine = prMax / Math.max(1, tAt), vRef = run.refLen / (run.refEst + 4);
+            out.speed = clamp100(100 * vMine / vRef);
+        } else out.speed = clamp100(m.sec.length ? 100 * (m.sec.reduce((a, x) => a + x.vAvg, 0) / m.sec.length) / 1.5 : 0);
+        // 精準：路徑跟隨分數；沒有就看依序通過的比例
+        out.precision = res.path ? res.path.score : clamp100(res.total ? 100 * res.gates / res.total - 10 * (res.wrong || 0) : 50);
+        // 平順：反打次數、滿桿比例、搖桿變化率
+        out.smooth = m.stick ? clamp100(100 - m.stick.revPerMin * 1.5 - (m.stick.fullPct || 0) * 0.4 * (1 - m.stick.kbPct / 100) - (m.stick.kbPct < 50 ? Math.max(0, m.stick.rate - 2) * 8 : 0)) : null;
+        // 安全：碰撞、限高限遠、太靠近障礙物、飛太低、高度驟降
+        const cnt = k => m.ev.filter(e => e.kind === k).length;
+        out.safety = clamp100(100 - 20 * cnt('collision') - 10 * cnt('geofence') - 5 * (cnt('clr') + cnt('low') + cnt('drop')) - (res.failed ? 15 : 0));
+        // 穩定：同一位玩家在這個場景最近 5 次完賽時間的變異程度（至少 3 次）
+        const times = hist.filter(h => h.scene === run.scene && h.name === run.name && h.finished && !h.practice && h.id !== run.hid).slice(-4).map(h => h.time);
+        if (res.finished && !run.practice) times.push(res.time);
+        if (times.length >= 3) { const mu = times.reduce((a, b) => a + b, 0) / times.length, sd = Math.sqrt(times.reduce((a, b) => a + (b - mu) ** 2, 0) / times.length); out.consist = clamp100(100 - sd / mu * 400); out.consistN = times.length; out.cv = Math.round(sd / mu * 100); }
+        else { out.consist = null; out.consistN = times.length; }
+        return out;
+    }
+    const DIMS = [['speed', L('速度')], ['precision', L('精準')], ['smooth', L('平順')], ['safety', L('安全')], ['consist', L('穩定')]];
+
+    function metrics(run) {
+        if (run.__m && run.__mN === run.samples.length + (run.marks || []).length) return run.__m;
+        const m = { ev: events(run), sec: sectors(run), stick: sticks(run), look: lookAhead(run) };
+        m.radar = radar(run, m); m.card = card(run, m);
+        run.__m = m; run.__mN = run.samples.length + (run.marks || []).length; return m;
+    }
+
+    // ---------- 12：自動講評卡 ----------
+    const REC = { speed: [L('橢圓環形賽道'), L('直線競速')], precision: [L('S 型繞桿'), L('無人機足球射門')], smooth: [L('8 字繞行'), L('S 型繞桿')], safety: [L('隧道與窗口'), L('高低起伏')], consist: [] };
+    function card(run, m) {
+        const res = run.result || {}, R = m.radar, good = [], bad = [];
+        const evc = k => m.ev.filter(e => e.kind === k).length;
+        // 做得好的
+        if (res.finished) good.push(res.collisions ? LT`依序通過全部 ${res.total} 道門並降落在降落地標上` : LT`零碰撞完賽，依序通過全部 ${res.total} 道門`);
+        if (R.speed >= 75) good.push(LT`速度分數 ${R.speed}：路線上的平均速度接近參考最佳軌跡`);
+        if (R.precision >= 75) good.push(res.path ? LT`路徑跟隨 ${res.path.score} 分：${res.path.inPct}% 的時間飛在走廊內` : LT`精準分數 ${R.precision}`);
+        if (R.smooth != null && R.smooth >= 75) good.push(LT`搖桿操作平順：每分鐘反打 ${m.stick.revPerMin} 次`);
+        if (R.safety >= 90 && !res.collisions) good.push(L('飛行安全：沒有碰撞、也沒有貼近障礙物'));
+        if (R.consist != null && R.consist >= 75) good.push(LT`表現穩定：最近 ${R.consistN} 次完賽時間只差 ${R.cv}%`);
+        if (m.look.turnAvg != null && m.look.turnAvg <= 0.8) good.push(LT`預看做得好：過門後平均 ${m.look.turnAvg} 秒就對準下一道門`);
+        if (res.tagLand && res.tagLand.cm <= 5) good.push(LT`精準降落：離 tag 中心 ${res.tagLand.cm} cm`);
+        // 要改進的（依分數由低到高）
+        const dims = DIMS.filter(([k]) => R[k] != null).sort((a, b) => R[a[0]] - R[b[0]]);
+        const worstLoss = m.sec.filter(x => x.loss != null).sort((a, b) => b.loss - a.loss)[0];
+        const worstSlow = m.sec.slice().sort((a, b) => a.vAvg - b.vAvg)[0];
+        const topEv = ['clr', 'low', 'drop', 'tilt', 'brake', 'hes'].map(k => [k, evc(k)]).sort((a, b) => b[1] - a[1])[0];
+        dims.forEach(([k]) => {
+            if (R[k] >= 75 || bad.length >= 3) return;
+            if (k === 'speed') bad.push({ k, t: worstLoss && worstLoss.loss >= 50 ? LT`速度 ${R.speed} 分：「${worstLoss.name}」從 ${worstLoss.vMax} 掉到 ${worstLoss.vMin} m/s（減速 ${worstLoss.loss}%）。轉彎前提早一點減速、出彎就加速，不要在門前才急煞` : worstSlow ? LT`速度 ${R.speed} 分：最慢的是「${worstSlow.name}」（平均 ${worstSlow.vAvg} m/s）。照著參考軌跡飛，路線短、速度就能保持` : LT`速度 ${R.speed} 分：試著把速度檔調高，路線照參考軌跡飛` });
+            if (k === 'precision') bad.push({ k, t: res.path ? LT`精準 ${R.precision} 分：平均偏離 ${res.path.rms} cm${res.path.worst ? LT`，偏最多的是「${res.path.worst}」` : ''}。打開參考軌跡（J），先慢一點貼著線飛` : LT`精準 ${R.precision} 分：順序錯 ${res.wrong || 0} 次。先看路線預覽（P）記住門的順序` });
+            if (k === 'smooth') bad.push({ k, t: m.stick.fullPct != null && m.stick.kbPct < 50 ? LT`平順 ${R.smooth} 分：反打 ${m.stick.revAll} 次、滿桿 ${m.stick.fullPct}% 的時間。小幅度、慢慢推桿，修正後讓搖桿回中` : LT`平順 ${R.smooth} 分：反打 ${m.stick.revAll} 次（左右來回按）。用短按代替長按，修正一次就等一下再看` });
+            if (k === 'safety') bad.push({ k, t: res.collisions ? LT`安全 ${R.safety} 分：碰撞 ${res.collisions} 次。到事件清單點碰撞前 3 秒重播，看是轉彎太晚還是高度不夠` : topEv && topEv[1] ? LT`安全 ${R.safety} 分：「${kindName(topEv[0])}」${topEv[1]} 次。和障礙物、地面保持距離` : LT`安全 ${R.safety} 分` });
+            if (k === 'consist') bad.push({ k, t: LT`穩定 ${R.consist} 分：最近 ${R.consistN} 次時間差 ${R.cv}%。固定同一條路線，多飛幾次把動作練成習慣` });
+        });
+        if (bad.length < 3 && m.look.turnAvg != null && m.look.turnAvg > 1.0) bad.push({ k: 'look', t: LT`預看：過門後平均 ${m.look.turnAvg} 秒才對準下一道門。過門前眼睛就要看下一道門，提早轉機頭` });
+        if (bad.length < 3 && m.stick && m.stick.coordPct != null && m.stick.coordPct < 50) bad.push({ k: 'coord', t: LT`轉彎協調：轉機頭時只有 ${m.stick.coordPct}% 同時往同一邊側傾。試著偏航和翻滾一起推，轉彎會更順` });
+        // 建議練習的場景：最弱的一項
+        const weak = bad.find(b => REC[b.k]);
+        let rec = weak ? REC[weak.k].filter(n => n !== run.scene) : [];
+        if (weak && weak.k === 'consist') rec = [run.scene];
+        if (bad.some(b => b.k === 'safety') && m.ev.some(e => e.kind === 'low' || e.kind === 'drop')) rec = [L('高低起伏')].concat(rec);
+        return { good: good.slice(0, 3), bad: bad.slice(0, 3).map(b => b.t), rec: [...new Set(rec)].slice(0, 2) };
+    }
+
+    // ---------- 摘要（存在瀏覽器，供進步曲線、班級與熱點用） ----------
+    function summary(run) {
+        const m = metrics(run), res = run.result || {};
+        const col = m.ev.filter(e => e.kind === 'collision').map(e => [r2(e.x), r2(e.y), r2(e.alt)]);
+        return {
+            id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: new Date(run.started || Date.now()).toISOString(),
+            name: run.name, scene: run.scene, key: run.key, practice: !!run.practice, time: res.time, finished: !!res.finished, failed: !!res.failed,
+            gates: res.gates, total: res.total, col: res.collisions, wrong: res.wrong, score: res.score, ps: res.path ? res.path.score : null,
+            stuck: res.finished ? null : (res.gates || 0) + 1, wrongAt: m.ev.filter(e => e.kind === 'gate_wrong').map(e => +e.text),
+            colPts: col.slice(0, 20), radar: Object.fromEntries(DIMS.map(([k]) => [k, m.radar[k]])),
+            sec: m.sec.map(x => ({ name: x.name, dur: x.dur, loss: x.loss })), ev: Object.fromEntries(Object.keys(KIND).filter(k => k !== 'gate' && k !== 'mark').map(k => [k, m.ev.filter(e => e.kind === k).length])),
+            stick: m.stick ? { rev: m.stick.revPerMin, full: m.stick.fullPct } : null, turn: m.look.turnAvg, marks: run.marks || []
+        };
+    }
+    function record(run) {
+        if (run.ai || !run.result || run.result.aborted) return;
+        if (run.scene !== course.name) return;
+        const h = summary(run); run.hid = h.id; run.__inHist = true; hist.push(h); saveHist();
+        if (!$('anaPanel').hidden) render();
+    }
+    function saveMarks(run) {
+        const h = hist.find(x => x.id === run.hid); if (h) { h.marks = run.marks.slice(); saveHist(); }
+        run.__m = null; if (!$('anaPanel').hidden) render();
+    }
+
+    // ---------- 2：兩次飛行的時間差（依沿參考軌跡的距離對齊） ----------
+    function prCurve(run) {
+        const out = []; let mx = -1;
+        run.samples.forEach(s => { if (s.pr == null) return; if (s.pr > mx + 0.02) { mx = s.pr; out.push([s.pr, s.t]); } });
+        return out;
+    }
+    function tAtPr(curve, p) {
+        if (!curve.length || p > curve[curve.length - 1][0]) return null;
+        let lo = 0, hi = curve.length - 1; if (p <= curve[0][0]) return curve[0][1];
+        while (hi - lo > 1) { const m = (lo + hi) >> 1; if (curve[m][0] <= p) lo = m; else hi = m; }
+        const a = curve[lo], b = curve[hi], k = (p - a[0]) / Math.max(1e-6, b[0] - a[0]); return a[1] + (b[1] - a[1]) * k;
+    }
+    function prAt(run, t) {
+        const S = run.samples; let best = null; for (let i = 0; i < S.length && S[i].t <= t; i++) if (S[i].pr != null) best = Math.max(best || 0, S[i].pr); return best;
+    }
+    // 正＝A 比 B 慢（落後）
+    function gapAt(A, B, t) {
+        const p = prAt(A, t); if (p == null || p < 0.3) return null;
+        const cb = B.__prc || (B.__prc = prCurve(B)); const tb = tAtPr(cb, p); return tb == null ? null : t - tb;
+    }
+    function gapCurve(A, B) {
+        const ca = prCurve(A), cb = prCurve(B); if (ca.length < 3 || cb.length < 3) return null;
+        const end = Math.min(ca[ca.length - 1][0], cb[cb.length - 1][0]), xs = [], ys = [];
+        for (let p = 0.3; p <= end; p += 0.2) { const ta = tAtPr(ca, p), tb = tAtPr(cb, p); if (ta != null && tb != null) { xs.push(r2(p)); ys.push(r2(ta - tb)); } }
+        return { xs, ys };
+    }
+
+    // ---------- 畫圖：折線圖、雷達圖 ----------
+    function lineChart(cv, o) {
+        const W = cv.width = cv.clientWidth * 2 || 1200, H = cv.height = (cv.clientHeight || 180) * 2, g = cv.getContext('2d');
+        g.clearRect(0, 0, W, H); g.font = '20px sans-serif';
+        const pl = 70, pr = 16, pt = 26, pb = 40, xs = o.xs; if (!xs || xs.length < 2) { g.fillStyle = '#94a3b8'; g.fillText(L('資料不足'), W / 2 - 40, H / 2); return; }
+        const all = o.series.flatMap(s => s.ys.filter(v => v != null));
+        let y0 = o.yMin != null ? o.yMin : Math.min(...all), y1 = o.yMax != null ? o.yMax : Math.max(...all); if (y1 - y0 < 1e-6) { y1 += 1; y0 -= 1; }
+        const x0 = xs[0], x1 = xs[xs.length - 1], X = x => pl + (x - x0) / (x1 - x0 || 1) * (W - pl - pr), Y = y => pt + (1 - (y - y0) / (y1 - y0)) * (H - pt - pb);
+        g.strokeStyle = '#e2e8f0'; g.fillStyle = '#64748b'; g.lineWidth = 1;
+        for (let k = 0; k <= 4; k++) { const v = y0 + (y1 - y0) * k / 4, y = Y(v); g.beginPath(); g.moveTo(pl, y); g.lineTo(W - pr, y); g.stroke(); g.fillText((y1 - y0 < 10 ? v.toFixed(1) : Math.round(v)) + '', 6, y + 7); }
+        if (o.zero && y0 < 0 && y1 > 0) { g.strokeStyle = '#475569'; g.beginPath(); g.moveTo(pl, Y(0)); g.lineTo(W - pr, Y(0)); g.stroke(); }
+        (o.bands || []).forEach(b => { g.fillStyle = b.color; g.fillRect(X(b.x0), pt, Math.max(2, X(b.x1) - X(b.x0)), H - pt - pb); });
+        (o.marks || []).forEach(mk => { g.strokeStyle = mk.color || '#cbd5e1'; g.setLineDash([6, 6]); g.beginPath(); g.moveTo(X(mk.x), pt); g.lineTo(X(mk.x), H - pb); g.stroke(); g.setLineDash([]); g.fillStyle = mk.color || '#64748b'; g.fillText(mk.label, X(mk.x) + 3, pt - 4); });
+        o.series.forEach(s => {
+            g.strokeStyle = s.color; g.lineWidth = s.w || 3; g.beginPath(); let pen = false;
+            s.ys.forEach((v, i) => { if (v == null) { pen = false; return; } const x = X(xs[i]), y = Y(v); if (pen) g.lineTo(x, y); else g.moveTo(x, y); pen = true; });
+            g.stroke(); if (s.dots) s.ys.forEach((v, i) => { if (v == null) return; g.fillStyle = s.color; g.beginPath(); g.arc(X(xs[i]), Y(v), 6, 0, 7); g.fill(); });
+        });
+        g.fillStyle = '#64748b'; g.fillText(o.xLabel || '', W - pr - g.measureText(o.xLabel || '').width, H - 8); g.fillText(String(Math.round(xs[0] * 10) / 10), pl, H - 8);
+        let lx = pl + 10; o.series.forEach(s => { if (!s.name) return; g.fillStyle = s.color; g.fillRect(lx, 4, 22, 8); g.fillStyle = '#334155'; g.fillText(s.name, lx + 28, 16); lx += 40 + g.measureText(s.name).width; });
+        cv.__map = { X, Y, x0, x1, pl, pr, W };
+    }
+    function radarChart(cv, sets) {
+        const W = cv.width = 520, H = cv.height = 440, g = cv.getContext('2d'), cx = W / 2, cy = H / 2 + 10, R = 160;
+        g.clearRect(0, 0, W, H); g.font = 'bold 22px sans-serif'; g.textAlign = 'center';
+        const n = DIMS.length, ang = i => -Math.PI / 2 + i * 2 * Math.PI / n, P = (i, v) => [cx + Math.cos(ang(i)) * R * v / 100, cy + Math.sin(ang(i)) * R * v / 100];
+        g.strokeStyle = '#e2e8f0'; g.lineWidth = 2;
+        [20, 40, 60, 80, 100].forEach(v => { g.beginPath(); for (let i = 0; i <= n; i++) { const [x, y] = P(i % n, v); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); });
+        DIMS.forEach(([k, name], i) => { const [x, y] = P(i, 100); g.beginPath(); g.moveTo(cx, cy); g.lineTo(x, y); g.stroke(); const [lx, ly] = P(i, 122); g.fillStyle = '#334155'; g.fillText(L(name), lx, ly + 8); });
+        sets.forEach(st => {
+            g.beginPath(); DIMS.forEach(([k], i) => { const v = st.v[k] == null ? 0 : st.v[k]; const [x, y] = P(i, v); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath();
+            g.fillStyle = st.fill; g.fill(); g.strokeStyle = st.color; g.lineWidth = 4; g.stroke();
+        });
+        g.textAlign = 'left'; g.font = '20px sans-serif'; sets.forEach((st, j) => { g.fillStyle = st.color; g.fillRect(12, 12 + j * 28, 22, 12); g.fillStyle = '#334155'; g.fillText(st.name, 42, 24 + j * 28); });
+    }
+
+    // ---------- 11：熱點（全班的碰撞位置與卡關的門） ----------
+    const HEAT = { group: null, on: false };
+    function heatData(scene) {
+        const H = hist.filter(h => h.scene === scene && !h.practice), cells = {}, stuck = {}, wrong = {};
+        H.forEach(h => {
+            // 距離 0.4 公尺以內的碰撞點合併成一群
+            (h.colPts || []).forEach(([x, y, a]) => {
+                let c = Object.values(cells).find(c => Math.hypot(c.x / c.n - x, c.y / c.n - y, c.a / c.n - (a || 0)) < 0.4);
+                if (!c) c = cells[Object.keys(cells).length] = { n: 0, x: 0, y: 0, a: 0 };
+                c.n++; c.x += x; c.y += y; c.a += a || 0;
+            });
+            if (!h.finished && h.stuck && h.stuck <= (h.total || 0)) stuck[h.stuck] = (stuck[h.stuck] || 0) + 1;
+            (h.wrongAt || []).forEach(g => { wrong[g] = (wrong[g] || 0) + 1; });
+        });
+        return { runs: H.length, players: new Set(H.map(h => h.name)).size, cells: Object.values(cells).map(c => ({ n: c.n, x: c.x / c.n, y: c.y / c.n, a: c.a / c.n })).sort((a, b) => b.n - a.n), stuck, wrong };
+    }
+    function heatClear() { if (HEAT.group) { scene.remove(HEAT.group); HEAT.group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); }); HEAT.group = null; } }
+    function heatShow(on) {
+        HEAT.on = on; heatClear(); if (!on) return;
+        const d = heatData(course.name), g = new THREE.Group();
+        d.cells.forEach(c => {
+            const w = toWorld(c.x, c.y), r = Math.min(0.6, 0.15 + 0.06 * c.n);
+            const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: Math.min(0.75, 0.3 + 0.08 * c.n), depthWrite: false }));
+            m.position.set(w.x, c.a + DRONE_R, w.z); g.add(m);
+            const lb = labelSprite(LT`💥 ${c.n}`, { color: '#fecaca', scale: 1.1, depthTest: false }); lb.position.set(w.x, c.a + DRONE_R + r + 0.35, w.z); g.add(lb);
+        });
+        for (let ord = 1; ord <= totalGates(); ord++) {
+            const s = d.stuck[ord] || 0, wr = d.wrong[ord] || 0; if (!s && !wr) continue;
+            const o = gateObjByOrd(ord); if (!o) continue;
+            const lb = labelSprite([s ? LT`卡關 ${s}` : '', wr ? LT`錯門 ${wr}` : ''].filter(Boolean).join('　'), { color: '#fed7aa', scale: 1.9, depthTest: false });
+            lb.position.copy(o.group.position).add(new THREE.Vector3(0, gateCenterLocalY(o.zone) + 0.9, 0)); g.add(lb);
+        }
+        scene.add(g); HEAT.group = g;
+    }
+
+    // ---------- 面板 ----------
+    let cur = null, tab = 'card', cmpId = null, who = null;
+    const esc = s => escapeHtml(String(s == null ? '' : s));
+    function runsForPick() { return TRACE._s.runs.filter(r => r.result && r.samples.length > 3).slice().reverse(); }
+    function open(id) {
+        const rs = runsForPick(); if (!rs.length && !hist.length) { toast(L('還沒有飛行紀錄：先飛一次再來分析')); return; }
+        cur = id != null ? TRACE.byId(id) : (TRACE.byId(TRACE._s.sel) || rs[0] || null);
+        ['settings', 'serialPanel', 'tracePanel', 'help', 'boardPanel', 'sharePanel', 'pacePanel'].forEach(x => { $(x).hidden = true; });
+        $('anaPanel').hidden = false; render();
+    }
+    function close() { $('anaPanel').hidden = true; }
+    function render() {
+        const rs = runsForPick();
+        if (cur && !rs.includes(cur)) cur = rs[0] || null;
+        $('anaRun').innerHTML = rs.map(r => `<option value="${r.id}" ${r === cur ? 'selected' : ''}>#${r.id} ${esc(r.name)} · ${esc(r.scene)} · ${fmtTime(r.result.time)}</option>`).join('') || `<option>${esc(L('（沒有這次開啟後的飛行紀錄）'))}</option>`;
+        document.querySelectorAll('#anaTabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+        const box = $('anaBody'); box.innerHTML = '';
+        const needRun = ['card', 'events', 'sectors', 'sticks', 'compare'].includes(tab);
+        if (needRun && !cur) { box.innerHTML = `<p class="muted">${esc(L('這次開啟網頁後還沒有飛行紀錄。「進步」「熱點」可以看之前存下的摘要。'))}</p>`; return; }
+        ({ card: tCard, events: tEvents, sectors: tSectors, sticks: tSticks, compare: tCompare, progress: tProgress, heat: tHeat, th: tTH })[tab](box);
+    }
+    const H3 = t => `<h4 class="anaH">${esc(t)}</h4>`;
+    function tCard(box) {
+        const m = metrics(cur), res = cur.result || {}, R = m.radar;
+        const avg = {}; const mine = hist.filter(h => h.scene === cur.scene && h.name === cur.name && h.id !== cur.hid && !h.practice);
+        DIMS.forEach(([k]) => { const v = mine.map(h => h.radar && h.radar[k]).filter(x => x != null); avg[k] = v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; });
+        box.innerHTML = `<div class="anaCard" id="anaCardBox">
+            <div class="anaHead"><b>${esc(cur.name)}</b>　${esc(cur.scene)}　${fmtTime(res.time || 0)}　${res.practice ? esc(L('（練習）')) : res.finished ? `<span class="ok">${esc(L('完賽'))}</span>` : `<span class="err">${esc(L('未完賽'))}</span>`}　<span class="muted">${new Date(cur.started).toLocaleString()}</span></div>
+            <div class="anaRow"><canvas id="anaRadar" style="width:260px;height:220px"></canvas>
+            <div class="anaDims">${DIMS.map(([k, n]) => `<div><span>${esc(L(n))}</span><b>${R[k] == null ? '—' : R[k]}</b>${k === 'consist' && R[k] == null ? `<small class="muted">${esc(LT`需要 3 次完賽（目前 ${R.consistN}）`)}</small>` : ''}</div>`).join('')}</div></div>
+            ${H3(L('👍 做得好的'))}<ul>${(m.card.good.length ? m.card.good : [L('完成一次飛行，繼續加油！')]).map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+            ${H3(L('🎯 要加強的'))}<ul>${(m.card.bad.length ? m.card.bad : [L('各項都在 75 分以上：試試更難的場景或「極限」AI')]).map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+            ${m.card.rec.length ? `${H3(L('📚 建議練習'))}<div class="pbtns">${m.card.rec.map(n => `<button class="btn anaRec" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
+            <p class="muted">${esc(L('五項分數：速度＝和參考最佳軌跡比的平均速度；精準＝路徑跟隨分數；平順＝搖桿反打、滿桿與變化率；安全＝碰撞與超限；穩定＝最近 5 次完賽時間的變異。'))}</p></div>
+            <div class="pbtns"><button id="anaPrint" class="btn pri">${esc(L('🖨 列印／存成 PDF'))}</button><button id="anaCsv" class="btn">${esc(L('匯出分析 CSV'))}</button></div>`;
+        radarChart($('anaRadar'), [{ name: L('這次'), v: R, color: '#db2777', fill: 'rgba(219,39,119,.25)' }].concat(mine.length ? [{ name: LT`之前平均（${mine.length} 次）`, v: avg, color: '#2563eb', fill: 'rgba(37,99,235,.12)' }] : []));
+        box.querySelectorAll('.anaRec').forEach(b => b.addEventListener('click', () => { const i = BUILTIN_COURSES.findIndex(c => c.name === b.dataset.n || L(c.name) === b.dataset.n); if (i >= 0) { close(); $('selCourse').value = String(i); $('selCourse').dispatchEvent(new Event('change')); } }));
+        $('anaPrint').addEventListener('click', printCard); $('anaCsv').addEventListener('click', exportCsv);
+    }
+    function tEvents(box) {
+        const m = metrics(cur), S = cur.samples, T = S[S.length - 1].t;
+        const shown = m.ev.filter(e => e.kind !== 'gate');
+        const cnt = {}; shown.forEach(e => { cnt[e.kind] = (cnt[e.kind] || 0) + 1; });
+        box.innerHTML = `${H3(L('速度與事件時間軸'))}<canvas id="anaTl" class="anaChart" style="height:170px"></canvas>
+            <div class="anaChips">${Object.keys(cnt).map(k => `<span style="border-color:${KIND[k].color}">${KIND[k].icon} ${esc(kindName(k))} ${cnt[k]}</span>`).join('') || `<span>${esc(L('沒有超限或失誤事件 👍'))}</span>`}</div>
+            ${H3(L('事件清單（點一下：重播前後 3 秒）'))}
+            <table class="anaT"><thead><tr><th>${esc(L('時間'))}</th><th>${esc(L('事件'))}</th><th>${esc(L('說明'))}</th></tr></thead><tbody>
+            ${m.ev.map((e, i) => `<tr data-i="${i}" class="${e.kind === 'gate' ? 'muted' : ''}"><td>${e.t0.toFixed(2)} s</td><td style="color:${KIND[e.kind].color}">${KIND[e.kind].icon} ${esc(kindName(e.kind))}</td><td>${esc(evText(e, cur.maxTilt))}</td></tr>`).join('')}</tbody></table>
+            <p class="muted">${esc(L('超限的門檻可以在「門檻」分頁調整。重播時可以在重播列輸入註解、按 🔖 加上教練書籤，書籤也會出現在這裡。'))}</p>`;
+        lineChart($('anaTl'), { xs: S.map(s => s.t), series: [{ ys: S.map(s => s.sp), color: '#db2777', name: L('速度 m/s') }, { ys: S.map(s => s.agl), color: '#0ea5e9', name: L('離地 m'), w: 2 }], xLabel: L('秒'), yMin: 0,
+            bands: shown.filter(e => e.kind !== 'mark').map(e => ({ x0: e.t0, x1: Math.max(e.t1, e.t0 + 0.08), color: KIND[e.kind].color + '55' })),
+            marks: m.ev.filter(e => e.kind === 'gate' || e.kind === 'mark').map(e => ({ x: e.t0, label: e.kind === 'gate' ? e.text : '🔖', color: KIND[e.kind].color })) });
+        box.querySelectorAll('.anaT tbody tr').forEach(tr => tr.addEventListener('click', () => { const e = m.ev[+tr.dataset.i]; close(); REPLAY.jump(cur, e.t0); }));
+        $('anaTl').addEventListener('click', ev => { const mp = $('anaTl').__map; if (!mp) return; const r = $('anaTl').getBoundingClientRect(), x = (ev.clientX - r.left) * 2; const t = mp.x0 + (x - mp.pl) / (mp.W - mp.pl - mp.pr) * (mp.x1 - mp.x0); close(); REPLAY.jump(cur, Math.max(0, Math.min(T, t))); });
+    }
+    function tSectors(box) {
+        const m = metrics(cur), bs = bestSectors(cur.scene, cur.name), sec = m.sec;
+        const theo = sec.length && sec.every(x => bs.best[x.name]) ? sec.reduce((a, x) => a + bs.best[x.name].dur, 0) : null;
+        const mineTheo = sec.length && sec.every(x => bs.mine[x.name] != null) ? sec.reduce((a, x) => a + bs.mine[x.name], 0) : null;
+        box.innerHTML = `${H3(L('分段計時（每兩道門一段）與能量管理'))}
+            <table class="anaT"><thead><tr><th>${esc(L('分段'))}</th><th>${esc(L('時間'))}</th><th>${esc(L('個人最佳'))}</th><th>${esc(L('全場最佳'))}</th><th>${esc(L('進入／最高／最低／離開 m/s'))}</th><th>${esc(L('減速'))}</th><th>${esc(L('回速'))}</th></tr></thead><tbody>
+            ${sec.map(x => { const b = bs.best[x.name], mb = bs.mine[x.name]; const d = b ? x.dur - b.dur : null;
+                return `<tr><td>${esc(x.name)}</td><td><b>${x.dur.toFixed(2)}</b>${d != null && d > 0.05 ? ` <small class="err">+${d.toFixed(2)}</small>` : d != null ? ` <small class="ok">★</small>` : ''}</td><td>${mb != null ? mb.toFixed(2) : '—'}</td><td>${b ? `${b.dur.toFixed(2)} <small class="muted">${esc(b.who)}</small>` : '—'}</td><td>${x.vIn} / ${x.vMax} / ${x.vMin} / ${x.vOut}</td><td class="${x.loss >= 60 ? 'err' : ''}">${x.loss == null ? '—' : x.loss + '%'}</td><td>${x.rec != null ? x.rec + ' s' : '—'}</td></tr>`; }).join('')}</tbody></table>
+            <div class="anaChips"><span>${esc(L('這次'))} <b>${fmtTime(cur.result.time)}</b></span>${mineTheo != null ? `<span>${esc(L('個人理論最佳'))} <b>${fmtTime(mineTheo)}</b></span>` : ''}${theo != null ? `<span>${esc(L('全場理論最佳'))} <b>${fmtTime(theo)}</b></span>` : ''}${theo != null && cur.result.finished ? `<span>${esc(LT`每段都飛出最佳可以快 ${(cur.result.time - theo).toFixed(2)} 秒`)}</span>` : ''}</div>
+            ${H3(L('速度曲線（灰色區塊＝減速超過 50% 的轉彎）'))}<canvas id="anaSp" class="anaChart" style="height:170px"></canvas>
+            <p class="muted">${esc(L('理論最佳＝同一場景所有紀錄裡，每一段最快的時間加起來。減速＝這一段從最高速掉到最低速的比例；回速＝最低速之後回到最高速 80% 花的時間。減速很多又回速很慢，表示煞太早、加速太晚。'))}</p>`;
+        const S = cur.samples;
+        lineChart($('anaSp'), { xs: S.map(s => s.t), series: [{ ys: S.map(s => Math.hypot(s.vx || 0, s.vy || 0)), color: '#db2777', name: L('水平速度 m/s') }], xLabel: L('秒'), yMin: 0,
+            bands: sec.filter(x => x.loss != null && x.loss >= 50).map(x => ({ x0: x.brakeAt.t, x1: x.slowAt.t, color: '#94a3b855' })),
+            marks: m.ev.filter(e => e.kind === 'gate').map(e => ({ x: e.t0, label: e.text, color: '#16a34a' })) });
+    }
+    function tSticks(box) {
+        const m = metrics(cur), st = m.stick, lk = m.look, S = cur.samples;
+        box.innerHTML = `${H3(L('搖桿操作'))}${st ? `<div class="anaChips"><span>${esc(L('反打（0.8 秒內從一邊打到另一邊）'))} <b>${st.revAll}</b> (${esc(LT`每分鐘 ${st.revPerMin}`)})</span><span>${esc(L('前後'))} ${st.rev.sy} / ${esc(L('左右'))} ${st.rev.sx} / ${esc(L('偏航'))} ${st.rev.syaw}</span>${st.fullPct != null ? `<span>${esc(L('滿桿時間'))} <b>${st.fullPct}%</b></span><span>${esc(L('搖桿變化率'))} <b>${st.rate}</b>/s</span>` : ''}${st.kbPct >= 50 ? `<span>${esc(LT`鍵盤操作 ${st.kbPct}%：鍵盤一按就是滿桿，只算反打`)}</span>` : ''}${st.coordPct != null ? `<span>${esc(L('轉彎協調（偏航與側傾同方向）'))} <b>${st.coordPct}%</b></span>` : ''}</div>` : `<p class="muted">${esc(L('這次飛行幾乎都是自動控制，沒有搖桿資料'))}</p>`}
+            <canvas id="anaSt" class="anaChart" style="height:190px"></canvas>
+            ${H3(L('預看：機頭多早對準下一道門'))}
+            <div class="anaChips">${lk.alignedPct != null ? `<span>${esc(L('機頭對準下一道門（±15°）的時間'))} <b>${lk.alignedPct}%</b></span>` : ''}${lk.turnAvg != null ? `<span>${esc(L('過門後平均幾秒對準下一道門（±20°）'))} <b>${lk.turnAvg} s</b></span>` : ''}</div>
+            <table class="anaT"><thead><tr><th>${esc(L('通過'))}</th><th>${esc(L('通過時和下一道門的夾角'))}</th><th>${esc(L('對準所需時間'))}</th></tr></thead><tbody>${lk.turns.map(x => `<tr><td>${esc(LT`${x.gate} 號門`)}</td><td>${x.ag0}°</td><td class="${x.turn != null && x.turn > 1.2 ? 'err' : ''}">${x.turn != null ? x.turn + ' s' : '—'}</td></tr>`).join('')}</tbody></table>
+            <canvas id="anaAg" class="anaChart" style="height:150px"></canvas>
+            <p class="muted">${esc(L('戰鬥機飛行員訓練用眼動儀看「視線掃描」；FPV 沒有眼動儀，所以用「機頭和下一道門的夾角」代替：高手過門前就已經把機頭轉向下一道門，夾角很快回到 0 附近。'))}</p>`;
+        lineChart($('anaSt'), { xs: S.map(s => s.t), series: [{ ys: S.map(s => s.sy), color: '#db2777', name: L('前後') }, { ys: S.map(s => s.sx), color: '#2563eb', name: L('左右') }, { ys: S.map(s => s.syaw), color: '#16a34a', name: L('偏航') }, { ys: S.map(s => s.sz), color: '#94a3b8', name: L('升降'), w: 2 }], xLabel: L('秒'), yMin: -1, yMax: 1, zero: true,
+            marks: m.ev.filter(e => e.kind === 'gate').map(e => ({ x: e.t0, label: e.text, color: '#16a34a' })) });
+        lineChart($('anaAg'), { xs: S.map(s => s.t), series: [{ ys: S.map(s => s.ag), color: '#7c3aed', name: L('和下一道門的夾角（度）') }], xLabel: L('秒'), yMin: -180, yMax: 180, zero: true,
+            marks: m.ev.filter(e => e.kind === 'gate').map(e => ({ x: e.t0, label: e.text, color: '#16a34a' })) });
+    }
+    function tCompare(box) {
+        const others = runsForPick().filter(r => r !== cur && r.scene === cur.scene);
+        if (cmpId == null || !others.some(r => r.id === cmpId)) { const best = others.filter(r => r.result.finished).sort((a, b) => a.result.time - b.result.time)[0] || others[0]; cmpId = best ? best.id : null; }
+        const B = TRACE.byId(cmpId);
+        box.innerHTML = `${H3(L('雙機對照'))}<div class="prow"><label>${esc(L('對照的飛行'))}</label><select id="anaCmp" class="sel">${others.map(r => `<option value="${r.id}" ${r.id === cmpId ? 'selected' : ''}>#${r.id} ${esc(r.name)} · ${fmtTime(r.result.time)}</option>`).join('') || `<option>${esc(L('（同一場景沒有其他飛行）'))}</option>`}</select>
+            <button id="anaSync" class="btn pri" ${B ? '' : 'disabled'}>${esc(L('▶ 同步重播兩次飛行'))}</button></div><div id="anaCmpBody"></div>`;
+        if (B) {
+            const gc = gapCurve(cur, B), body = $('anaCmpBody');
+            if (!gc || gc.xs.length < 3) body.innerHTML = `<p class="muted">${esc(L('兩次飛行都要有參考最佳軌跡的資料（飛行時場景有起降地標）才能比較時間差'))}</p>`;
+            else {
+                const fin = gc.ys[gc.ys.length - 1]; let wi = 0, wd = -1;
+                for (let i = 10; i < gc.ys.length; i++) { const d = gc.ys[i] - gc.ys[i - 10]; if (d > wd) { wd = d; wi = i; } }
+                const gm = []; const ca = prCurve(cur); cur.samples.forEach(s => evs(s).forEach(e => { const mm = /^gate:(\d+)$/.exec(e); if (mm && s.pr != null) gm.push({ x: s.pr, label: mm[1], color: '#16a34a' }); }));
+                body.innerHTML = `<canvas id="anaGap" class="anaChart" style="height:190px"></canvas>
+                    <div class="anaChips"><span>${esc(fin > 0 ? LT`到共同路段終點時落後 ${fin.toFixed(2)} 秒` : LT`到共同路段終點時領先 ${(-fin).toFixed(2)} 秒`)}</span>${wd > 0.1 ? `<span>${esc(LT`掉最多時間的地方：路線 ${gc.xs[Math.max(0, wi - 10)]}～${gc.xs[wi]} m（多花 ${wd.toFixed(2)} 秒）`)}</span>` : ''}</div>
+                    <p class="muted">${esc(L('橫軸是沿著參考最佳軌跡飛了幾公尺（兩次飛行用同一把尺對齊），縱軸是時間差：往上＝這次比較慢（落後），往下＝比較快。曲線往上爬的地方就是掉時間的路段。'))}</p>`;
+                lineChart($('anaGap'), { xs: gc.xs, series: [{ ys: gc.ys, color: '#db2777', name: LT`#${cur.id} 減 #${B.id}（秒）` }], xLabel: L('沿參考軌跡的距離 m'), zero: true, marks: gm });
+            }
+            $('anaSync').addEventListener('click', () => { close(); REPLAY.open(cur, B); });
+        }
+        const sel = $('anaCmp'); if (sel) sel.addEventListener('change', e => { cmpId = +e.target.value; render(); });
+    }
+    function tProgress(box) {
+        const sc = course.name, H = hist.filter(h => h.scene === sc && !h.practice), names = [...new Set(H.map(h => h.name))];
+        if (who == null || !names.includes(who)) who = names.includes(playerName()) ? playerName() : names[0] || null;
+        const mine = H.filter(h => h.name === who);
+        box.innerHTML = `${H3(LT`進步曲線：${sc}`)}<div class="prow"><label>${esc(L('玩家'))}</label><select id="anaWho" class="sel">${names.map(n => `<option ${n === who ? 'selected' : ''}>${esc(n)}</option>`).join('') || `<option>${esc(L('（這個場景還沒有紀錄）'))}</option>`}</select><span class="muted">${esc(LT`共 ${mine.length} 次`)}</span></div>
+            <canvas id="anaProg" class="anaChart" style="height:190px"></canvas><canvas id="anaProg2" class="anaChart" style="height:170px"></canvas>
+            ${H3(L('全班（這個場景）'))}<table class="anaT"><thead><tr><th>${esc(L('玩家'))}</th><th>${esc(L('次數'))}</th><th>${esc(L('完賽'))}</th><th>${esc(L('最佳'))}</th><th>${esc(L('最近 5 次平均'))}</th>${DIMS.map(([, n]) => `<th>${esc(L(n))}</th>`).join('')}</tr></thead><tbody>
+            ${names.map(n => { const a = H.filter(h => h.name === n), f = a.filter(h => h.finished), last = f.slice(-5);
+                const av = k => { const v = a.slice(-5).map(h => h.radar && h.radar[k]).filter(x => x != null); return v.length ? Math.round(v.reduce((x, y) => x + y, 0) / v.length) : '—'; };
+                return `<tr><td>${esc(n)}</td><td>${a.length}</td><td>${f.length}</td><td>${f.length ? fmtTime(Math.min(...f.map(h => h.time))) : '—'}</td><td>${last.length ? fmtTime(last.reduce((x, h) => x + h.time, 0) / last.length) : '—'}</td>${DIMS.map(([k]) => `<td>${av(k)}</td>`).join('')}</tr>`; }).join('')}</tbody></table>
+            <div class="pbtns"><button id="anaExp" class="btn">${esc(L('⬇ 匯出摘要（JSON）'))}</button><button id="anaImp" class="btn">${esc(L('⬆ 匯入摘要'))}</button><button id="anaHistCsv" class="btn">${esc(L('匯出摘要 CSV'))}</button><button id="anaHistClr" class="btn">${esc(L('清除摘要'))}</button></div>
+            <p class="muted">${esc(LT`每次玩家飛行（不含 AI 與練習）都會在這台電腦的瀏覽器留下一筆摘要（目前 ${hist.length} 筆，最多 ${MAXH} 筆）。老師可以請每台電腦「匯出摘要」，再全部「匯入」到同一台，就能看全班的進步與熱點。`)}</p>`;
+        const xs = mine.map((h, i) => i + 1);
+        lineChart($('anaProg'), { xs, series: [{ ys: mine.map(h => h.finished ? h.time : null), color: '#db2777', name: L('完賽時間（秒）'), dots: true }], xLabel: L('第幾次') });
+        lineChart($('anaProg2'), { xs, series: DIMS.map(([k, n], j) => ({ ys: mine.map(h => h.radar ? h.radar[k] : null), color: ['#db2777', '#2563eb', '#16a34a', '#d97706', '#7c3aed'][j], name: L(n), w: 2 })), xLabel: L('第幾次'), yMin: 0, yMax: 100 });
+        const sel = $('anaWho'); if (sel) sel.addEventListener('change', e => { who = e.target.value; render(); });
+        $('anaExp').addEventListener('click', () => download(`fpv_analysis_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ kind: 'fpv-analysis', v: 1, hist }, null, 1)));
+        $('anaImp').addEventListener('click', () => $('anaFile').click());
+        $('anaHistCsv').addEventListener('click', exportHistCsv);
+        $('anaHistClr').addEventListener('click', () => { if (!confirm(L('確定清除這台電腦上所有的分析摘要嗎？（進步曲線、班級、熱點都會清空）'))) return; hist = []; saveHist(); heatShow(false); render(); });
+    }
+    function tHeat(box) {
+        const d = heatData(course.name);
+        const gates = Object.keys(d.stuck).concat(Object.keys(d.wrong)).filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b);
+        box.innerHTML = `${H3(LT`熱點：${course.name}`)}<div class="prow"><label>${esc(L('在場上顯示熱點'))}</label><input id="anaHeatOn" type="checkbox" ${HEAT.on ? 'checked' : ''}><span class="muted">${esc(LT`${d.runs} 次飛行、${d.players} 位玩家`)}</span></div>
+            <div class="anaChips">${d.cells.slice(0, 6).map((c, i) => `<span>💥 ${esc(LT`第 ${i + 1} 多：${c.n} 次（x ${c.x.toFixed(1)}，y ${c.y.toFixed(1)}，高 ${c.a.toFixed(1)} m）`)}</span>`).join('') || `<span>${esc(L('還沒有碰撞紀錄'))}</span>`}</div>
+            <table class="anaT"><thead><tr><th>${esc(L('門'))}</th><th>${esc(L('卡關（沒通過就結束）'))}</th><th>${esc(L('順序錯'))}</th></tr></thead><tbody>${gates.map(g => `<tr><td>${esc(LT`${g} 號門`)}</td><td>${d.stuck[g] || 0}</td><td>${d.wrong[g] || 0}</td></tr>`).join('') || `<tr><td colspan="3" class="muted">${esc(L('沒有卡關或順序錯'))}</td></tr>`}</tbody></table>
+            <p class="muted">${esc(L('紅色球＝碰撞位置（越大越多次），門上方的標籤＝卡關與順序錯的次數。資料來自「進步」分頁的摘要，可以匯入全班的檔案一起看。熱點很集中的地方，可能是飛手的共同弱點，也可能是賽道設計太難。'))}</p>`;
+        $('anaHeatOn').addEventListener('change', e => { heatShow(e.target.checked); if (e.target.checked) { close(); if (MODE === 'fly') { userView = true; orbit.enabled = true; } } });
+    }
+    function tTH(box) {
+        const row = (k, label, unit, min, max, step) => `<div class="prow"><label>${esc(L(label))}</label><input data-k="${k}" type="number" min="${min}" max="${max}" step="${step}" value="${TH[k]}"><span class="muted">${esc(unit)}</span></div>`;
+        box.innerHTML = `${H3(L('超限門檻（教練自訂，存在這台電腦）'))}
+            ${row('tilt', L('傾角到極限'), L('% 最大傾角'), 50, 100, 1)}${row('clr', L('太靠近障礙物'), 'cm', 5, 100, 5)}${row('agl', L('飛太低（離地）'), 'cm', 5, 100, 5)}
+            ${row('brake', L('急煞（水平減速）'), 'm/s²', 0.5, 10, 0.5)}${row('drop', L('高度驟降（0.5 秒內）'), 'cm', 10, 100, 5)}${row('hes', L('門前遲疑（門前 1 m 內速度低於）'), 'm/s', 0.1, 1, 0.05)}
+            <div class="pbtns"><button id="anaThDef" class="btn">${esc(L('恢復預設'))}</button></div>
+            <p class="muted">${esc(L('起飛後與降落前 1.2 秒不算；降落地標附近不算「飛太低」。改了門檻，所有飛行的事件與分數都會重新計算。'))}</p>`;
+        box.querySelectorAll('input[data-k]').forEach(inp => inp.addEventListener('change', () => { const v = parseFloat(inp.value); if (isFinite(v)) TH[inp.dataset.k] = v; try { localStorage.setItem(TKEY, JSON.stringify(TH)); } catch (e) { } TRACE._s.runs.forEach(r => { r.__m = null; }); }));
+        $('anaThDef').addEventListener('click', () => { TH = Object.assign({}, TH_DEF); try { localStorage.setItem(TKEY, JSON.stringify(TH)); } catch (e) { } TRACE._s.runs.forEach(r => { r.__m = null; }); render(); });
+    }
+
+    // ---------- 匯出 ----------
+    function exportCsv() {
+        const rs = runsForPick().filter(r => !r.ai || true), q = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+        const rows = ['run,name,scene,time,finished,collisions,path_score,speed,precision,smooth,safety,consist,events,stick_reversals_per_min,full_stick_pct,turn_to_next_gate_s,good,improve,recommend'];
+        rs.forEach(r => { const m = metrics(r), R = m.radar, res = r.result;
+            rows.push([r.id, q(r.name), q(r.scene), res.time, res.finished ? 1 : 0, res.collisions, res.path ? res.path.score : '', R.speed, R.precision, R.smooth ?? '', R.safety, R.consist ?? '',
+                q(m.ev.filter(e => e.kind !== 'gate').map(e => `${e.t0}s ${kindName(e.kind)}`).join('; ')), m.stick ? m.stick.revPerMin : '', m.stick ? m.stick.fullPct ?? '' : '', m.look.turnAvg ?? '', q(m.card.good.join(' / ')), q(m.card.bad.join(' / ')), q(m.card.rec.join(' / '))].join(',')); });
+        download(`fpv_analysis_runs_${new Date().toISOString().slice(0, 10)}.csv`, '\ufeff' + rows.join('\n'));
+    }
+    function exportHistCsv() {
+        const q = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+        const rows = ['date,name,scene,practice,time,finished,gates,total,collisions,wrong,path_score,speed,precision,smooth,safety,consist'];
+        hist.forEach(h => rows.push([h.date, q(h.name), q(h.scene), h.practice ? 1 : 0, h.time, h.finished ? 1 : 0, h.gates, h.total, h.col, h.wrong, h.ps ?? '', ...DIMS.map(([k]) => h.radar ? h.radar[k] ?? '' : '')].join(',')));
+        download(`fpv_analysis_history_${new Date().toISOString().slice(0, 10)}.csv`, '\ufeff' + rows.join('\n'));
+    }
+    function importFile(f) {
+        const rd = new FileReader();
+        rd.onload = () => {
+            try {
+                const d = JSON.parse(rd.result), list = Array.isArray(d) ? d : d.hist; if (!Array.isArray(list)) throw new Error('format');
+                const have = new Set(hist.map(h => h.id)); let n = 0;
+                list.forEach(h => { if (h && h.id && h.scene && !have.has(h.id)) { hist.push(h); have.add(h.id); n++; } });
+                hist.sort((a, b) => String(a.date).localeCompare(String(b.date))); saveHist(); if (HEAT.on) heatShow(true);
+                toast(LT`⬆ 匯入 ${n} 筆摘要（重複的略過）`); render();
+            } catch (e) { toast(L('匯入失敗：不是分析摘要檔')); }
+        };
+        rd.readAsText(f);
+    }
+    function printCard() {
+        const box = $('anaCardBox'); if (!box) return;
+        const img = $('anaRadar').toDataURL('image/png');
+        const html = box.innerHTML.replace(/<canvas[^>]*id="anaRadar"[^>]*><\/canvas>/, `<img src="${img}" style="width:260px">`).replace(/<button[^>]*>.*?<\/button>/g, m => `<span style="border:1px solid #db2777;border-radius:8px;padding:2px 8px;margin-right:6px">${m.replace(/<[^>]+>/g, '')}</span>`);
+        const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(fr);
+        const d = fr.contentWindow.document;
+        d.open(); d.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(L('飛行講評卡'))}</title><style>body{font-family:"Microsoft JhengHei",sans-serif;padding:24px;color:#1e293b}h1{color:#be185d;font-size:22px}.anaRow{display:flex;gap:24px;align-items:center}.anaDims div{display:flex;gap:12px;font-size:16px;margin:4px 0}.anaDims b{color:#be185d}h4{color:#be185d;margin:14px 0 4px}.muted{color:#64748b;font-size:12px}.ok{color:#16a34a}.err{color:#dc2626}</style></head><body><h1>🏁 ${esc(L('FPV 飛行講評卡'))}</h1>${html}</body></html>`); d.close();
+        setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 2000); }, 300);
+    }
+
+    function setup() {
+        $('anaTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.tab; render(); });
+        $('anaRun').addEventListener('change', e => { cur = TRACE.byId(+e.target.value); render(); });
+        $('anaFile').addEventListener('change', e => { if (e.target.files[0]) importFile(e.target.files[0]); e.target.value = ''; });
+        $('btnAna').addEventListener('click', () => { if ($('anaPanel').hidden) open(); else close(); });
+    }
+    return { open, close, render, record, saveMarks, metrics, events, sectors, sticks, lookAhead, radar, card, gapAt, gapCurve, heatShow, heatData, setup, TH: () => TH, hist: () => hist, _summary: summary };
+})();
 
 // ============================================================
 // 主程式：畫面、模式切換、鏡頭、HUD、主迴圈
@@ -4238,6 +5061,7 @@ function updateHUD(dt) {
     set('cargoInfo', CG.hud());
     set('tagInfo', AT.hud());
     set('penInfo', pen ? LT`罰秒 +${pen.toFixed(1)} 秒` : '');
+    const dvh = DEV.hud(); set('devInfo', dvh[0]); $('devInfo').className = dvh[1];
     const cgLeft = CG.has() && CG.counts().delivered < CG.counts().total;
     set('gateInfo', !tg ? (cgLeft ? L('沒有關卡門：把貨物送到目標區，再降落在降落地標') : L('這個場景沒有關卡門：起飛後直接降落在降落地標')) : RUN.nextGate > tg ? (cgLeft ? L('✅ 關卡全部完成 → 把貨物送到目標區') : L('✅ 關卡全部完成 → 降落在降落地標')) : LT`關卡 ${RUN.nextGate - 1}／${tg}　下一個：${RUN.nextGate} 號門`);
     const p = drone.position, sp = drone.velocity.length(), agl = p.y - DRONE_R - groundW(p.x, p.z), dist = Math.hypot(p.x, p.z);
@@ -4306,7 +5130,10 @@ let tAll = 0;
 function animate() {
     requestAnimationFrame(animate);
     const dt = Math.min(clock.getDelta(), 0.05); tAll += dt;
-    if (MODE === 'fly' && !MAP.previewOpen) {
+    if (MODE === 'fly' && !MAP.previewOpen && TAKE.freeze > 0) {
+        // 接手重飛的倒數：無人機停在空中
+        TAKE.tick(dt); syncDroneMesh(); updateCamera(dt); updateHUD(dt);
+    } else if (MODE === 'fly' && !MAP.previewOpen) {
         MOTOR.apply(drone);
         flightControl(dt);
         const n = MOTOR.subSteps(dt);
@@ -4320,7 +5147,7 @@ function animate() {
         AIP.step(dt);
         updateCamera(dt); updateHUD(dt);
     } else { orbit.update(); }
-    REPLAY.step(dt); PLAN.update();
+    REPLAY.step(dt); PLAN.update(); DEV.paint();
     updateGizmo();
     // 隨風擺動的旗子
     itemRoot.traverse(o => { if (o.userData.wave) o.rotation.y = Math.sin(tAll * 3 + o.id) * 0.25; });
@@ -4335,7 +5162,7 @@ function animate() {
 const isTyping = t => t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 function setupKeys() {
     window.addEventListener('keydown', e => {
-        if (e.key === 'Escape') { ['settings', 'serialPanel', 'tracePanel', 'help', 'boardPanel', 'sharePanel', 'pacePanel'].forEach(id => { $(id).hidden = true; }); MAP.closePreview(); }
+        if (e.key === 'Escape') { ['settings', 'serialPanel', 'tracePanel', 'help', 'boardPanel', 'sharePanel', 'pacePanel', 'anaPanel'].forEach(id => { $(id).hidden = true; }); MAP.closePreview(); }
         if (isTyping(e.target)) return;
         const k = e.key.toLowerCase();
         // 路線預覽開著：Enter、空白鍵或 T 關掉預覽，其他鍵不動作
@@ -4366,7 +5193,7 @@ function setupKeys() {
 function setupTopbar() {
     $('mEdit').addEventListener('click', () => setMode('edit'));
     $('mFly').addEventListener('click', () => setMode('fly'));
-    const dlg = id => { const show = $(id).hidden; ['settings', 'serialPanel', 'tracePanel', 'help', 'boardPanel', 'sharePanel', 'pacePanel'].forEach(x => { $(x).hidden = true; }); $(id).hidden = !show; };
+    const dlg = id => { const show = $(id).hidden; ['settings', 'serialPanel', 'tracePanel', 'help', 'boardPanel', 'sharePanel', 'pacePanel', 'anaPanel'].forEach(x => { $(x).hidden = true; }); $(id).hidden = !show; };
     $('btnSettings').addEventListener('click', () => dlg('settings'));
     $('btnSerial').addEventListener('click', () => { dlg('serialPanel'); updateSerialUI(); });
     $('btnTrace').addEventListener('click', () => { dlg('tracePanel'); TRACE.renderPanel(); });
@@ -4377,6 +5204,7 @@ function setupTopbar() {
     $('traceAll').addEventListener('click', () => { TRACE.setAll(true); TRACE.frame(); });
     $('traceNone').addEventListener('click', () => TRACE.setAll(false));
     $('traceFrame').addEventListener('click', () => TRACE.frame());
+    $('traceColor').addEventListener('change', e => TRACE.setColor(e.target.value));
     $('traceCsv').addEventListener('click', () => TRACE.exportCsv(false));
     $('traceCsvAll').addEventListener('click', () => TRACE.exportCsv(true));
     $('traceClear').addEventListener('click', () => { if (confirm(L('確定清除所有飛行軌跡紀錄嗎？'))) TRACE.clear(); });
@@ -4394,7 +5222,7 @@ function init() {
     try { course = saved ? normalizeCourse(saved) : normalizeCourse(BUILTIN_COURSES[0]); } catch (e) { course = normalizeCourse(BUILTIN_COURSES[0]); }
     $('courseName').value = course.name;
     rebuildAll(); placeDroneAtStart();
-    setupEditorUI(); setupTopbar(); setupKeys(); setupSerial(); setupRace(); setupPace(); AT.init();
+    setupEditorUI(); setupTopbar(); setupKeys(); setupSerial(); setupRace(); setupPace(); ANA.setup(); AT.init();
     MOTOR.setup({ mode: 'single' });
     frameCourse();
     updateGateLabels();
