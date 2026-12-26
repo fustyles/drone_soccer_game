@@ -2483,5 +2483,7 @@
  "飛行分析與講評": "Flight analysis & debrief",
  "（📊）：自動找出碰撞、超限（傾角到極限、太靠近障礙物、飛太低、急煞、高度驟降、門前遲疑）與教練書籤；分段計時與理論最佳、能量管理、搖桿操作品質、預看（機頭多早對準下一道門）、雙機對照時間差、進步曲線與五項能力雷達圖、全班熱點、自動講評卡（可列印成 PDF）。重播列可以加書籤，也可以「從這裡接手飛」練習那一段。": " (📊): finds collisions, exceedances (tilt at limit, too close to obstacles, too low, hard braking, sudden height drop, hesitation at gates) and coach bookmarks automatically; sector times and theoretical best, energy management, stick quality, look-ahead (how early the nose lines up with the next gate), two-flight time gap, progress curves and a five-skill radar, class hotspots and an automatic debrief card (printable as PDF). In the replay bar you can add bookmarks or \"Take over from here\" to practice that part.",
  "傾角 {0}°（上限 {1}°）": "Tilt {0}° (limit {1}°)",
- "離地只剩 {0} cm": "Only {0} cm above the ground"
+ "離地只剩 {0} cm": "Only {0} cm above the ground",
+ "⚽ 模擬遊戲": "⚽ Soccer game",
+ "開啟無人機足球模擬遊戲（新分頁）": "Open the drone soccer simulation game (new tab)"
 }
