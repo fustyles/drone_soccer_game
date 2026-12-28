@@ -1,0 +1,72 @@
+// 作者：法蘭斯 (台灣高雄)　網站：https://github.com/fustyles
+// 建置時會自動把上一層資料夾的遊戲（index.html、Keyboard、GamePad、WebBluetooth、WebSerial、PS2）
+// 複製進 App，所以遊戲更新後重新建置 App 即可，不用手動複製。
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'tw.fustyles.dronesoccer'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'tw.fustyles.dronesoccer'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        // 固定的簽署金鑰：不論在哪台電腦或 GitHub 上建置，新版都能直接覆蓋安裝舊版
+        shared {
+            storeFile file('signing.keystore')
+            storePassword 'dronesoccer'
+            keyAlias 'dronesoccer'
+            keyPassword 'dronesoccer'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.shared
+        }
+        debug {
+            signingConfig signingConfigs.shared
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        checkReleaseBuilds false   // 不讓檢查警告擋住建置
+        abortOnError false
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs += ["${layout.buildDirectory.get().asFile}/generated/gameAssets"]
+        }
+    }
+}
+
+def gamesRoot = rootProject.file('..')
+tasks.register('copyGames', Sync) {
+    from(gamesRoot) {
+        include 'index.html'
+        include 'Keyboard/**', 'GamePad/**', 'WebBluetooth/**', 'WebSerial/**', 'PS2/**'
+        exclude '**/*.py', '**/*.bat', '**/*.exe', '**/__pycache__/**'
+        exclude 'GamePad/UsbTreeView/**', 'GamePad/手把橋接/**'
+    }
+    into layout.buildDirectory.dir("generated/gameAssets/www")
+    doFirst {
+        if (!new File(gamesRoot, 'index.html').exists()) {
+            throw new GradleException("找不到遊戲檔案：android 資料夾必須放在遊戲資料夾裡（和 index.html 同一層）")
+        }
+    }
+}
+preBuild.dependsOn copyGames

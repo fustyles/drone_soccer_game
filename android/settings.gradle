@@ -1,0 +1,17 @@
+// 作者：法蘭斯 (台灣高雄)　網站：https://github.com/fustyles
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "DroneSoccerHost"
+include ':app'
