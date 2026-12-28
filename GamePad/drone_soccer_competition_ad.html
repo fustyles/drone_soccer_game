@@ -476,7 +476,7 @@ html.touch-device [id$="-gameClockPanel"] {
                     <span class="inline-block mb-2 px-3 py-1 rounded-full text-[11px] font-bold tracking-widest tech-font bg-blue-500/20 text-blue-300 border border-blue-500/40">PLAYER 2 · 防守</span>
                     <h1 class="text-xl md:text-2xl font-extrabold tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-cyan-400 mb-3">P2 防守機（藍隊）</h1>
                     <div class="text-left text-slate-300 text-xs md:text-sm mb-4">
-                        你操控<span class='text-blue-300 font-bold'>藍隊防守機</span>，與一台<span class='text-yellow-300 font-bold'>AI隊友守門機</span>一起鎮守己方球門，合力攔截並彈開來襲的<span class='text-rose-300 font-bold'>紅隊前鋒機</span>，阻止對方得分！
+                        你操控<span class='text-blue-300 font-bold'>藍隊防守機</span>，與一台<span class='text-yellow-300 font-bold'>AI隊友守門機</span>一起鎮守己方球門：AI 是保守機，在門口游移守門；你是積極機，上前盯防並彈開來襲的<span class='text-rose-300 font-bold'>紅隊前鋒機</span>，阻止對方得分！
                     </div>
                     <!-- 觸控裝置（手機／平板）專用操作說明 -->
                     <div class="touch-only p-3 bg-slate-900/80 rounded-lg border border-slate-800 text-left mb-4">
@@ -2210,7 +2210,7 @@ function createRig(prefix, team) {
 const P1 = createRig('a-', ATTACK_TEAM);   // 前鋒機（人類玩家1）
 const P2 = createRig('d-', DEFEND_TEAM);   // 防守機（人類玩家2，與 AI 隊友分工鎮守球門）
 
-// ---------------- AI 隊友守門機（第二台防守機，電腦控制，協助 P2 一起鎮守球門）----------------
+// ---------------- AI 隊友守門機（保守機：在門口游移守門；真人防守機負責上前盯人）----------------
 const AI_GUARD_CONSTANTS = {
     maxSpeed: 1.9,
     accel: 4.2,
@@ -2235,7 +2235,7 @@ function createAIDroneState(guardHomeOffsetX) {
         constants: AI_GUARD_CONSTANTS,
     };
 }
-// AI 隊友守在球門右側（+0.28m），玩家 P2 則負責左側與自由游擊，兩者合力鎮守同一顆藍方球門
+// AI 隊友從球門右側（+0.28m）起飛，升空後移到球門中央當保守機守門；玩家 P2 負責上前盯人與自由游擊
 const aiDefender = createAIDroneState(0.28);
 
 
@@ -3217,6 +3217,7 @@ function updateAIDefender(delta) {
             aiState.position.y = 0.1;
             aiState.velocity.set(0, 0, 0);
             aiState.altitudeState = 'grounded';
+            aiState.centerShift = 0;
         }
         aiState.rotors.forEach((rotorGroup, idx) => {
             const dir = (idx === 0 || idx === 3) ? 1 : -1;
@@ -3225,12 +3226,17 @@ function updateAIDefender(delta) {
         return;
     }
 
-    // altitudeState === 'flying'：攔截邏輯（帶反應延遲與瞄準誤差）
+    // altitudeState === 'flying'：保守機（守門）——在門口不規則游移，不離開門口；
+    // 盯人、上前攔截交給真人防守機。前鋒機進到離門約 1.6 公尺內開始注意，約 0.7 公尺內全力攔截
+    const baseStandoff = 0.2; // 球門環縮小（內徑 40cm）後加大待命深度，避免擦撞圓環管
+    aiState.centerShift = Math.min(1, (aiState.centerShift || 0) + 2 * delta);   // 升空後平滑移到球門中央
+    const homeX = ring.pos.x + aiState.guardHomeOffsetX * (1 - aiState.centerShift);
+    const homeY = ring.pos.y;
     aiState.reactionTimer -= delta;
     if (aiState.reactionTimer <= 0) {
         aiState.reactionTimer = c.reactionMin + Math.random() * (c.reactionMax - c.reactionMin);
 
-        let dx = P1.position.x - (ring.pos.x + aiState.guardHomeOffsetX);
+        let dx = P1.position.x - homeX;
         let dy = P1.position.y - ring.pos.y;
         dx += (Math.random() - 0.5) * 2 * c.aimError;
         dy += (Math.random() - 0.5) * 2 * c.aimError;
@@ -3243,29 +3249,59 @@ function updateAIDefender(delta) {
 
         const distToRing = Math.abs(P1.position.z - ring.pos.z);
         const willEngage = Math.random() < 0.78;
-        // 基礎待命深度（baseStandoff）確保未主動出擊時也離光環框有一定距離，避免持續擦撞
-        const baseStandoff = 0.2; // 球門環縮小（內徑 40cm）後加大待命深度，避免擦撞圓環管
         const engageDepth = willEngage
             ? THREE.MathUtils.clamp(1.4 - distToRing, 0, 1) * c.guardDepth
             : 0;
         const dz = -ring.forwardSign * (baseStandoff + engageDepth);
 
-        aiState.aimTarget.set(ring.pos.x + aiState.guardHomeOffsetX + dx, ring.pos.y + dy, ring.pos.z + dz);
+        aiState.aimTarget.set(homeX + dx, ring.pos.y + dy, ring.pos.z + dz);
     }
 
-    const toTarget = aiState.aimTarget.clone().sub(aiState.position);
-    const dist = toTarget.length();
-    if (dist > 0.01) {
-        const desiredVel = toTarget.normalize().multiplyScalar(Math.min(c.maxSpeed, dist * 2.2));
-        const steer = desiredVel.sub(aiState.velocity).multiplyScalar(c.accel * delta);
-        aiState.velocity.add(steer);
+    // 門口游移：每次隨機挑一個點，停留時間長短不一；前鋒機越靠近越專注
+    const pp = aiState.patrolPoint || (aiState.patrolPoint = { x: 0, y: 0, timer: 0 });
+    const po = aiState.patrolOff || (aiState.patrolOff = { x: 0, y: 0 });
+    pp.timer -= delta;
+    if (pp.timer <= 0) {
+        pp.timer = 0.6 + Math.random() * 1.8;
+        pp.x = (Math.random() - 0.5) * 0.60;
+        pp.y = (Math.random() - 0.5) * 0.28;
     }
-    aiState.velocity.multiplyScalar(0.88);
+    const drift = 1 - Math.exp(-1.8 * delta);
+    po.x += (pp.x - po.x) * drift;
+    po.y += (pp.y - po.y) * drift;
+    const playerDepth = (ring.pos.z - ring.forwardSign * baseStandoff - P1.position.z) * ring.forwardSign;
+    const threat = THREE.MathUtils.clamp((1.6 - playerDepth) / 0.9, 0, 1);
+    const patrol = 1 - threat * 0.9;
+    const keepTarget = aiState.aimTarget.clone();
+    keepTarget.x = THREE.MathUtils.lerp(homeX, keepTarget.x, threat) + po.x * patrol;
+    keepTarget.y = THREE.MathUtils.lerp(homeY, keepTarget.y, threat) + po.y * patrol;
+
+    // 以彈簧式轉向追向目標，只在幾乎抵達目標時才衰減，避免原地震盪
+    const toTarget = keepTarget.sub(aiState.position);
+    const dist = toTarget.length();
+    if (dist > 0.02) {
+        const desiredVel = toTarget.normalize().multiplyScalar(Math.min(c.maxSpeed, dist * 3));
+        const steer = desiredVel.sub(aiState.velocity).multiplyScalar(Math.min(1, c.accel * delta));
+        aiState.velocity.add(steer);
+        if (aiState.velocity.length() > c.maxSpeed) aiState.velocity.setLength(c.maxSpeed);
+    } else {
+        aiState.velocity.multiplyScalar(0.9);
+    }
     aiState.position.addScaledVector(aiState.velocity, delta);
 
+    // 邊界收束：不離開門口
+    aiState.position.x = THREE.MathUtils.clamp(aiState.position.x, homeX - c.guardRadiusXY, homeX + c.guardRadiusXY);
+    aiState.position.y = THREE.MathUtils.clamp(aiState.position.y, homeY - 0.4, homeY + 0.4);
+    const keepDepth = THREE.MathUtils.clamp((ring.pos.z - aiState.position.z) * ring.forwardSign, baseStandoff - 0.05, baseStandoff + c.guardDepth + 0.05);
+    aiState.position.z = ring.pos.z - ring.forwardSign * keepDepth;
+
     aiState.mesh.position.copy(aiState.position);
+    // 機頭平滑轉向前鋒機，不會瞬間對準
     const lookDir = P1.position.clone().sub(aiState.position);
-    if (lookDir.length() > 0.05) aiState.mesh.rotation.y = Math.atan2(lookDir.x, lookDir.z);
+    if (lookDir.length() > 0.05) {
+        const diff = wrapAngle(Math.atan2(lookDir.x, lookDir.z) - aiState.mesh.rotation.y);
+        aiState.mesh.rotation.y += diff * (1 - Math.exp(-5 * delta));
+    }
 
     aiState.rotors.forEach((rotorGroup, idx) => {
         const dir = (idx === 0 || idx === 3) ? 1 : -1;
