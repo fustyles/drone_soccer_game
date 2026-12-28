@@ -1,0 +1,55 @@
+# 作者：法蘭斯 (台灣高雄)　網站：https://github.com/fustyles
+# 自動建置「無人機足球主機」Android App（APK）
+# · android 資料夾或遊戲有更新並上傳到 GitHub 時自動建置，也可在 Actions 頁面按「Run workflow」手動建置
+# · 建置完成後，安裝檔會放在固定的下載網址（任何人都能下載，可直接分享給學生）：
+#     https://github.com/<帳號>/<專案>/releases/download/android-latest/DroneSoccerHost.apk
+#   也可在該次執行的頁面最下方「Artifacts」下載 DroneSoccerHost-apk（解壓縮後即為 .apk）
+name: 建置 Android App
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'android/**'
+      - 'index.html'
+      - 'Keyboard/**'
+      - 'GamePad/**'
+      - 'WebBluetooth/**'
+      - 'WebSerial/**'
+      - '.github/workflows/android-apk.yml'
+
+permissions:
+  contents: write   # 允許把 APK 放到 Releases
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: 建置 APK
+        working-directory: android
+        run: bash ./gradlew --no-daemon assembleRelease
+
+      - name: 整理檔名
+        run: cp android/app/build/outputs/apk/release/app-release.apk DroneSoccerHost.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DroneSoccerHost-apk
+          path: DroneSoccerHost.apk
+
+      - name: 發布到固定下載網址（Releases：android-latest）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view android-latest >/dev/null 2>&1 || gh release create android-latest --title "無人機足球主機 Android App" --notes "手機開熱點當區網連線對戰伺服器。下載 DroneSoccerHost.apk 安裝到 Android 手機（7.0 以上）。每次更新遊戲後自動重新建置。" --target "${{ github.sha }}"
+          gh release upload android-latest DroneSoccerHost.apk --clobber
