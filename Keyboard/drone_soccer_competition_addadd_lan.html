@@ -3276,8 +3276,11 @@ const LAN = (function () {
         let saved = '';
         try { saved = localStorage.getItem('lanServer') || ''; } catch (e) { }
         const q = new URLSearchParams(location.search);
-        // 從手機 App（或其他區網伺服器）以 http:// 開啟網頁時，伺服器就是提供網頁的那台：自動填入，不用手打
-        const fromServer = location.protocol === 'http:' && location.host ? 'ws://' + location.host : '';
+        // 從手機 App（或其他區網伺服器）開啟網頁時，伺服器就是提供網頁的那台：自動填入，不用手打
+        // http:// 網頁 → ws://；https:// 網頁（App 的加密連線，實驗）→ wss://（GitHub 網站除外）
+        const local = location.host && !/\.github\.io$/i.test(location.hostname);
+        const fromServer = local && location.protocol === 'http:' ? 'ws://' + location.host
+            : local && location.protocol === 'https:' ? 'wss://' + location.host : '';
         $('lanServer').value = q.get('server') || fromServer || saved || 'ws://127.0.0.1:8790';
         let savedRoom = '';
         try { savedRoom = localStorage.getItem('lanRoom') || ''; } catch (e) { }
@@ -3308,7 +3311,7 @@ const LAN = (function () {
         }
         st.url = $('lanServer').value.trim();
         if (!/^wss?:\/\//.test(st.url)) st.url = 'ws://' + st.url;
-        if (!/:\d+(\/|$)/.test(st.url.replace(/^wss?:\/\//, ''))) st.url += ':8790';
+        if (!/:\d+(\/|$)/.test(st.url.replace(/^wss?:\/\//, ''))) st.url += st.url.startsWith('wss:') ? ':8791' : ':8790';   // wss 為 App 加密連線的埠號
         try { localStorage.setItem('lanServer', st.url); } catch (e) { }
         st.room = $('lanRoom').value.trim().slice(0, 20) || '1';
         try { localStorage.setItem('lanRoom', st.room); } catch (e) { }
