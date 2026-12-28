@@ -17,7 +17,9 @@
 1. 把整個遊戲資料夾上傳到 GitHub，要包含 `android` 資料夾和 `.github/workflows/android-apk.yml`。
    - `.github` 是隱藏資料夾，用網頁拖曳上傳時可能被略過。如果被略過：到 GitHub 專案的 **Actions → New workflow → set up a workflow yourself**，檔名填 `android-apk.yml`，把這個檔案的內容貼上後按 Commit。
 2. 上傳後 GitHub 會自動開始建置，約 3～5 分鐘。也可以到 **Actions → 建置 Android App → Run workflow** 手動建置。
-3. 建置完成（綠色勾勾）後點進該次執行，在頁面最下方的 **Artifacts** 下載 `DroneSoccerHost-apk`，解壓縮後就是 `DroneSoccerHost.apk`。
+3. 建置完成（綠色勾勾）後，安裝檔會放在固定的下載網址，任何人都能下載，可以直接分享給學生：
+   `https://github.com/fustyles/drone_soccer_game/releases/download/android-latest/DroneSoccerHost.apk`
+   （也可以在專案首頁右側的 **Releases**，或該次執行頁面最下方的 **Artifacts** 下載）
 4. 之後遊戲有更新並上傳，App 也會自動重新建置，裡面的遊戲一起更新。
 
 ### 方法 B：用 Android Studio 建置
