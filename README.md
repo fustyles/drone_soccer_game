@@ -47,8 +47,8 @@
 
 | 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |
 |---|---|---|---|---|---|---|
-| 前鋒機挑戰 | 操控前鋒機穿越對方球門得分，對手是 2 台 AI 守門機；可選難度與隊伍。可開教練機模式。 | 1 人、AI 對手、教練機 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition.html) |
-| 防守機挑戰 | 操控防守機和 AI 隊友一起守門，攔截並彈開來襲的 AI 前鋒機。可開教練機模式。 | 1 人、AI 對手、教練機 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_defense.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_defense.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_defense.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_defense.html) |
+| 前鋒機挑戰 | 操控前鋒機穿越對方球門得分，對手是 2 台分工的 AI 防守機（保守機守門、積極機盯人並伺機衝撞）；可選難度與隊伍。可開教練機模式。 | 1 人、AI 對手、教練機 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition.html) |
+| 防守機挑戰 | 操控防守機和 AI 隊友一起守門（AI 隊友在門口守門，你上前盯防），攔截並彈開來襲的 AI 前鋒機。可開教練機模式。 | 1 人、AI 對手、教練機 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_defense.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_defense.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_defense.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_defense.html) |
 
 ### 多人同機對戰
 
@@ -242,6 +242,21 @@ Serial.println(String(ps2x.Analog(PSS_LX)) + String(",") + String(ps2x.Analog(PS
 
 - 防守機：尾燈與本隊同色（紅隊紅燈、藍隊藍燈）
 - 前鋒機：尾燈用對手顏色（紅隊前鋒機亮藍燈、藍隊前鋒機亮紅燈），一眼就能找到場上的進攻機
+
+### AI 防守機分工
+
+有兩台 AI 防守機的遊戲（前鋒機挑戰、玩家隊 vs AI 隊、FAI 賽制 vs AI 隊）採固定分工，動作刻意擬人化（慢半拍、偶爾遲疑或移動過頭、機頭平滑轉向）：
+
+- 保守機：在門口不規則游移，不離開門口；前鋒機進到離門約 1.6 公尺內開始注意，約 0.7 公尺內全力攔截
+- 積極機：前鋒機進到約 1.5 公尺內才上前盯防，擋在前方保持約 0.8～1.1 公尺；被繞過會從側邊繞回來擋
+- 積極機偶爾衝撞：先往後拉蓄力再鎖定方向直衝，看到後拉就變向有機會閃開；撞到會把前鋒機撞退，之後要冷卻數秒
+- 只有一台 AI 防守機的遊戲（雙人對戰：前鋒 vs 防守、防守機挑戰），AI 固定當保守機守門，上前盯人由玩家負責
+
+| 難度 | 跟隨延遲 | 衝撞前蓄力 | 衝撞速度 | 衝撞冷卻 |
+|---|---|---|---|---|
+| 簡單 | 0.40 秒 | 0.45 秒 | 每秒 1.8 公尺 | 7～11 秒 |
+| 中等 | 0.28 秒 | 0.32 秒 | 每秒 2.4 公尺 | 6～10 秒 |
+| 困難 | 0.22 秒 | 0.20 秒 | 每秒 2.7 公尺 | 5～9 秒 |
 
 鍵盤多人同機版每位玩家使用不同的一組按鍵（開始畫面有完整按鍵表），馬達與檔位改用 Shift+B／Shift+G，全隊共用同一設定；區網連線版每位玩家都用上表的按鍵，馬達與檔位由主機設定。平板、手機會顯示虛擬搖桿。
 

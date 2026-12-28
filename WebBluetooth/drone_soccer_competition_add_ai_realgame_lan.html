@@ -1919,9 +1919,9 @@ const RIG_DEFS = [
     // 紅隊三台皆為 AI 控制：不需要鍵位，也不建立操控視窗（不分配手把）
     { id:'r-atk',  team:'red',  role:'attacker', label:'紅隊．AI前鋒機', ai:true,
       keyMap:{}, keyLabels:[] },
-    { id:'r-def1', team:'red',  role:'defender', label:'紅隊．AI防守機1', ai:true, guardHomeOffsetX:-0.28,
+    { id:'r-def1', team:'red',  role:'defender', label:'紅隊．AI防守機1', ai:true, aiRole:'keeper', guardHomeOffsetX:-0.28,
       keyMap:{}, keyLabels:[] },
-    { id:'r-def2', team:'red',  role:'defender', label:'紅隊．AI防守機2', ai:true, guardHomeOffsetX: 0.28,
+    { id:'r-def2', team:'red',  role:'defender', label:'紅隊．AI防守機2', ai:true, aiRole:'marker', guardHomeOffsetX: 0.28,
       keyMap:{}, keyLabels:[] },
     { id:'b-atk',  team:'blue', role:'attacker', label:'藍隊．前鋒機',
       keyMap:{ w:'w', s:'s', a:'a', d:'d', arrowup:'arrowup', arrowdown:'arrowdown', arrowleft:'arrowleft', arrowright:'arrowright' },
@@ -1955,6 +1955,7 @@ function createRig(def) {
     const rig = {
         id: def.id, team: def.team, role: def.role, label: def.label, keyMap: def.keyMap,
         ai: !!def.ai, guardHomeOffsetX: def.guardHomeOffsetX || 0,
+        aiRole: def.aiRole || null,   // AI 防守機分工：'keeper' 保守機（門口游移守門）｜'marker' 積極機（盯防前鋒機、偶爾衝撞）
         mesh: null, rotors: [], lights: [],
         canopyRef: null, cageMatRef: null, tailBeaconMat: null, tailBeaconLight: null,
         glowRef: null,
@@ -1979,6 +1980,16 @@ function createRig(def) {
         // 人類玩家（藍隊）不會用到這些欄位，保留預設值不影響其行為
         aiAimTarget: new THREE.Vector3(0, 0.1, 0),   // AI 目前瞄準/攔截的目標點（守門機與前鋒機共用此欄位名）
         reactionTimer: 0,                             // 距離下次「重新判斷」還有多久（模擬人類反應延遲）
+        // 防守機分工專用狀態（保守機／積極機）
+        markMode: 'mark', modeTime: 0,                // 積極機狀態：'mark' 盯防 | 'windup' 蓄力 | 'charge' 衝撞 | 'recover' 回到盯防位置
+        chargeDir: new THREE.Vector3(),               // 衝撞方向（蓄力結束時鎖定）
+        chargeCooldown: 2,                            // 距離下次可以考慮出擊的秒數
+        engaged: false, sightings: [], sightTime: 0,  // 是否正在盯防；前鋒機最近的位置紀錄（模擬看到後慢半拍）
+        stance: { x: 0, y: 0, follow: 0.8, gap: 1, tempo: 1, timer: 0, pause: 0 }, // 目前的站位習慣，每隔一會兒隨機改變
+        holdPos: new THREE.Vector3(),                 // 目前打算停留的位置（偏離夠多才更新）
+        roam: { x: 0, y: 0, depth: 0.9, timer: 0 },   // 積極機沒有盯人時在門前的隨意走位點
+        patrolPoint: { x: 0, y: 0, timer: 0 }, patrolOff: { x: 0, y: 0 },   // 保守機目前想移動到的門口位置
+        centerShift: 0,                               // 保守機由起飛點移到球門中央的平滑程度（0～1）
         altitudeState: 'grounded',                    // 'grounded'|'takingoff'|'flying'|'landing'：AI 專用的簡化起降狀態機
         homePosition: new THREE.Vector3(0, 0.1, 0),   // 前鋒機降落/待命回歸點
         guardRing: null,                              // 防守機專用：鎮守的己方球門光環（setupMatch 中指定）
@@ -2887,9 +2898,15 @@ function updateDronePhysicsStep(rig, delta) {
 // ================================================================
 
 // ---- AI 防守機（守門機）三難度常量，逐字移植自 drone_soccer_competition.html 的 DIFFICULTY_LEVELS ----
-// 困難模式額外啟用三個戰術邏輯：angleCoverage（前壓時往中央收縮縮小角度）、
-// predictiveIntercept（用前鋒機速度算真正抵達時間，而非固定 0.25 秒淺層預判）、
-// coverRotation（隊友大幅前壓時，自己往中路收縮補防）
+// 困難模式的保守機額外啟用兩個戰術邏輯：angleCoverage（前壓時往中央收縮縮小角度）、
+// predictiveIntercept（用前鋒機速度算真正抵達時間，而非固定 0.25 秒淺層預判）
+// 兩台分工：保守機（keeper）守在門口游移；積極機（marker）在前鋒機正前方盯防，偶爾衝撞
+// marker（積極機）可調參數：
+//   gap 盯防時與前鋒機保持的距離（公尺）；maxDepth 盯防時最遠離開球門多少公尺；trackSpeed 盯防移動速度
+//   range 前鋒機進入積極機多少公尺內才開始盯防（超出約 0.35 公尺後放棄，回門前自由走位）
+//   delay 看到動作後慢多少秒才跟上；slack 偏離多少公尺以內懶得修正；loose 站位隨意程度（公尺）
+//   chance 每次判斷時出擊的機率；cooldownMin/Max 兩次出擊之間的冷卻秒數
+//   windup 出擊前後拉蓄力的秒數；speed/accel 衝撞速度與加速；aimError 瞄準誤差
 // standbyRange：前鋒機距離球門超過這個範圍時，防守機不套用任何攔截策略，直接停在球門前兩側的
 // 固定崗位待命，不會被遠處前鋒機的位置變化牽著跑；等前鋒機真正逼近到這個距離內，才開始正常運作
 const GUARD_DIFFICULTY_LEVELS = {
@@ -2898,21 +2915,24 @@ const GUARD_DIFFICULTY_LEVELS = {
         maxSpeed: 1.3, accel: 2.8, guardRadiusXY: 0.40, guardDepth: 0.10,
         reactionMin: 0.50, reactionMax: 0.90, aimError: 0.30,
         engageDistance: 1.6, engageChance: 0.15, standbyRange: 2.2,
-        tactics: { angleCoverage: false, predictiveIntercept: false, coverRotation: false },
+        marker: { gap: 1.10, maxDepth: 1.3, range: 1.5, delay: 0.40, slack: 0.22, loose: 0.26, trackSpeed: 0.9, chance: 0.20, cooldownMin: 7.0, cooldownMax: 11.0, windup: 0.45, speed: 1.8, accel: 4.0, aimError: 0.18 },
+        tactics: { angleCoverage: false, predictiveIntercept: false },
     },
     medium: {
         label: '中等',
-        maxSpeed: 1.9, accel: 4.2, guardRadiusXY: 0.48, guardDepth: 0.26,
-        reactionMin: 0.22, reactionMax: 0.55, aimError: 0.16,
+        maxSpeed: 2.2, accel: 5.0, guardRadiusXY: 0.48, guardDepth: 0.26,   // 只剩一台守門，移動與反應比原本快一些
+        reactionMin: 0.14, reactionMax: 0.34, aimError: 0.10,
         engageDistance: 2.4, engageChance: 0.78, standbyRange: 3.0,
-        tactics: { angleCoverage: false, predictiveIntercept: false, coverRotation: false },
+        marker: { gap: 0.95, maxDepth: 1.6, range: 1.5, delay: 0.28, slack: 0.16, loose: 0.19, trackSpeed: 1.4, chance: 0.22, cooldownMin: 6.0, cooldownMax: 10.0, windup: 0.32, speed: 2.4, accel: 6.0, aimError: 0.12 },
+        tactics: { angleCoverage: false, predictiveIntercept: false },
     },
     hard: {
         label: '困難',
         maxSpeed: 2.5, accel: 6.0, guardRadiusXY: 0.55, guardDepth: 0.34,
         reactionMin: 0.08, reactionMax: 0.20, aimError: 0.05,
         engageDistance: 3.0, engageChance: 0.92, standbyRange: 3.6,
-        tactics: { angleCoverage: true, predictiveIntercept: true, coverRotation: true },
+        marker: { gap: 0.80, maxDepth: 1.9, range: 1.5, delay: 0.22, slack: 0.11, loose: 0.13, trackSpeed: 2.0, chance: 0.30, cooldownMin: 5.0, cooldownMax: 9.0, windup: 0.20, speed: 2.7, accel: 8.0, aimError: 0.06 },
+        tactics: { angleCoverage: true, predictiveIntercept: true },
     },
 };
 
@@ -3752,12 +3772,179 @@ function checkAIAttackerVsDefendersReaction(rig) {
 
 // ================================================================
 // AI 防守機（守門機）主邏輯：逐字移植自 drone_soccer_competition.html 三難度版本的 updateSingleAIDrone，
-// 困難模式額外啟用 angleCoverage（角度覆蓋）、predictiveIntercept（彈道預測）、coverRotation（補位）三個戰術，
+// 兩台分工：保守機（keeper）在門口游移守門、積極機（marker）盯防並偶爾衝撞（updateMarkerDrone）；
+// 困難模式的保守機額外啟用 angleCoverage（角度覆蓋）、predictiveIntercept（彈道預測），
 // 模組級全域變數 attacker 替換為 findEnemyAttacker(rig.team) 找到的敵隊前鋒機 rig，
-// aiDrones 陣列替換為 findTeammateDefender(rig) 找到的同隊另一台防守機 rig。
 // ================================================================
-function findTeammateDefender(rig) {
-    return RIGS.find(r => r.team === rig.team && r.role === 'defender' && r !== rig);
+// ---- 防守機分工：r-def1 保守機（keeper）在門口游移守門；r-def2 積極機（marker）上前盯防敵方前鋒機、偶爾衝撞 ----
+// 前鋒機位於球門守備線前方多少公尺（負值＝已越過守備線）
+function depthInFront(ring, pos) {
+    return (ring.pos.z - ring.forwardSign * GUARD_HOME_STANDOFF - pos.z) * ring.forwardSign;
+}
+const MARK_MIN_DEPTH = 0.55;   // 積極機離球門守備線最近的距離，避免和保守機擠在門口
+
+// 機頭平滑轉向目標，不會瞬間鎖定
+function turnToward(rig, dir, delta) {
+    const diff = wrapAngle(Math.atan2(dir.x, dir.z) - rig.mesh.rotation.y);
+    rig.mesh.rotation.y += diff * (1 - Math.exp(-5 * delta));
+    rig.rotation.y = rig.mesh.rotation.y;
+}
+function setMarkMode(rig, mode) { rig.markMode = mode; rig.modeTime = 0; }
+// 結束衝撞：回到盯防位置，並重新計算冷卻（每台積極機各自計時）
+function endCharge(rig) {
+    const m = rig.constants.marker;
+    setMarkMode(rig, 'recover');
+    rig.chargeCooldown = m.cooldownMin + Math.random() * (m.cooldownMax - m.cooldownMin);
+}
+// 起降或重新開賽時清除積極機／保守機的狀態
+function resetDefenderRoleState(rig) {
+    rig.markMode = 'mark'; rig.modeTime = 0; rig.engaged = false;
+    rig.sightings.length = 0; rig.chargeCooldown = 2;
+    rig.stance.timer = rig.stance.pause = 0;
+    rig.roam.timer = rig.patrolPoint.timer = 0;
+    rig.patrolOff.x = rig.patrolOff.y = 0;
+}
+
+// 積極機：平常在門前隨意走位；敵方前鋒機進入 range 內才上前盯防，偶爾後拉蓄力再衝撞
+// 盯防刻意不精準：慢半拍、小偏移不修正、站位與節奏隨時變化、偶爾遲疑
+function updateMarkerDrone(rig, enemy, homeZ, delta) {
+    const ring = rig.guardRing, fs = ring.forwardSign;
+    const c = rig.constants, m = c.marker;
+    rig.modeTime += delta;
+    rig.chargeCooldown -= delta;
+
+    const playerDepth = depthInFront(ring, enemy.position);
+    const myDepth = depthInFront(ring, rig.position);
+    const gap = rig.position.distanceTo(enemy.position);
+    const playerDown = enemy.position.y < 0.6 || enemy.autoFlightState === 'landing';
+
+    // 慢半拍：以 delay 秒前看到的前鋒機位置作為判斷依據
+    rig.sightTime += delta;
+    const sights = rig.sightings;
+    sights.push({ t: rig.sightTime, p: enemy.position.clone() });
+    while (sights.length > 1 && sights[1].t <= rig.sightTime - m.delay) sights.shift();
+    const seen = sights[0].p;
+
+    // 盯防範圍：進入 range 才開始盯，離開一段距離後才放棄（避免在邊界反覆切換）
+    const wasEngaged = rig.engaged;
+    rig.engaged = !playerDown && playerDepth > 0.1 && gap < m.range + (wasEngaged ? 0.35 : 0);
+    if (rig.engaged !== wasEngaged) {
+        rig.holdPos.copy(rig.position);
+        rig.roam.timer = 0;
+        if (rig.engaged) rig.stance.pause = 0.1 + Math.random() * m.delay;   // 剛發現對手時先愣一下
+    }
+
+    // 站位習慣：每隔一會兒換一種（偏左右、偏高低、貼近或拉開、動作快慢），偶爾停下來觀察
+    const st = rig.stance;
+    st.timer -= delta;
+    st.pause -= delta;
+    if (st.timer <= 0) {
+        st.timer = 0.5 + Math.random() * 1.3;
+        st.x = (Math.random() - 0.5) * 2 * m.loose;
+        st.y = (Math.random() - 0.5) * 1.4 * m.loose;
+        st.follow = 0.5 + Math.random() * 0.5;   // 左右跟隨幅度：有時只跟一半，守住往球門的路線
+        st.gap = 0.85 + Math.random() * 0.4;
+        st.tempo = 0.7 + Math.random() * 0.4;
+        if (Math.random() < 0.18) st.pause = 0.15 + Math.random() * 0.3;
+    }
+
+    // ---- 狀態切換 ----
+    if (rig.markMode === 'mark' && rig.engaged && rig.chargeCooldown <= 0) {
+        const retreating = enemy.velocity.z * fs < -0.3;
+        const inFront = playerDepth > myDepth + 0.3 && gap < m.gap + 0.45;   // 前鋒機在正面、距離夠近
+        if (inFront && !retreating && !playerDown) {
+            if (Math.random() < m.chance) setMarkMode(rig, 'windup');
+            else rig.chargeCooldown = 1.0 + Math.random();   // 這次先盯著，稍後再判斷
+        }
+    } else if (rig.markMode === 'windup') {
+        if (playerDown || playerDepth < myDepth) {
+            setMarkMode(rig, 'mark');
+        } else if (rig.modeTime >= m.windup) {
+            // 鎖定衝撞方向後不再修正：玩家看到後拉就變向，有機會閃開
+            const lead = Math.min(0.5, gap / m.speed);
+            const aim = enemy.position.clone().addScaledVector(enemy.velocity, lead);
+            aim.x += (Math.random() - 0.5) * 2 * m.aimError;
+            aim.y += (Math.random() - 0.5) * 2 * m.aimError;
+            rig.chargeDir.copy(aim).sub(rig.position).normalize();
+            setMarkMode(rig, 'charge');
+        }
+    } else if (rig.markMode === 'charge') {
+        if (playerDown || playerDepth < myDepth - 0.2 || rig.modeTime > (m.gap + 0.5) / m.speed + 0.35) endCharge(rig);
+    } else if (rig.markMode === 'recover' && rig.modeTime > 0.8) {
+        setMarkMode(rig, 'mark');
+    }
+
+    // ---- 期望速度 ----
+    const desiredVel = new THREE.Vector3();
+    let accel = c.accel, maxSpeed = m.trackSpeed;
+    if (rig.markMode === 'charge') {
+        desiredVel.copy(rig.chargeDir).multiplyScalar(m.speed);
+        accel = m.accel; maxSpeed = m.speed;
+    } else if (rig.markMode === 'windup') {
+        desiredVel.set((seen.x - rig.position.x) * 2, (seen.y - rig.position.y) * 2, fs * 0.7);   // 往球門方向後拉
+    } else {
+        const passed = playerDepth < myDepth + 0.15;
+        const target = new THREE.Vector3();
+        if (rig.engaged && !passed) {
+            // 盯防點：大致在前鋒機正前方；偏離超過 slack 才移動，並略為修正過頭
+            const depth = THREE.MathUtils.clamp(depthInFront(ring, seen) - m.gap * st.gap, MARK_MIN_DEPTH, m.maxDepth);
+            const want = new THREE.Vector3(ring.pos.x + (seen.x - ring.pos.x) * st.follow + st.x, THREE.MathUtils.lerp(ring.pos.y, seen.y, 0.85) + st.y, homeZ - fs * depth);
+            const off = want.clone().sub(rig.holdPos);
+            if (st.pause <= 0 && off.length() > m.slack) rig.holdPos.copy(want).addScaledVector(off, 0.1);
+            target.copy(rig.holdPos);
+            maxSpeed *= st.tempo;
+        } else {
+            // 沒有對手可盯：在門前隨意走位、停頓，只略微留意前鋒機在哪一側
+            const ro = rig.roam;
+            ro.timer -= delta;
+            if (ro.timer <= 0) {
+                ro.timer = 1.2 + Math.random() * 2.2;
+                ro.x = ring.pos.x + THREE.MathUtils.clamp(seen.x * 0.35, -0.3, 0.3) + (Math.random() - 0.5) * 0.9;
+                ro.y = ring.pos.y + (Math.random() - 0.5) * 0.4;
+                ro.depth = 0.75 + Math.random() * 0.4;
+            }
+            target.set(ro.x, ro.y, homeZ - fs * ro.depth);
+            maxSpeed = Math.min(maxSpeed, 0.7);
+        }
+        if (playerDepth < 0.1) {
+            // 前鋒機已到球門線或門後：在門前側邊等候，不擋住回場路線
+            target.x = ring.pos.x + (rig.position.x >= ring.pos.x ? 0.5 : -0.5);
+            target.y = ring.pos.y;
+        } else if (passed && !playerDown && gap < m.range) {
+            // 被前鋒機超越：從側邊繞回去，不從背後推撞
+            let side = rig.position.x >= enemy.position.x ? 1 : -1;
+            if (Math.abs(enemy.position.x + side * 0.45) > 1.35) side = -side;
+            target.x = enemy.position.x + side * 0.45;
+        }
+        target.x = THREE.MathUtils.clamp(target.x, -1.35, 1.35);
+        target.y = THREE.MathUtils.clamp(target.y, 0.6, 2.6);
+        desiredVel.copy(target).sub(rig.position).multiplyScalar(2.2);
+        // 懸停時的細微飄動
+        const w = rig.sightTime;
+        desiredVel.x += (Math.sin(w * 1.7) + Math.sin(w * 2.9 + 1)) * 0.04;
+        desiredVel.y += (Math.sin(w * 1.3 + 2) + Math.sin(w * 3.1)) * 0.03;
+        if (passed && !playerDown && playerDepth > 0.1 && gap < m.range) {
+            rig.holdPos.copy(rig.position);
+            maxSpeed = Math.max(maxSpeed, c.maxSpeed);   // 回防時全速
+        }
+    }
+    if (desiredVel.length() > maxSpeed) desiredVel.setLength(maxSpeed);
+    rig.velocity.add(desiredVel.sub(rig.velocity).multiplyScalar(Math.min(1, accel * delta)));
+    rig.position.addScaledVector(rig.velocity, delta);
+
+    // 場地邊界（側網、地面、頂部）與縱向範圍
+    rig.position.x = THREE.MathUtils.clamp(rig.position.x, -1.5 + DRONE_CAGE_RADIUS, 1.5 - DRONE_CAGE_RADIUS);
+    rig.position.y = THREE.MathUtils.clamp(rig.position.y, 0.3, 2.75);
+    const depthOk = THREE.MathUtils.clamp(depthInFront(ring, rig.position), 0, m.maxDepth + m.gap + 0.6);
+    rig.position.z = homeZ - fs * depthOk;
+
+    rig.mesh.position.copy(rig.position);
+    const lookDir = enemy.position.clone().sub(rig.position);
+    if (lookDir.length() > 0.05) turnToward(rig, lookDir, delta);
+    const spin = (rig.markMode === 'charge' || rig.markMode === 'windup') ? 70 : 40;
+    rig.rotors.forEach((rotorGroup, idx) => {
+        rotorGroup.rotation.y += ((idx === 0 || idx === 3) ? 1 : -1) * spin * delta;
+    });
 }
 
 function updateSingleAIDrone(rig, delta) {
@@ -3769,17 +3956,12 @@ function updateSingleAIDrone(rig, delta) {
     const homeY = ring.pos.y;
     const homeZ = ring.pos.z;
 
-    // 【困難限定：補位 coverRotation】若隊友大幅前壓出擊，己方的守備中心往中路收縮，
-    // 收縮幅度隨隊友前壓程度線性增加，避免雙機同時離開球門造成防線空檔
-    let homeX = ring.pos.x + rig.guardHomeOffsetX;
-    if (c.tactics.coverRotation) {
-        const partner = findTeammateDefender(rig);
-        if (partner && partner.guardRing && partner.altitudeState === 'flying') {
-            const partnerDepth = Math.abs(partner.position.z - partner.guardRing.pos.z);
-            const partnerAdvanceRatio = THREE.MathUtils.clamp(partnerDepth / (c.guardDepth + 0.05), 0, 1);
-            homeX = ring.pos.x + rig.guardHomeOffsetX * (1 - partnerAdvanceRatio * 0.5);
-        }
-    }
+    // 保守機升空後獨自鎮守球門中央；起降時回到自己的待命點
+    const centered = rig.aiRole === 'keeper' && rig.altitudeState === 'flying';
+    rig.centerShift += THREE.MathUtils.clamp((centered ? 1 : 0) - rig.centerShift, -2 * delta, 2 * delta);
+    const homeX = ring.pos.x + rig.guardHomeOffsetX * (1 - rig.centerShift);
+    if (rig.altitudeState !== 'flying' && rig.markMode !== 'mark') rig.markMode = 'mark';
+    if (rig.altitudeState === 'grounded' && (rig.engaged || rig.sightings.length)) resetDefenderRoleState(rig);
 
     if (rig.altitudeState === 'grounded') {
         rig.rotors.forEach((rotorGroup, idx) => {
@@ -3821,6 +4003,13 @@ function updateSingleAIDrone(rig, delta) {
         return;
     }
 
+    // 積極機：不守門，改為盯防敵方前鋒機（專用函式）
+    if (rig.aiRole === 'marker') {
+        updateMarkerDrone(rig, enemy, homeZ, delta);
+        return;
+    }
+
+    // ---- 以下為保守機 ----
     // altitudeState === 'flying'：反應延遲 + 瞄準誤差 + 迎擊深度攔截邏輯
 
     // 待命判斷：前鋒機距離球門還很遠時（超過難度對應的 standbyRange），不套用任何攔截策略——
@@ -3885,22 +4074,45 @@ function updateSingleAIDrone(rig, delta) {
         }
     }
 
-    const toTarget = rig.aiAimTarget.clone().sub(rig.position);
-    const dist = toTarget.length();
-    if (dist > 0.01) {
-        const desiredVel = toTarget.normalize().multiplyScalar(Math.min(c.maxSpeed, dist * 2.2));
-        const steer = desiredVel.sub(rig.velocity).multiplyScalar(c.accel * delta);
-        rig.velocity.add(steer);
+    // 前鋒機離門 1.6 公尺以外：只管在門口游移（交給積極機去盯）；越靠近越專注，0.7 公尺內全力攔截
+    // 游移路線不規則：每次隨機挑一個點，停留時間長短不一
+    const pp = rig.patrolPoint, po = rig.patrolOff;
+    pp.timer -= delta;
+    if (pp.timer <= 0) {
+        pp.timer = 0.6 + Math.random() * 1.8;
+        pp.x = (Math.random() - 0.5) * 0.60;
+        pp.y = (Math.random() - 0.5) * 0.28;
     }
-    rig.velocity.multiplyScalar(0.88);
+    const drift = 1 - Math.exp(-1.8 * delta);
+    po.x += (pp.x - po.x) * drift;
+    po.y += (pp.y - po.y) * drift;
+    const threat = THREE.MathUtils.clamp((1.6 - depthInFront(ring, enemy.position)) / 0.9, 0, 1);
+    const patrol = 1 - threat * 0.9;
+    const keepTarget = rig.aiAimTarget.clone();
+    keepTarget.x = THREE.MathUtils.lerp(homeX, keepTarget.x, threat) + po.x * patrol;
+    keepTarget.y = THREE.MathUtils.lerp(homeY, keepTarget.y, threat) + po.y * patrol;
+    // 以彈簧式轉向追向目標（與前鋒機競技場的保守機相同），只在幾乎抵達目標時才衰減，避免原地震盪
+    const toTarget = keepTarget.sub(rig.position);
+    const dist = toTarget.length();
+    if (dist > 0.02) {
+        const desiredVel = toTarget.normalize().multiplyScalar(Math.min(c.maxSpeed, dist * 3));
+        const steer = desiredVel.sub(rig.velocity).multiplyScalar(Math.min(1, c.accel * delta));
+        rig.velocity.add(steer);
+        if (rig.velocity.length() > c.maxSpeed) rig.velocity.setLength(c.maxSpeed);
+    } else {
+        rig.velocity.multiplyScalar(0.9);
+    }
     rig.position.addScaledVector(rig.velocity, delta);
+
+    // 邊界收束：保守機不會離開門口（左右、高低、前後都限制在守備範圍內；不貼到球門框架上）
+    rig.position.x = THREE.MathUtils.clamp(rig.position.x, homeX - c.guardRadiusXY, homeX + c.guardRadiusXY);
+    rig.position.y = THREE.MathUtils.clamp(rig.position.y, homeY - 0.4, homeY + 0.4);
+    const keepDepth = THREE.MathUtils.clamp((homeZ - rig.position.z) * ring.forwardSign, GUARD_HOME_STANDOFF - 0.05, Math.max(c.guardDepth, GUARD_HOME_STANDOFF) + 0.05);
+    rig.position.z = homeZ - ring.forwardSign * keepDepth;
 
     rig.mesh.position.copy(rig.position);
     const lookDir = enemy.position.clone().sub(rig.position);
-    if (lookDir.length() > 0.05) {
-        rig.mesh.rotation.y = Math.atan2(lookDir.x, lookDir.z);
-        rig.rotation.y = rig.mesh.rotation.y;
-    }
+    if (lookDir.length() > 0.05) turnToward(rig, lookDir, delta);   // 機頭平滑轉向，不會瞬間對準
     rig.rotors.forEach((rotorGroup, idx) => {
         const dir = (idx === 0 || idx === 3) ? 1 : -1;
         rotorGroup.rotation.y += dir * 40 * delta;
@@ -4067,6 +4279,22 @@ function checkAllCollisions() {
                 } else {
                     A.position.addScaledVector(normal, -overlap * 0.5);
                     B.position.addScaledVector(normal, overlap * 0.5);
+                    // 積極機衝撞命中：依衝撞速度把對方撞退，隨即回到盯防位置
+                    const charger = A.markMode === 'charge' ? A : B.markMode === 'charge' ? B : null;
+                    if (charger) {
+                        const hit = charger === A ? B : A;
+                        const n = charger === A ? normal : normal.clone().negate();   // 由積極機指向被撞的一方
+                        const knock = 0.9 + Math.max(0, charger.velocity.dot(n)) * 0.6;
+                        const outward = hit.velocity.dot(n);
+                        if (outward < knock) hit.velocity.addScaledVector(n, knock - outward);
+                        charger.velocity.multiplyScalar(0.2);
+                        charger.velocity.addScaledVector(n, -0.6);
+                        endCharge(charger);
+                        createExplosion(hit.position.clone(), 0xfacc15);
+                        playChimeSound();
+                        notify(hit, hit.role === 'attacker' ? '積極機主動出擊！前鋒機被撞開' : '積極機主動出擊！被撞開');
+                        continue;
+                    }
                     const relVel = B.velocity.clone().sub(A.velocity);
                     const sepSpeed = relVel.dot(normal);
                     if (sepSpeed < 0) {
