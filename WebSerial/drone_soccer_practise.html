@@ -2838,7 +2838,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             const ct = document.getElementById('camText');
             if (ct) ct.innerText = CAMERA_MODES_ZH[cameraMode];
             updateRoleUI();
-            if (drone.mesh) applyRoleCageColor(drone, practiceRole); // 前鋒機：藍色護籠＋藍尾燈；防守機：紅色護籠＋紅尾燈
+            if (drone.mesh) applyRoleCageColor(drone, practiceRole); // 前鋒機：藍色護籠＋紅尾燈（對手顏色）；防守機：紅色護籠＋紅尾燈
             if (notify) showSystemNotification(isDefenderRole() ? '切換為防守機練習：站在網後 1 公尺，視野 74°' : '切換為前鋒機練習：貼網站立，視野可用 [ ] 調整');
         }
         window.addEventListener('keydown', (e) => {
@@ -3230,11 +3230,10 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
 
 
         // ---- 球機護籠／尾燈配色 ----
-        // 預設（前鋒機）：藍色護籠＋高光藍色尾燈；防守機：紅色護籠＋高光紅色尾燈
-        // 藍光在暗場中視覺亮度偏低，藍色尾燈的光暈與點光源額外加強 2.2 倍，確保「超亮」
+        // 預設（前鋒機，藍隊）：藍色護籠＋紅色尾燈（前鋒機用對手顏色作識別）；防守機（紅隊）：紅色護籠＋紅色尾燈
         const ROLE_CAGE_COLORS = { attack: 0x3b82f6, defense: 0xef4444 };
-        const ROLE_TAIL_COLORS = { attack: 0x1e90ff, defense: 0xff1a1a };
-        const ROLE_TAIL_BOOST = { attack: 2.2, defense: 1.0 };
+        const ROLE_TAIL_COLORS = { attack: 0xff1a1a, defense: 0xff1a1a };   // 尾燈：防守機用本隊顏色、前鋒機用對手顏色（前鋒機藍籠→紅燈、防守機紅籠→紅燈）
+        const ROLE_TAIL_BOOST = { attack: 1.0, defense: 1.0 };
         // 套用角色配色：role = 'attack'（藍）或 'defense'（紅）
         function applyRoleCageColor(droneObj, role) {
             const r = role === 'defense' ? 'defense' : 'attack';
@@ -3346,7 +3345,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             droneGroup.add(tailGroup);
             drone.tailBeaconMat = tailBeaconMat;
             drone.tailBeaconLight = tailBeaconLight;
-            applyRoleCageColor(drone, practiceRole); // 預設藍色護籠＋高光藍色尾燈；防守機練習用紅色
+            applyRoleCageColor(drone, practiceRole); // 預設藍色護籠＋紅色尾燈（前鋒機用對手顏色）；防守機練習用紅色
 
             // 底部雷射測距定高光束 (置於球體底部)
             const glowY = -DRONE_CAGE_RADIUS * 0.9;

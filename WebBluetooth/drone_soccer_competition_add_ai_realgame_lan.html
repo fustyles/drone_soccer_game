@@ -2218,16 +2218,16 @@ function buildInflatableCage() {
 }
 
 
-function applyTeamColor(droneObj, colorHex) {
+function applyTeamColor(droneObj, colorHex, isStriker = false) {
     droneObj.teamColor = colorHex;
     if (droneObj.canopyRef) { droneObj.canopyRef.material.color.setHex(colorHex); droneObj.canopyRef.material.emissive.setHex(colorHex); }
     if (droneObj.glowRef) droneObj.glowRef.material.color.setHex(colorHex);
     if (droneObj.cageMatRef) { droneObj.cageMatRef.color.setHex(colorHex); droneObj.cageMatRef.emissive.setHex(colorHex); }
-    // 尾燈：紅隊紅色、藍隊超亮藍色（每台無人機都有）
-    const isRedTeam = (colorHex === TEAM_COLORS.red);
+    // 尾燈：防守機用本隊顏色；前鋒機用對手顏色作識別（藍隊前鋒機紅燈、紅隊前鋒機藍燈）
+    const tailRed = (colorHex === TEAM_COLORS.red) !== isStriker;
     setTailBeaconColor(droneObj.tailBeaconMat, droneObj.tailBeaconLight,
-        isRedTeam ? TAIL_BEACON_COLORS.red : TAIL_BEACON_COLORS.blue,
-        isRedTeam ? TAIL_BEACON_BOOST.red : TAIL_BEACON_BOOST.blue);
+        tailRed ? TAIL_BEACON_COLORS.red : TAIL_BEACON_COLORS.blue,
+        tailRed ? TAIL_BEACON_BOOST.red : TAIL_BEACON_BOOST.blue);
 }
 
 // ---------------- 建造前鋒機（高細節機體） ----------------
@@ -2396,7 +2396,7 @@ function buildDefenderDrone(rig) {
     group.add(cageGroup);
     rig.cageMatRef = cageMat;
 
-    // 規則：每台無人機都有尾燈（依隊伍顏色：紅隊紅燈、藍隊藍燈）；前鋒機不另加標記，比賽中由操控手自行辨認自己的無人機
+    // 規則：每台無人機都有尾燈（防守機用本隊顏色、前鋒機用對手顏色作識別）；前鋒機不另加標記，比賽中由操控手自行辨認自己的無人機
     {
         const { group: tailGroup, beaconMat: tailBeaconMat, beaconLight: tailBeaconLight } = createTailBeacon();
         tailGroup.position.set(0, 0, -0.045);
@@ -2681,7 +2681,7 @@ function setupMatch() {
     const bAtk = findRig('b-atk'), bDef1 = findRig('b-def1'), bDef2 = findRig('b-def2');
 
     // 紅隊前鋒機（AI）：目標為藍方球門，起始站位在己方（紅方）起飛區（底線中央），保留完整助跑距離
-    applyTeamColor(rAtk, TEAM_COLORS.red);
+    applyTeamColor(rAtk, TEAM_COLORS.red, true);
     rAtk.targetRing = blueRing;
     rAtk.homePosition.set((Math.random() - 0.5) * 0.6, 0.10, -TAKEOFF_START_Z); // 起飛區寬 1m，左右隨機 ±0.3m
     rAtk.position.copy(rAtk.homePosition);
@@ -2714,7 +2714,7 @@ function setupMatch() {
     rDef2.reactionTimer = 0;
     rDef2.aiAimTarget.copy(rDef2.position);
 
-    applyTeamColor(bAtk, TEAM_COLORS.blue);
+    applyTeamColor(bAtk, TEAM_COLORS.blue, true);
     bAtk.position.set(0, 0.1, TAKEOFF_START_Z); // 藍隊前鋒放在己方（藍方）起飛區
     bAtk.targetAltitude = 0.1; bAtk.rotation.y = Math.PI;
 

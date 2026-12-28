@@ -4268,7 +4268,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
         }
 
         // 依隊伍顏色重新為無人機艙蓋 / 護籠 / 底部光球上色（玩家與守門機共用）
-        function applyTeamColor(droneObj, colorHex) {
+        function applyTeamColor(droneObj, colorHex, isStriker = false) {
             droneObj.teamColor = colorHex;
             if (droneObj.canopyRef) {
                 droneObj.canopyRef.material.color.setHex(colorHex);
@@ -4282,10 +4282,11 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
                 droneObj.cageMatRef.emissive.setHex(colorHex);
             }
             // 依隊伍顏色切換機尾燈：紅隊護籠配紅色尾燈、藍隊護籠配超亮藍色尾燈
-            const isRedTeam = (colorHex === TEAM_COLORS.red);
+            // 尾燈：防守機用本隊顏色；前鋒機用對手顏色作識別（藍隊前鋒機紅燈、紅隊前鋒機藍燈）
+            const tailRed = (colorHex === TEAM_COLORS.red) !== isStriker;
             setTailBeaconColor(droneObj.tailBeaconMat, droneObj.tailBeaconLight,
-                isRedTeam ? TAIL_BEACON_COLORS.red : TAIL_BEACON_COLORS.blue,
-                isRedTeam ? TAIL_BEACON_BOOST.red : TAIL_BEACON_BOOST.blue);
+                tailRed ? TAIL_BEACON_COLORS.red : TAIL_BEACON_COLORS.blue,
+                tailRed ? TAIL_BEACON_BOOST.red : TAIL_BEACON_BOOST.blue);
         }
 
         // 建造電腦控制的守門無人機（外型較樸素以利辨識，鎮守對手球門）；傳入對應的 aiState 讓每台守門機各自持有自己的網格參照
@@ -4351,7 +4352,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             group.add(cageGroup);
             aiState.cageMatRef = cageMat;
 
-            // 規則：每台無人機都有尾燈（依隊伍顏色：紅隊紅燈、藍隊藍燈）；前鋒機不另加標記，比賽中由操控手自行辨認自己的無人機
+            // 規則：每台無人機都有尾燈（防守機用本隊顏色、前鋒機用對手顏色作識別）；前鋒機不另加標記，比賽中由操控手自行辨認自己的無人機
             {
                 const { group: tailGroup, beaconMat: tailBeaconMat, beaconLight: tailBeaconLight } = createTailBeacon();
                 tailGroup.position.set(0, 0, -0.045); // 緊貼中控主機機身背面
@@ -4613,7 +4614,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             const oppTeam = getOpponentTeam(team);
             const guardRing = getOpponentGoalRing();
 
-            applyTeamColor(drone, TEAM_COLORS[team]);
+            applyTeamColor(drone, TEAM_COLORS[team], true);
 
             // 玩家機頭預設面向對手球門：紅隊面向 +Z（藍方球門），藍隊面向 -Z（紅方球門）
             drone.rotation.y = (team === 'red') ? 0 : Math.PI;

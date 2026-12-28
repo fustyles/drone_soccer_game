@@ -2721,7 +2721,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
         // 7. 對戰隊伍系統：玩家隊伍 / 對手隊伍 / 電腦守門機
         let playerTeam = 'red';           // 'red' 或 'blue'，可於開場畫面選擇
         const TEAM_COLORS = { red: 0xef4444, blue: 0x3b82f6 };
-        // 護籠／尾燈依隊伍顏色：紅隊紅色、藍隊藍色（玩家、AI 隊友與 AI 前鋒機都有尾燈）
+        // 護籠依隊伍顏色；尾燈：防守機用本隊顏色、前鋒機用對手顏色作識別（玩家、AI 隊友與 AI 前鋒機都有尾燈）
         // 藍光在暗場中視覺亮度偏低，藍隊尾燈的光暈與點光源額外加強 2.2 倍，確保「超亮」
         const TAIL_BEACON_COLORS = { red: 0xff1a1a, blue: 0x1e90ff };
         const TAIL_BEACON_BOOST = { red: 1.0, blue: 2.2 };
@@ -4839,7 +4839,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
         }
 
         // 依隊伍顏色重新為無人機艙蓋 / 護籠 / 底部光球上色（玩家與守門機共用）
-        function applyTeamColor(droneObj, colorHex) {
+        function applyTeamColor(droneObj, colorHex, isStriker = false) {
             droneObj.teamColor = colorHex;
             if (droneObj.canopyRef) {
                 droneObj.canopyRef.material.color.setHex(colorHex);
@@ -4848,15 +4848,16 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             if (droneObj.glowRef) {
                 droneObj.glowRef.material.color.setHex(colorHex);
             }
-            // 護籠與尾燈依隊伍上色：紅隊紅色、藍隊藍色
+            // 護籠依隊伍上色；尾燈：防守機用本隊顏色、前鋒機用對手顏色
             if (droneObj.cageMatRef) {
                 droneObj.cageMatRef.color.setHex(colorHex);
                 droneObj.cageMatRef.emissive.setHex(colorHex);
             }
-            const isRedTeam = (colorHex === TEAM_COLORS.red);
+            // 尾燈：防守機用本隊顏色；前鋒機用對手顏色作識別（藍隊前鋒機紅燈、紅隊前鋒機藍燈）
+            const tailRed = (colorHex === TEAM_COLORS.red) !== isStriker;
             setTailBeaconColor(droneObj.tailBeaconMat, droneObj.tailBeaconLight,
-                isRedTeam ? TAIL_BEACON_COLORS.red : TAIL_BEACON_COLORS.blue,
-                isRedTeam ? TAIL_BEACON_BOOST.red : TAIL_BEACON_BOOST.blue);
+                tailRed ? TAIL_BEACON_COLORS.red : TAIL_BEACON_COLORS.blue,
+                tailRed ? TAIL_BEACON_BOOST.red : TAIL_BEACON_BOOST.blue);
         }
 
         // 建造電腦控制的守門無人機（外型較樸素以利辨識，鎮守對手球門）；傳入對應的 aiState 讓每台守門機各自持有自己的網格參照
@@ -5232,7 +5233,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             // AI 前鋒機：敵隊，目標鎖定玩家的己方球門，重新配置隊伍顏色並貼地待命於對側，等玩家按 T 才會一起升空來襲
             attacker.team = oppTeam;
             attacker.targetRing = ownGoal;
-            applyTeamColor(attacker, TEAM_COLORS[oppTeam]);
+            applyTeamColor(attacker, TEAM_COLORS[oppTeam], true);
             resetAttacker();
 
             updateTeamHUD();

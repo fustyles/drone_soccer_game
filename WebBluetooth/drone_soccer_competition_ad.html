@@ -2461,16 +2461,16 @@ function buildInflatableCage() {
 }
 
 
-function applyTeamColor(droneObj, colorHex) {
+function applyTeamColor(droneObj, colorHex, isStriker = false) {
     droneObj.teamColor = colorHex;
     if (droneObj.canopyRef) { droneObj.canopyRef.material.color.setHex(colorHex); droneObj.canopyRef.material.emissive.setHex(colorHex); }
     if (droneObj.glowRef) droneObj.glowRef.material.color.setHex(colorHex);
     if (droneObj.cageMatRef) { droneObj.cageMatRef.color.setHex(colorHex); droneObj.cageMatRef.emissive.setHex(colorHex); }
-    // 尾燈：紅隊紅色、藍隊超亮藍色（每台無人機都有）
-    const isRedTeam = (colorHex === TEAM_COLORS.red);
+    // 尾燈：防守機用本隊顏色；前鋒機用對手顏色作識別（藍隊前鋒機紅燈、紅隊前鋒機藍燈）
+    const tailRed = (colorHex === TEAM_COLORS.red) !== isStriker;
     setTailBeaconColor(droneObj.tailBeaconMat, droneObj.tailBeaconLight,
-        isRedTeam ? TAIL_BEACON_COLORS.red : TAIL_BEACON_COLORS.blue,
-        isRedTeam ? TAIL_BEACON_BOOST.red : TAIL_BEACON_BOOST.blue);
+        tailRed ? TAIL_BEACON_COLORS.red : TAIL_BEACON_COLORS.blue,
+        tailRed ? TAIL_BEACON_BOOST.red : TAIL_BEACON_BOOST.blue);
 }
 // ---------------- 建造 P1 前鋒機（高細節玩家機體）----------------
 function buildPlayerDrone(rig) {
@@ -2638,7 +2638,7 @@ function buildDefenderDrone(rig) {
     group.add(cageGroup);
     rig.cageMatRef = cageMat;
 
-    // 規則：每台無人機都有尾燈（依隊伍顏色：紅隊紅燈、藍隊藍燈）；不另加標記，比賽中由操控手自行辨認自己的無人機
+    // 規則：每台無人機都有尾燈（防守機用本隊顏色、前鋒機用對手顏色作識別）；不另加標記，比賽中由操控手自行辨認自己的無人機
     {
         const { group: tailGroup, beaconMat: tailBeaconMat, beaconLight: tailBeaconLight } = createTailBeacon();
         tailGroup.position.set(0, 0, -0.045); // 緊貼中控主機機身背面
@@ -2898,7 +2898,7 @@ function goalDisplayInfo(ring) {
 
 // 固定雙方隊伍配置與初始站位（前鋒機永遠紅隊、從紅方起飛區出發，防守機永遠藍隊鎮守藍方球門）
 function setupMatch() {
-    applyTeamColor(P1, TEAM_COLORS[ATTACK_TEAM]);
+    applyTeamColor(P1, TEAM_COLORS[ATTACK_TEAM], true);
     P1.position.set(0, 0.1, -TAKEOFF_START_Z); // 前鋒機放在己方（紅方）起飛區
     P1.targetAltitude = 0.1;
     P1.rotation.y = 0; // 面向 +Z（藍方球門）
