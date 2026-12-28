@@ -68,7 +68,7 @@ const LAN = (function () {
         ws.onclose = () => {
             if (st.ws !== ws) return;
             st.connected = false;
-            setStatus(st.everConnected ? '與伺服器斷線，2 秒後自動重新連線…' : '連不上伺服器：請確認主機已執行 start_lan_server.bat、位址正確、防火牆已允許', true);
+            setStatus(st.everConnected ? '與伺服器斷線，2 秒後自動重新連線…' : '連不上伺服器：請確認手機 App 或主機的 start_lan_server.bat 已啟動、位址正確、防火牆已允許', true);
             if (st.fatal) { setStatus(st.fatal, true); return; }
             if (isClient()) showWait(st.everConnected ? '與伺服器斷線，正在重新連線…' : null);
             setTimeout(() => { if (st.ws === ws) connect(); }, 2000);
@@ -117,7 +117,9 @@ const LAN = (function () {
         let saved = '';
         try { saved = localStorage.getItem('lanServer') || ''; } catch (e) { }
         const q = new URLSearchParams(location.search);
-        $('lanServer').value = q.get('server') || saved || 'ws://127.0.0.1:8790';
+        // 從手機 App（或其他區網伺服器）以 http:// 開啟網頁時，伺服器就是提供網頁的那台：自動填入，不用手打
+        const fromServer = location.protocol === 'http:' && location.host ? 'ws://' + location.host : '';
+        $('lanServer').value = q.get('server') || fromServer || saved || 'ws://127.0.0.1:8790';
         let savedRoom = '';
         try { savedRoom = localStorage.getItem('lanRoom') || ''; } catch (e) { }
         $('lanRoom').value = q.get('room') || savedRoom || '1';

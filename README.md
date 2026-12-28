@@ -23,7 +23,7 @@
 
 各版本的注意事項：
 
-- **鍵盤／觸控版（Keyboard）**：任何新版瀏覽器都能玩（Chrome、Edge、Safari、Firefox）；虛擬搖桿的出現時機：用手機、平板（含 iPad）開啟時自動出現在畫面最底部左右兩角（左搖桿：上推上升、下拉下降、左右偏航旋轉；右搖桿：前後左右移動），同時隱藏底部的飛行數據面板，避免擋住球機；用電腦開啟時（含以滑鼠操作的觸控筆電）不顯示，改用鍵盤操控；虛擬搖桿可在遊戲中切換美國手／日本手：點兩個搖桿中間的「美國手」按鈕即可切換（日本手：左搖桿前後＋偏航、右搖桿升降＋左右），所有遊戲共用；多人同機對戰時，所有玩家共用同一個鍵盤，各用一組按鍵；區網連線版需要下載整個資料夾到電腦執行（見下方說明）
+- **鍵盤／觸控版（Keyboard）**：任何新版瀏覽器都能玩（Chrome、Edge、Safari、Firefox）；虛擬搖桿的出現時機：用手機、平板（含 iPad）開啟時自動出現在畫面最底部左右兩角（左搖桿：上推上升、下拉下降、左右偏航旋轉；右搖桿：前後左右移動），同時隱藏底部的飛行數據面板，避免擋住球機；用電腦開啟時（含以滑鼠操作的觸控筆電）不顯示，改用鍵盤操控；虛擬搖桿可在遊戲中切換美國手／日本手：點兩個搖桿中間的「美國手」按鈕即可切換（日本手：左搖桿前後＋偏航、右搖桿升降＋左右），所有遊戲共用；多人同機對戰時，所有玩家共用同一個鍵盤，各用一組按鍵；區網連線版可用手機 App 當伺服器直接開啟，或下載整個資料夾到電腦執行（見下方說明）
 - **USB 手把版（GamePad）**：建議使用 Chrome 或 Edge；瀏覽器最多同時讀 4 支手把；超過 4 位玩家時執行資料夾內「手把橋接／啟動手把橋接.bat」（需要 Python）；從網路開啟本頁時，瀏覽器可能詢問是否允許存取本機網路（手把橋接用），請按允許；手把 R1（RB）起飛、R2（RT）降落，按一下觸發一次，同時按視為沒按；美國手（預設：左搖桿升降＋偏航、右搖桿前後＋左右）／日本手（左搖桿前後＋偏航、右搖桿升降＋左右）在「搖桿設定」（校正）面板切換，所有遊戲共用
 - **藍牙控制板版（WebBluetooth）**：需使用 Chrome 或 Edge（電腦或 Android）；iPhone／iPad 不支援 Web Bluetooth；控制板經藍牙 UART（BLE 透傳，例如 ESP32 的 Nordic UART 服務、HM-10／JDY 模組的 FFE0／FFE1）送出「左X,左Y,右X,右Y」（0～255）；每筆可用換行結尾，也可以一次通知送一筆不加換行；可再加送按鍵「,R1,R2,L1,L2」（只認 1 為按下，可不送）：R1 起飛、R2 降落、L1 教練接管，L2 目前沒有用到；只支援 BLE 低功耗藍牙，HC-05／HC-06 這類傳統藍牙模組無法使用；進入遊戲後點「手把」→「連接控制板」選擇裝置；PS2 手把需開啟 ANALOG 類比模式（紅燈亮）；美國手／日本手在「搖桿設定」面板切換：切成日本手時，收到的「左X,左Y,右X,右Y」自動對調成「左X,右Y,右X,左Y」，控制板程式不用改
 - **序列埠控制板版（WebSerial）**：需使用電腦版 Chrome 或 Edge；控制板每行送出「左X,左Y,右X,右Y」（0～255），傳輸速率 115200；可再加送按鍵「,R1,R2,L1,L2」（只認 1 為按下，可不送）：R1 起飛、R2 降落、L1 教練接管，L2 目前沒有用到；PS2 手把需開啟 ANALOG 類比模式（紅燈亮）；美國手／日本手在「搖桿設定」面板切換：切成日本手時，收到的「左X,左Y,右X,右Y」自動對調成「左X,右Y,右X,左Y」，控制板程式不用改
@@ -93,8 +93,9 @@
 | 連線：3v3 六人對戰 | 紅藍兩隊 6 位玩家各用一台裝置對戰。 | 6 人、連線 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_addadd_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_addadd_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_addadd_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_addadd_lan.html) |
 | 連線：FAI 賽制六人對戰 | FAI 正式賽流程，6 位玩家連線對戰。 | 6 人、FAI、連線 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_addadd_realgame_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_addadd_realgame_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_addadd_realgame_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_addadd_realgame_lan.html) |
 
-- 區網連線版不能直接從網路開啟（瀏覽器會擋下網頁連到區網內的電腦），請下載整個資料夾到每台電腦，在本機開啟網頁
-- 主機電腦執行該資料夾內的 start_lan_server.bat（需要 Python 3），其他電腦輸入主機畫面上顯示的位址
+- 最簡單：Android 手機開熱點並開啟「無人機足球主機」App，手機就是伺服器；大家連上熱點後打開 App 上的網址（或掃 QR Code）就能玩，伺服器位址自動填好，不用另外準備電腦（序列埠／藍牙控制板版仍需在電腦開本機檔案）
+- 也可以用電腦當伺服器：下載整個資料夾到每台電腦，在本機開啟網頁；伺服器電腦執行該資料夾內的 start_lan_server.bat（需要 Python 3），其他電腦輸入畫面上顯示的位址
+- 區網連線版不能直接從本網站開啟（瀏覽器會擋下網頁連到區網內的電腦）
 - 手把、藍牙控制板、序列埠控制板三種版本可混在同一場；鍵盤版只能和鍵盤版同一場
 - 同一個區網可同時進行多場比賽，每場用不同的「場地名稱」
 - 詳細步驟請看資料夾內的「連線版使用說明.txt」
@@ -254,6 +255,8 @@ WebBluetooth/    藍牙控制板版
 WebSerial/       序列埠控制板版
 PS2/             PS2 手把控制板範例程式（藍牙 ESP32；序列埠 ESP32、Arduino UNO）、接線對照表與 Claude 改寫遊戲提示詞
   └ lib/three/   每個版本資料夾各一份 three.js r128
+android/         區網主機 Android App（手機開熱點當連線伺服器；建置與使用見 android/App使用說明.md）
+.github/         GitHub 自動建置 Android App（APK）的設定
 tools/           維護用程式（共用程式同步、圖示、樣式、連線版與本頁產生器）
 維護說明.md       開發與維護說明
 ```
