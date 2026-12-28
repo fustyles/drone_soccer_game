@@ -223,6 +223,24 @@ h2.pick { text-align:center; font-size:15px; font-weight:600; color:var(--muted)
 .pick-card b { display:block; font-size:17px; margin-top:6px; }
 .pick-card span { font-size:13px; color:var(--muted); }
 .pick-card.lan .ico { color:var(--violet); } .pick-card.lan:hover { border-color:var(--violet); box-shadow:0 8px 30px rgba(167,139,250,.15); }
+.to-all { font-size:13px; color:var(--cyan); text-decoration:none; white-space:nowrap; }
+.to-all:hover { text-decoration:underline; }
+.all { margin-top:46px; }
+.all h2 { font-size:22px; margin:0 0 6px; border-bottom:1px solid var(--line); padding-bottom:10px; }
+.all .lead { color:var(--muted); margin:8px 0 14px; }
+.tbl-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:12px; background:rgba(15,23,42,.6); }
+.all table { width:100%; border-collapse:collapse; font-size:14px; min-width:640px; }
+.all th, .all td { padding:8px 12px; border-bottom:1px solid var(--line); text-align:center; }
+.all thead th { position:sticky; top:0; background:#0b1324; color:var(--text); font-weight:700; white-space:nowrap; }
+.all thead th:first-child, .all td.gname { text-align:left; }
+.all td.gname { color:var(--text); font-weight:600; white-space:nowrap; }
+.all td.ppl { color:var(--muted); white-space:nowrap; }
+.all tr.grp th { text-align:left; background:rgba(52,211,153,.08); color:var(--accent); font-size:13px; letter-spacing:.04em; }
+.all tr.grp th span { margin-left:10px; color:var(--dim); font-weight:400; letter-spacing:0; }
+.all tbody tr:not(.grp):hover { background:rgba(34,211,238,.06); }
+.all td a { display:inline-block; padding:3px 12px; border-radius:999px; border:1px solid rgba(34,211,238,.4); color:var(--cyan); text-decoration:none; font-size:13px; }
+.all td a:hover { background:rgba(34,211,238,.15); border-color:var(--cyan); }
+.all td.na { color:var(--dim); }
 .guide { margin:22px 0 0; padding:14px 18px; border-radius:12px; border:1px dashed #334155; color:var(--muted); font-size:14px; }
 .guide b { color:var(--text); }
 section.folder { margin-top:56px; scroll-margin-top:16px; }
@@ -342,6 +360,25 @@ def section(folder):
     return '\n'.join(out)
 
 
+# 所有遊戲總表：每列一個遊戲、每欄一種操控版本，點選後另開新分頁
+SHORT_FOLDER = {'Keyboard': '鍵盤／觸控', 'GamePad': 'USB 手把', 'WebBluetooth': '藍牙控制板', 'WebSerial': '序列埠控制板'}
+def all_table():
+    head = ''.join(f'<th>{esc(SHORT_FOLDER.get(k, t))}</th>' for k, t, *_ in FOLDERS)
+    rows = []
+    for gid, gname, gdesc in GROUPS:
+        games = [g for g in GAMES if g[5] == gid]
+        if not games: continue
+        rows.append(f'<tr class="grp"><th colspan="{2 + len(FOLDERS)}">{esc(gname)}<span>{esc(gdesc)}</span></th></tr>')
+        for fn, name, desc, people, tags, _ in games:
+            cells = ''.join(
+                (f'<td><a href="{k}/{fn}" target="_blank" rel="noopener" title="{esc(name)}（{esc(SHORT_FOLDER.get(k, k))}）：在新分頁開啟">開啟</a></td>'
+                 if exists(k, fn) else '<td class="na">—</td>') for k, *_ in FOLDERS)
+            rows.append(f'<tr><td class="gname" title="{esc(desc)}">{esc(name)}</td><td class="ppl">{esc(people)}</td>{cells}</tr>')
+    return (f'<section class="all" id="all-games"><h2>所有遊戲總表</h2>'
+            f'<p class="lead">每個遊戲都有四種操控版本，點「開啟」會在新分頁開始遊戲。區網連線對戰需要先在電腦上架設主機，請看上方「區網連線對戰」的說明。</p>'
+            f'<div class="tbl-wrap"><table><thead><tr><th>遊戲</th><th>人數</th>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div></section>')
+
+
 def build_index():
     picks = ''.join(
         f'<a class="pick-card" href="#{k}">{icon(k)}<b>{esc(t)}</b><span>{esc(lead)}</span></a>' for k, t, lead, _, _ in FOLDERS)
@@ -370,12 +407,14 @@ def build_index():
   <div class="by">作者：{esc(AUTHOR)}　·　<a href="{SITE}">{SITE.replace("https://", "")}</a>　·　共 {count} 個遊戲網頁</div>
 </header>
 
-<h2 class="pick">第一步：選擇你的操控方式</h2>
+<h2 class="pick">第一步：選擇你的操控方式　<a class="to-all" href="#all-games">或直接看所有遊戲總表 ↓</a></h2>
 <nav class="picker">{picks}</nav>
 
 <div class="guide"><b>怎麼挑遊戲？</b>　第一次玩先從「入門練習」開始熟悉操控 → 再到「單人挑戰 AI」 → 和朋友一起玩選「多人同機對戰」或「區網連線對戰」 → 想體驗正式比賽選「FAI 正式賽制」。卡片上的標籤標示玩家人數與玩法。每個遊戲都能在地面切換有刷／無刷馬達與 3 段速度檔位（B／G 鍵；鍵盤多人版為 Shift+B／Shift+G），預設有刷、低速。</div>
 
 {chr(10).join(section(f) for f in FOLDERS)}
+
+{all_table()}
 
 <footer>無人機足球 模擬遊戲　·　作者：{esc(AUTHOR)}　·　<a href="{SITE}">{SITE}</a><br>3D 引擎：three.js（MIT 授權）</footer>
 </div>
@@ -455,6 +494,10 @@ def build_readme(count):
           '- USB 手把版：手把十字鍵，比賽中也能邊飛邊調整；多人遊戲中各玩家用自己手把的十字鍵',
           '- 每個畫面鏡頭按鈕旁的「站位」按鈕：按住箭頭移動、「回中」回到預設（多人共用鍵盤、手機平板用）',
           '- 站位只影響自己的畫面（區網連線也不傳給主機），並記在瀏覽器裡，下次開啟沿用', '',
+          '### 機尾燈識別', '',
+          '每台無人機的護籠顏色代表隊伍，機尾燈則用來分辨前鋒機與防守機：', '',
+          '- 防守機：尾燈與本隊同色（紅隊紅燈、藍隊藍燈）',
+          '- 前鋒機：尾燈用對手顏色（紅隊前鋒機亮藍燈、藍隊前鋒機亮紅燈），一眼就能找到場上的進攻機', '',
           '鍵盤多人同機版每位玩家使用不同的一組按鍵（開始畫面有完整按鍵表），馬達與檔位改用 Shift+B／Shift+G，全隊共用同一設定；'
           '區網連線版每位玩家都用上表的按鍵，馬達與檔位由主機設定。平板、手機會顯示虛擬搖桿。', '',
           '## 資料夾結構', '', '```',
