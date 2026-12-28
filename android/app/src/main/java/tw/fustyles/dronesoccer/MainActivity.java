@@ -143,6 +143,12 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** 加密連線（實驗）開關：回傳空字串表示成功，否則為錯誤訊息（產生憑證約需 1～2 秒） */
+        @JavascriptInterface
+        public String setTls(boolean on) {
+            return ServerService.setTls(MainActivity.this, on);
+        }
+
         @JavascriptInterface
         public void quit() {
             runOnUiThread(() -> {

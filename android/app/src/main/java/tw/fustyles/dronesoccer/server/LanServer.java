@@ -50,6 +50,7 @@ import java.util.regex.Pattern;
  */
 public final class LanServer {
     public static final int DEFAULT_PORT = 8790;
+    public static final int DEFAULT_TLS_PORT = 8791;   // 加密連線（實驗）：https:// 與 wss://
     private static final String GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     private static final Pattern ROLE_RE = Pattern.compile("^[a-z0-9-]{1,24}$");
     private static final Pattern ROOM_RE = Pattern.compile("^[^\\x00-\\x1f<>&\"']{1,20}$");
@@ -62,6 +63,9 @@ public final class LanServer {
     private final FileSource files;
     private ServerSocket serverSocket;
     private volatile boolean running;
+    private volatile ServerSocket tlsSocket;   // 加密連線（實驗）的監聽埠；未開啟時為 null
+    private volatile int tlsPort;
+    private volatile String tlsFingerprint = "", tlsError = "";
     private final long startedAt = System.currentTimeMillis();
 
     private final Map<String, Room> rooms = new LinkedHashMap<>();   // 遊戲 + "\n" + 場地名稱 → Room（以 this 同步）
@@ -87,15 +91,55 @@ public final class LanServer {
         serverSocket = ss;
         running = true;
         Thread t = new Thread(new Runnable() {
-            @Override public void run() { acceptLoop(); }
+            @Override public void run() { acceptLoop(ss); }
         }, "lan-accept");
         t.setDaemon(true);
         t.start();
         log("伺服器已啟動，埠號 " + port);
     }
 
+    /**
+     * 開啟加密連線（實驗）：另一個埠號提供 https:// 網頁與 wss:// 連線，其餘功能完全相同。
+     * 憑證由 CertUtil 自簽產生，瀏覽器第一次連線會警告，按「繼續前往」即可。
+     */
+    public synchronized void startTls(javax.net.ssl.SSLContext ctx, int port, String fingerprint) throws IOException {
+        stopTls();
+        final ServerSocket ss = ctx.getServerSocketFactory().createServerSocket();
+        try {
+            ss.setReuseAddress(true);
+            ss.bind(new InetSocketAddress(port));
+        } catch (IOException e) {
+            try { ss.close(); } catch (IOException ignored) { }
+            tlsError = "無法開啟加密連線埠號 " + port + "：" + e.getMessage();
+            throw e;
+        }
+        tlsSocket = ss;
+        tlsPort = port;
+        tlsFingerprint = fingerprint == null ? "" : fingerprint;
+        tlsError = "";
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() { acceptLoop(ss); }
+        }, "lan-accept-tls");
+        t.setDaemon(true);
+        t.start();
+        log("加密連線（實驗）已開啟，埠號 " + port);
+    }
+
+    public synchronized void stopTls() {
+        ServerSocket ss = tlsSocket;
+        tlsSocket = null;
+        if (ss != null) {
+            try { ss.close(); } catch (IOException ignored) { }
+            log("加密連線（實驗）已關閉");
+        }
+    }
+
+    public boolean isTlsOn() { return tlsSocket != null; }
+    public void setTlsError(String msg) { tlsError = msg == null ? "" : msg; }
+
     public void stop() {
         running = false;
+        stopTls();
         try { if (serverSocket != null) serverSocket.close(); } catch (IOException ignored) { }
         List<Conn> copy;
         synchronized (conns) { copy = new ArrayList<>(conns); }
@@ -103,13 +147,13 @@ public final class LanServer {
         log("伺服器已停止");
     }
 
-    private void acceptLoop() {
-        while (running) {
+    private void acceptLoop(ServerSocket listener) {
+        while (running && !listener.isClosed()) {
             final Socket s;
             try {
-                s = serverSocket.accept();
+                s = listener.accept();
             } catch (IOException e) {
-                if (running) log("接受連線失敗：" + e.getMessage());
+                if (running && !listener.isClosed()) log("接受連線失敗：" + e.getMessage());
                 continue;
             }
             Thread t = new Thread(new Runnable() {
@@ -632,6 +676,7 @@ public final class LanServer {
         List<Object> lg;
         synchronized (logLines) { lg = new ArrayList<Object>(logLines); }
         return Json.stringify(Json.obj("port", port, "running", running, "uptime", (System.currentTimeMillis() - startedAt) / 1000.0,
+                "tls", Json.obj("on", isTlsOn(), "port", isTlsOn() ? tlsPort : DEFAULT_TLS_PORT, "fingerprint", tlsFingerprint, "error", tlsError),
                 "ips", lanAddresses(), "rooms", rs, "log", lg));
     }
 

@@ -44,6 +44,10 @@
     .tag.host { border-color: rgba(250, 204, 21, .5); color: #fde047; }
     details summary { cursor: pointer; color: #94a3b8; font-size: 13px; }
     #log { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: #94a3b8; white-space: pre-wrap; max-height: 240px; overflow: auto; margin-top: 6px; }
+    .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .switch input { width: 46px; height: 26px; accent-color: #22c55e; flex: none; }
+    .tag.exp { border-color: rgba(251, 146, 60, .6); color: #fdba74; }
+    .modes { display: flex; gap: 6px; justify-content: center; margin-bottom: 10px; }
     .foot { text-align: center; color: #64748b; font-size: 12px; margin-top: 18px; }
     .foot a { color: #64748b; }
 </style>
@@ -64,6 +68,10 @@
         </div>
         <div id="ipArea" style="display:none">
             <div id="ipChips" class="chips"></div>
+            <div id="modeChips" class="modes" style="display:none">
+                <button class="chip" data-mode="http">一般連線（http）</button>
+                <button class="chip" data-mode="https">加密連線（https，實驗）</button>
+            </div>
             <div class="qrbox">
                 <div id="qr"></div>
                 <div class="url" id="url"></div>
@@ -81,11 +89,29 @@
         <ol>
             <li><b>鍵盤／觸控版</b>：玩家打開上面的網址 → 遊戲選單 → 「鍵盤／觸控」的連線版 → 選自己的位置。伺服器位址會自動填好。</li>
             <li><b>USB 手把版</b>：同上，選「USB 手把」的連線版。若瀏覽器讀不到手把，改用下面控制板版的方式（在電腦開本機檔案）。</li>
-            <li><b>序列埠／藍牙控制板版</b>：瀏覽器規定控制板只能在本機檔案或 https 網頁使用，請在玩家電腦開啟下載的資料夾裡的連線版網頁，伺服器位址填：<br><span class="ws" id="wsAddr">ws://…</span></li>
+            <li><b>序列埠／藍牙控制板版</b>：瀏覽器規定控制板只能在本機檔案或 https 網頁使用，請在玩家電腦開啟下載的資料夾裡的連線版網頁，伺服器位址填：<br><span class="ws" id="wsAddr">ws://…</span><div id="tlsBoardHint" class="muted" style="display:none;margin-top:4px">加密連線（實驗）：可以先試著直接用上面的 https 網址開啟控制板版，看控制板能不能連線。</div></li>
             <li><b>主機（觀戰兼跑比賽）</b>：用一台筆電或平板打開同一個網址，選「主機」；也可以按下面的按鈕，直接用這支手機當主機（較耗電、較燙）。</li>
         </ol>
         <div style="margin-top:12px"><button id="menuBtn" class="big">在這支手機開啟遊戲選單</button></div>
         <div class="muted" style="margin-top:6px">在遊戲中按手機的「返回」可回到這個畫面。</div>
+    </div>
+
+    <div class="card">
+        <div class="switch">
+            <h2 style="margin:0">加密連線 <span class="tag exp">實驗</span></h2>
+            <input type="checkbox" id="tlsToggle">
+        </div>
+        <div class="muted" style="margin-top:6px">另外開一個加密網址（https:// 與 wss://，埠號 <span id="tlsPortText">8791</span>）。目的：測試序列埠／藍牙控制板版能不能直接用網址開啟，不必下載資料夾。原本的一般網址照常可用。</div>
+        <div id="tlsInfo" style="display:none;margin-top:8px">
+            <ol class="muted">
+                <li>每台裝置第一次打開加密網址時，瀏覽器會警告「你的連線不是私人連線」，這是因為憑證是這支手機自己簽的。</li>
+                <li>按「進階」→「繼續前往」（Safari：「顯示詳細資訊」→「瀏覽此網站」）即可使用。</li>
+                <li>熱點網址改變、或瀏覽器忘記時，需要再按一次。</li>
+                <li>序列埠／藍牙版開啟後若按「連線」沒反應，表示這個瀏覽器不允許，請改用本機檔案。測試結果請回報。</li>
+            </ol>
+            <div class="muted" style="margin-top:6px">這支手機的憑證指紋：<span class="ws" id="tlsFp"></span>（瀏覽器的憑證詳細資訊裡應看到相同開頭）</div>
+        </div>
+        <div id="tlsErr" class="warn" style="display:none;margin-top:8px"></div>
     </div>
 
     <div class="card">
@@ -111,9 +137,12 @@
     const app = window.DroneApp || null;   // Android App 提供的功能（分享、關閉）；在一般瀏覽器開啟時沒有
     const KIND = { hotspot: '熱點', usb: 'USB 網路分享', wifi: 'Wi-Fi', lan: '區網', bt: '藍牙網路分享' };
     let ips = [], picked = '', port = 8790, lastQr = '';
+    let tls = { on: false, port: 8791, fingerprint: '', error: '' }, mode = 'http', tlsBusy = false;
 
     function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-    function pageUrl(ip) { return `http://${ip}:${port}/`; }
+    const useTls = () => tls.on && mode === 'https';
+    function pageUrl(ip) { return useTls() ? `https://${ip}:${tls.port}/` : `http://${ip}:${port}/`; }
+    function wsUrl(ip) { return useTls() ? `wss://${ip}:${tls.port}` : `ws://${ip}:${port}`; }
 
     function drawQr(text) {
         if (text === lastQr) return;
@@ -128,14 +157,17 @@
         const has = ips.length > 0;
         $('noIp').style.display = has ? 'none' : 'block';
         $('ipArea').style.display = has ? 'block' : 'none';
-        if (!has) { $('wsAddr').textContent = `ws://（手機 IP）:${port}`; return; }
+        $('modeChips').style.display = tls.on ? 'flex' : 'none';
+        $('tlsBoardHint').style.display = useTls() ? 'block' : 'none';
+        $('modeChips').querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === (useTls() ? 'https' : 'http')));
+        if (!has) { $('wsAddr').textContent = useTls() ? `wss://（手機 IP）:${tls.port}` : `ws://（手機 IP）:${port}`; return; }
         if (!ips.some(a => a.ip === picked)) picked = ips[0].ip;
         $('ipChips').innerHTML = ips.length > 1 ? ips.map(a =>
             `<button class="chip${a.ip === picked ? ' on' : ''}" data-ip="${esc(a.ip)}">${esc(KIND[a.kind] || a.kind)}・${esc(a.ip)}</button>`).join('') : '';
         $('ipChips').querySelectorAll('[data-ip]').forEach(b => b.onclick = () => { picked = b.dataset.ip; renderIps(); });
         const url = pageUrl(picked);
         $('url').textContent = url;
-        $('wsAddr').textContent = `ws://${picked}:${port}`;
+        $('wsAddr').textContent = wsUrl(picked);
         drawQr(url);
     }
 
@@ -151,6 +183,10 @@
             const d = await r.json();
             port = d.port;
             ips = d.ips || [];
+            const wasOn = tls.on;
+            tls = d.tls || tls;
+            if (tls.on && !wasOn) mode = 'https';   // 剛開啟加密連線：先顯示加密網址
+            renderTls();
             $('dot').className = 'dot';
             $('statusText').textContent = `伺服器運作中（埠號 ${port}）`;
             renderIps();
@@ -163,6 +199,31 @@
             $('statusText').textContent = '連不到伺服器（App 可能已停止）';
         }
     }
+
+    function renderTls() {
+        if (!tlsBusy) $('tlsToggle').checked = !!tls.on;
+        $('tlsToggle').disabled = tlsBusy || !(app && app.setTls);
+        $('tlsPortText').textContent = tls.port;
+        $('tlsInfo').style.display = tls.on ? 'block' : 'none';
+        $('tlsFp').textContent = tls.fingerprint || '';
+        $('tlsErr').style.display = tls.error ? 'block' : 'none';
+        $('tlsErr').textContent = tls.error || '';
+    }
+    $('tlsToggle').onchange = () => {
+        if (!(app && app.setTls)) return;
+        const on = $('tlsToggle').checked;
+        tlsBusy = true; renderTls();
+        $('tlsErr').style.display = 'none';
+        setTimeout(() => {   // 讓畫面先更新（第一次開啟需要 1～2 秒產生憑證）
+            let err = '';
+            try { err = app.setTls(on) || ''; } catch (e) { err = String(e); }
+            tlsBusy = false;
+            if (err) { tls.error = err; }
+            mode = on ? 'https' : 'http';
+            refresh();
+        }, 50);
+    };
+    $('modeChips').querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; renderIps(); });
 
     if (app && app.share) { $('shareBtn').style.display = ''; $('shareBtn').onclick = () => app.share('無人機足球連線對戰：連上我的熱點後打開 ' + pageUrl(picked)); }
     $('copyBtn').onclick = async () => {
