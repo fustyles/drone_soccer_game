@@ -32,7 +32,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      # GitHub 的 ubuntu 主機已內建 Android SDK（ANDROID_HOME），不需要另外安裝；缺少的元件建置時會自動下載
+      - name: 檢查 Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms" || true
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - name: 建置 APK
         working-directory: android
