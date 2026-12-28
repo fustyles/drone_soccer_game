@@ -50,7 +50,7 @@ Blockly/
 
 ## FPV gate challenge (fpv.html)
 
-A standalone page for designing your own FPV gate course and flying it against the clock with the keyboard or a PS2 controller. Open it with the "🏁 FPV challenge" button in the simulator (online: https://fustyles.github.io/drone_soccer_game/Blockly/fpv.html). Both the simulator and the FPV page also have a "⚽ Soccer game" button that opens the drone soccer simulation game in a new tab (https://fustyles.github.io/drone_soccer_game/).
+A standalone page for designing your own FPV gate course and flying it against the clock with the keyboard, a PS2 controller or a Bluetooth/USB gamepad. Open it with the "🏁 FPV challenge" button in the simulator (online: https://fustyles.github.io/drone_soccer_game/Blockly/fpv.html). Both the simulator and the FPV page also have a "⚽ Soccer game" button that opens the drone soccer simulation game in a new tab (https://fustyles.github.io/drone_soccer_game/).
 
 * **Design**: click an object in the palette to add it, drag objects on the field, and edit position, height above ground, facing, size, color and collision on the right; a selected object has the same handles as the scene editor: orange dot rotate, blue cube resize, green cone raise / lower (or Shift-drag), Alt = no snapping. Arrow keys nudge, Q / E rotate, PgUp / PgDn raise or lower, Del deletes, Ctrl+D duplicates, Ctrl+Z / Ctrl+Y undo / redo.
 * **Objects**: landmarks (one takeoff pad, one landing pad); gates (square gate, high gate, ring, soccer goal, arch, flag gate, bar gate, tunnel, window wall, flown in "gate number" order); obstacles (cube, landing platform, wall, cylinder, traffic cone, tall cone, sphere, floating balloon, slalom pole); terrain (hills change the ground height, rocks, trees, conifers, bushes, ponds); signs and images (3D numbers, flags, the simulator's built-in images, custom images).
@@ -94,9 +94,9 @@ The workspace can hold several "▶ When Run is pressed" blocks. Each one is an 
 - **Functions**: custom blocks with parameters and return values. A function can contain any blocks (flight, wait, YOLO detection…); the caller waits until the function finishes. Running blocks inside functions are highlighted too, and "Stop" interrupts them at once. Put function definitions anywhere in the workspace; every script can call them.
 - Example 17 shows both: two lists hold waypoint coordinates, "announce, fly there, pause" is wrapped into a "fly to waypoint x, y" function, and a count loop calls it in order.
 
-## Gamepad (Web Serial)
+## Controller board (Web Serial)
 
-The "Gamepad" button at the top connects a gamepad that sends stick data over a serial port (for example an Arduino / ESP32 reading a PS2 joystick):
+The "Controller" button at the top connects a controller board that sends stick data over a serial port (for example an Arduino / ESP32 reading a PS2 joystick):
 
 - Choose the baud rate (default 115200) and press "Connect (choose COM port)"; only one COM port can be connected. Next time the page opens it reconnects to the authorized port automatically, and also when the USB cable is plugged back in.
 - Data format: one line per sample `LX,LY,RX,RY` (X 0–127–255, Y 0–128–255); the full format is `LX,LY,RX,RY,R1,R2,L1,L2` and the button fields are optional (`1` / `true` = pressed, `0` / `false` = released; each change to pressed triggers once): R1 = take off, R2 = land (same as the T / L keys), L1 = magnet on/off, L2 not used yet. Sending only 4 or 6 fields also works; missing fields, unrecognized values, extra fields and a trailing `\r` are ignored without errors. Supported by both the block simulator and the FPV gate challenge. Examples: `127,128,127,128`, `127,128,127,128,1,0`, `127,128,127,128,0,0,1,0`.
@@ -105,6 +105,19 @@ The "Gamepad" button at the top connects a gamepad that sends stick data over a 
 - No calibration needed: a fixed 5% center dead zone plus a light exponential curve. If no data arrives for over 0.5 s, the sticks return to zero (altitude hold hover).
 - Works together with the keyboard (the two add up); locked like the keyboard while a block program runs.
 - Requires desktop Chrome or Edge, with the page opened directly as a file or over https / localhost.
+
+## Bluetooth / USB gamepad
+
+Both the block simulator and the FPV gate challenge have a "🎮 Gamepad" button at the top ("🕹 Gamepad" in FPV) for gamepads connected over Bluetooth or USB: Xbox, PS4/PS5, Switch Pro, generic Bluetooth pads, and RC transmitter simulator dongles.
+
+- Works together with the keyboard and the Web Serial controller (all three add up, limited to ±1). It is locked while a block program runs, like the keyboard, and can take over when "Manual control" is allowed.
+- The first time a gamepad connects, the "Gamepad setup & calibration" panel opens: move both sticks to check the directions and press "Done" to fly. After that it does not pop up again on the same computer; press the Gamepad button to open it any time. The gamepad does not fly the drone while the panel is open.
+- The panel matches the Drone Soccer simulation game: two stick monitors (with trails), X/Y axis selection and "Invert", Swap left/right, Flip up/down, center deadzone (0–20%, default 3%), Auto calibrate (roll both sticks around the edges, release to center, press "Done"), a calibration table (min / center / max per axis, typed or "Use current", checked so min < center − 0.05 and max > center + 0.05), and the raw value of every axis and button.
+- Stick mode: Mode 2 / US (default; left stick throttle + yaw, right stick pitch + roll) or Mode 1 / JP (left stick pitch + yaw, right stick throttle + roll). Mode 1 also applies to the Web Serial controller.
+- Buttons (standard mapping): R1 (button 5) takes off, R2 (button 7) lands, L1 (button 4) toggles the magnet. Each press triggers once; R1 and R2 pressed together are ignored.
+- Settings are saved in the browser (localStorage: `stickmap4`, `stickcal1`, `stickdz1`, `droneStickMode1`) and shared with the Drone Soccer simulation game on the same site. The JSON from "Save / Load calibration file" (`drone-soccer-stick-calibration`, version 1) works in both, so you can carry it to another computer.
+- With no saved mapping, standard-mapping pads use axes 0/1 (left) and 2/3 (right); other devices use the simulation game's default (axes 4/2, 0/1).
+- Needs a browser with the Gamepad API (Chrome, Edge, Firefox and Safari all work). Some browsers detect the pad only after you press one of its buttons on the page.
 
 ## Mission rules and interface
 

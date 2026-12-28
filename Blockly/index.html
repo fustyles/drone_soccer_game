@@ -67,6 +67,8 @@
     </style>
     <!-- shared:tailwind:end -->
     <style>
+.ic-gamepad{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M7 7h10a5 5 0 0 1 4.9 6l-.8 3.6a2.6 2.6 0 0 1-4.4 1.2L14.5 15h-5l-2.2 2.8a2.6 2.6 0 0 1-4.4-1.2L2.1 13A5 5 0 0 1 7 7z'/%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M7.5 10v3M6 11.5h3'/%3E%3Ccircle fill='black' cx='15.5' cy='10.5' r='1.1'/%3E%3Ccircle fill='black' cx='17.5' cy='12.5' r='1.1'/%3E%3C/svg%3E")}
+
         /* ================= 版面：左側積木程式、右側 3D 場景 ================= */
         :root {
             --pink: #ff3d8b;
@@ -590,6 +592,7 @@
                 <button id="btnTrace" class="hbtn glass" title="飛行軌跡：記錄、分析、比較、匯出 CSV">〰 軌跡</button>
                 <button id="btnScene" class="hbtn glass" title="切換場外場景與場內布置"><i class="ic ic-layer-group"></i><span>場景</span></button>
                 <button id="btnSerial" class="hbtn glass" title="Web Serial：用控制板（搖桿）飛行"><i class="ic ic-plug"></i><span>控制板</span></button>
+                <button id="btnGamepad" class="hbtn glass" title="藍牙／USB 手把（Gamepad）：設定與校正"><i class="ic ic-gamepad"></i><span>手把</span></button>
             </div>
             <div id="compassBox" class="glass">
                 <div class="lbl">航向</div>
@@ -1608,6 +1611,448 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
         });
     })();</script>
 
+<script>
+// ============================================================
+// GPAD：藍牙／USB 手把（Gamepad API），可和 Web Serial 控制板、鍵盤同時使用
+//   · 搖桿設定與校正面板（雙搖桿監看器）：軸對應、反向、左右／上下對調、中央死區、
+//     自動校正、校正範圍表（最小值／中位／最大值）、儲存／載入校正檔、全部通道原始值、按鍵狀態
+//   · 和無人機足球模擬遊戲共用同一組設定（同一個網站時自動沿用）：
+//     軸對應 stickmap4、校正 stickcal1、死區 stickdz1、美國手／日本手 droneStickMode1，
+//     校正檔格式 drone-soccer-stick-calibration，兩邊存的檔案可以互相載入
+//   · 美國手（預設）：左搖桿 升降＋偏航，右搖桿 前後＋左右；日本手：左搖桿 前後＋偏航，右搖桿 升降＋左右
+//   · 按鍵（標準配置）：R1（按鍵 5）起飛、R2（按鍵 7）降落、L1（按鍵 4）磁力吸盤；
+//     由放開變成按下時觸發一次，R1、R2 同時按視為沒按，剛連上要先放開一次才開始計
+//   頁面整合：GPAD.init({ button, onButton(kind), notify(text) })；每格呼叫 GPAD.sticks() 取得
+//     { lx, ly, rx, ry }（-1～+1，x 右為正、y 上為正，已套用校正、死區與輕微指數曲線），沒有手把或面板開著時回傳 null
+// ============================================================
+const GPAD = (function () {
+    const MAP_KEY = 'stickmap4', CAL_KEY = 'stickcal1', DZ_KEY = 'stickdz1', MODE_KEY = 'droneStickMode1';
+    // 沒有存過軸對應時：標準配置的手把（Xbox、PS、多數藍牙手把）用 0/1、2/3；其他（RC 模擬器接收器等）用模擬遊戲的預設
+    const MAP_STD = [{ x: 0, y: 1, xi: false, yi: false }, { x: 2, y: 3, xi: false, yi: false }];
+    const MAP_RC = [{ x: 4, y: 2, xi: false, yi: true }, { x: 0, y: 1, xi: false, yi: true }];
+    const EXPO = 0.3, CAL_FORMAT = 'drone-soccer-stick-calibration';
+    const BTN = [['r1', 5, 'takeoff'], ['r2', 7, 'land'], ['l1', 4, 'magnet']];
+    const cfg = { map: null, cal: {}, dz: 0.03 };
+    let jp = false, hasSavedMap = false;
+    try { const m = JSON.parse(localStorage.getItem(MAP_KEY)); if (Array.isArray(m) && m.length === 2) { cfg.map = m.map((v, i) => Object.assign({}, MAP_RC[i], v)); hasSavedMap = true; } } catch (e) { }
+    try { cfg.cal = JSON.parse(localStorage.getItem(CAL_KEY)) || {}; } catch (e) { cfg.cal = {}; }
+    try { const d = parseFloat(localStorage.getItem(DZ_KEY)); if (!isNaN(d)) cfg.dz = d; } catch (e) { }
+    try { jp = localStorage.getItem(MODE_KEY) === 'jp'; } catch (e) { }
+    const save = (k, v) => { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch (e) { } };
+    const saveMap = () => { save(MAP_KEY, cfg.map); hasSavedMap = true; }, saveCal = () => save(CAL_KEY, cfg.cal), saveDz = () => save(DZ_KEY, String(cfg.dz));
+
+    let opt = { button: null, onButton: null, notify: null }, padIndex = null, blocked = false, open = false, firstSeen = false;
+    function getPad() {
+        if (blocked) return null;
+        try {
+            const list = navigator.getGamepads ? navigator.getGamepads() : [];
+            let p = padIndex !== null ? list[padIndex] : null;
+            if (!p) { p = null; for (const q of list) { if (q && q.connected !== false) { p = q; break; } } }
+            padIndex = p ? p.index : null;
+            if (p && !cfg.map) cfg.map = (p.mapping === 'standard' ? MAP_STD : MAP_RC).map(m => Object.assign({}, m));
+            return p;
+        } catch (e) { blocked = true; return null; }
+    }
+    if (!cfg.map) cfg.map = MAP_STD.map(m => Object.assign({}, m));
+    // 校正：把該軸的中位對到 0、最小／最大值拉到 ±1，再扣掉中央死區
+    function applyCal(axis, v) {
+        const c = cfg.cal[axis]; let out = v;
+        if (c) { const lo = c.center - c.min, hi = c.max - c.center, d = v - c.center; if (d < 0 && lo > 0.05) out = d / lo; else if (d >= 0 && hi > 0.05) out = d / hi; else out = d; }
+        out = Math.max(-1, Math.min(1, out));
+        const m = Math.abs(out), dz = cfg.dz;
+        return m < dz ? 0 : Math.sign(out) * (m - dz) / (1 - dz);
+    }
+    // 兩支搖桿：x 右為正、y 上為正；日本手時對調兩個 Y（之後都當成美國手處理）
+    function readSticks(p) {
+        const s = cfg.map.map(m => {
+            let x = applyCal(m.x, p.axes[m.x] ?? 0), y = applyCal(m.y, p.axes[m.y] ?? 0);
+            if (m.xi) x = -x; if (m.yi) y = -y;
+            return { x, y: -y };
+        });
+        return jp ? [{ x: s[0].x, y: s[1].y }, { x: s[1].x, y: s[0].y }] : s;
+    }
+    const curve = v => v * (1 - EXPO) + v * v * v * EXPO;
+
+    // ---- 按鍵：放開→按下的那一刻觸發一次 ----
+    const bst = { id: null, prev: {}, armed: {} };
+    function buttons(p, active) {
+        const out = {};
+        const id = p ? p.index + '|' + p.id : null;
+        if (bst.id !== id) { bst.id = id; bst.prev = {}; bst.armed = {}; }
+        if (!p) return out;
+        const v = {};
+        BTN.forEach(([k, i]) => { const b = p.buttons[i]; v[k] = !!(b && (b.pressed || b.value > 0.5)); });
+        if (v.r1 && v.r2) { v.r1 = false; v.r2 = false; }
+        BTN.forEach(([k, , kind]) => {
+            if (!bst.armed[k]) { if (!v[k]) bst.armed[k] = true; }
+            else if (v[k] && !bst.prev[k]) { out[k] = true; if (active && opt.onButton) opt.onButton(kind); }
+            bst.prev[k] = v[k];
+        });
+        return v;
+    }
+
+    // ---- 每格：飛行用的搖桿值 ----
+    let connected = null;
+    function sticks() {
+        const p = getPad();
+        if (connected !== !!p) {
+            connected = !!p;
+            if (opt.button) opt.button.classList.toggle('on', connected);
+            if (p && !firstSeen) {
+                firstSeen = true;
+                if (!hasSavedMap && !open) { openPanel(); note(L('🎮 偵測到手把：先確認搖桿方向，再按「完成」開始飛')); }
+                else note(LT`🎮 手把已連線：${p.id}`);
+            } else if (!open) note(p ? L('🎮 手把已連線') : L('🎮 手把已中斷，請重新接上'));
+        }
+        buttons(p, !open);
+        if (!p || open) return null;
+        const s = readSticks(p);
+        return { lx: curve(s[0].x), ly: curve(s[0].y), rx: curve(s[1].x), ry: curve(s[1].y) };
+    }
+    const note = t => { if (opt.notify) opt.notify(t); };
+
+    // ============================================================
+    // 搖桿設定與校正面板
+    // ============================================================
+    const CSS = `
+#gpSetup{position:fixed;inset:0;z-index:9000;background:rgba(2,6,23,.88);overflow-y:auto;display:flex;align-items:flex-start;justify-content:center;padding:24px 0;font-family:system-ui,'Noto Sans TC','Microsoft JhengHei',sans-serif}
+#gpSetup[hidden]{display:none}
+#gpSetup [hidden]{display:none!important}
+#gpSetup .gp-card{width:min(860px,94vw);margin:auto 0;background:rgba(15,23,42,.96);border:1px solid rgba(244,114,182,.35);border-radius:16px;padding:18px 20px;color:#e2e8f0;display:flex;flex-direction:column;gap:14px;box-shadow:0 0 50px rgba(236,72,153,.15)}
+#gpSetup h2{margin:0;font-size:20px;font-weight:800;color:#f9a8d4;letter-spacing:.04em}
+#gpSetup .gp-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px}
+#gpSetup .gp-stat{display:flex;align-items:center;gap:8px;font:12px ui-monospace,Consolas,monospace;color:#94a3b8;min-width:0}
+#gpSetup .gp-dot{width:10px;height:10px;border-radius:50%;background:#475569;flex:none}
+#gpSetup .gp-dot.on{background:#34d399;box-shadow:0 0 6px rgba(52,211,153,.8)}
+#gpSetup .gp-note{font-size:12px;color:#94a3b8;line-height:1.6;margin:0}
+#gpSetup .gp-box{border:1px solid rgba(51,65,85,.6);background:rgba(2,6,23,.45);border-radius:12px;padding:10px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+#gpSetup .gp-lbl{font-size:12px;font-weight:700;color:#e2e8f0}
+#gpSetup .gp-desc{font-size:11px;color:#94a3b8;flex:1;min-width:14rem}
+#gpSetup .gp-btn{font-size:13px;padding:6px 12px;border-radius:9px;border:1px solid rgba(148,163,184,.3);background:rgba(30,41,59,.75);color:#e2e8f0;cursor:pointer}
+#gpSetup .gp-btn:hover{border-color:#f472b6;color:#fbcfe8}
+#gpSetup .gp-btn.pri{background:#db2777;border-color:#db2777;color:#fff;font-weight:700}
+#gpSetup .gp-btn.pri:hover{background:#ec4899}
+#gpSetup .gp-btn.has{border-color:#34d399;color:#6ee7b7}
+#gpSetup .gp-seg{display:inline-flex;border:1px solid #334155;border-radius:9px;overflow:hidden}
+#gpSetup .gp-seg button{font-size:13px;padding:6px 12px;color:#94a3b8;background:transparent;border:0;cursor:pointer}
+#gpSetup .gp-seg button+button{border-left:1px solid #334155}
+#gpSetup .gp-seg button[aria-pressed=true]{background:rgba(236,72,153,.2);color:#f9a8d4;font-weight:700}
+#gpSetup .gp-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;border:1px solid rgba(148,163,184,.35);font-size:12px;color:#94a3b8}
+#gpSetup .gp-pill i{width:9px;height:9px;border-radius:50%;background:#334155;display:inline-block}
+#gpSetup .gp-pill.on{border-color:#facc15;color:#fde68a}#gpSetup .gp-pill.on i{background:#facc15}
+#gpSetup .gp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+#gpSetup .gp-stick{border-radius:12px;background:rgba(2,6,23,.6);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+#gpSetup .gp-stick.l{border:1px solid rgba(52,211,153,.3)}#gpSetup .gp-stick.r{border:1px solid rgba(34,211,238,.3)}
+#gpSetup .gp-stick .t{display:flex;justify-content:space-between;align-items:baseline}
+#gpSetup .gp-stick.l .t b{color:#34d399}#gpSetup .gp-stick.r .t b{color:#22d3ee}
+#gpSetup .gp-stick .t span{font-size:11px;color:#64748b}
+#gpSetup canvas{width:100%;max-width:220px;aspect-ratio:1;display:block;margin:0 auto;border-radius:8px}
+#gpSetup .gp-xy{display:grid;grid-template-columns:1fr 1fr;text-align:center;font:13px ui-monospace,Consolas,monospace}
+#gpSetup .gp-map{display:grid;grid-template-columns:auto 1fr auto;gap:6px 8px;align-items:center;font-size:12px;color:#94a3b8}
+#gpSetup select,#gpSetup input[type=number]{font:12px ui-monospace,Consolas,monospace;background:#0b1220;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:3px 6px;min-width:0}
+#gpSetup input[type=checkbox],#gpSetup input[type=range]{accent-color:#ec4899}
+#gpSetup .gp-calrow{display:grid;gap:8px;padding:10px 0;border-top:1px solid rgba(51,65,85,.6)}
+#gpSetup .gp-calrow:first-child{border-top:0;padding-top:0}
+#gpSetup .gp-calhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:13px}
+#gpSetup .gp-calhead .axl{color:#64748b;font-size:11.5px}
+#gpSetup .gp-calhead .cur{margin-left:auto;font-family:ui-monospace,Consolas,monospace;color:#facc15}
+#gpSetup .gp-chip{font-size:10.5px;padding:1px 6px;border-radius:999px;border:1px solid #475569;color:#94a3b8}
+#gpSetup .gp-chip.ok{border-color:rgba(52,211,153,.6);color:#6ee7b7}
+#gpSetup .gp-calbar{position:relative;height:14px;background:#1e293b;border-radius:4px}
+#gpSetup .gp-calbar .rng{position:absolute;top:0;bottom:0;background:rgba(34,211,238,.18);border-left:2px solid #38bdf8;border-right:2px solid #f472b6}
+#gpSetup .gp-calbar .ctr{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:#34d399}
+#gpSetup .gp-calbar .dot{position:absolute;top:2px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#facc15;box-shadow:0 0 0 2px #0b1220}
+#gpSetup .gp-calf3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#gpSetup .gp-calf{display:grid;gap:4px;font-size:11px;color:#94a3b8;min-width:0}
+#gpSetup .gp-calf input{width:100%}#gpSetup .gp-calf input.bad{border-color:#f43f5e}
+#gpSetup .gp-calf .mn{color:#7dd3fc}#gpSetup .gp-calf .ct{color:#6ee7b7}#gpSetup .gp-calf .mx{color:#f9a8d4}
+#gpSetup .gp-mini{font-size:11px;padding:2px 7px;border-radius:6px;border:1px solid #334155;color:#cbd5e1;background:rgba(30,41,59,.7);cursor:pointer;white-space:nowrap}
+#gpSetup .gp-mini:hover{border-color:#f472b6;color:#fbcfe8}
+#gpSetup .gp-err{font-size:11px;color:#fda4af}
+#gpSetup .gp-msg{font-size:11.5px;margin:0}#gpSetup .gp-msg.ok{color:#6ee7b7}#gpSetup .gp-msg.warn{color:#fde047}#gpSetup .gp-msg.err{color:#fda4af}
+#gpSetup .gp-ax{display:grid;grid-template-columns:3.5em 1fr 4.5em;gap:8px;align-items:center;font:12px ui-monospace,Consolas,monospace;color:#94a3b8}
+#gpSetup .gp-ax .v{text-align:right;color:#e2e8f0}
+#gpSetup .gp-bar{position:relative;height:8px;background:#1e293b;border-radius:3px;overflow:hidden}
+#gpSetup .gp-bar::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:#475569}
+#gpSetup .gp-fill{position:absolute;top:0;bottom:0;background:#ec4899}
+#gpSetup .gp-pb{font:11px ui-monospace,Consolas,monospace;min-width:2.2em;text-align:center;padding:2px 5px;border:1px solid #334155;border-radius:4px;color:#64748b}
+#gpSetup .gp-pb.on{background:#facc15;border-color:#facc15;color:#1e293b}
+#gpSetup .gp-cal{border:1px solid rgba(250,204,21,.6);background:rgba(250,204,21,.1);border-radius:8px;padding:8px 12px;font-size:12px;color:#fef9c3;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#gpSetup details summary{cursor:pointer;font-size:12px;font-weight:700;color:#cbd5e1}
+`;
+    const E = {};
+    let axisCount = -1, rowRefs = [], btnRefs = [], lastTxt = [], lastBtn = [], sweep = null, lastAxes = [], raf = 0;
+    const trails = [[], []], lastXY = [[NaN, NaN], [NaN, NaN]], dirty = [true, true], bgs = [null, null];
+    const COL = { bg: '#0b1220', grid: '#16233a', line: '#334155', accent: '#facc15', dot: ['#34d399', '#22d3ee'] };
+    const fmt = v => (v >= 0 ? '+' : '') + v.toFixed(3);
+    const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+    const pct = v => ((Math.max(-1, Math.min(1, v)) + 1) * 50) + '%';
+    const ROLES = [
+        { s: 0, k: 'x', name: L('左搖桿 X'), fn: [L('偏航'), 'Yaw'] }, { s: 0, k: 'y', name: L('左搖桿 Y'), fn: [L('升降'), 'Throttle'] },
+        { s: 1, k: 'x', name: L('右搖桿 X'), fn: [L('左右'), 'Roll'] }, { s: 1, k: 'y', name: L('右搖桿 Y'), fn: [L('前後'), 'Pitch'] }
+    ];
+    const calRows = [];
+
+    function build() {
+        if (E.root) return;
+        const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+        const root = document.createElement('div'); root.id = 'gpSetup'; root.hidden = true;
+        const stick = (i, cls, title, sub) => `<div class="gp-stick ${cls}"><div class="t"><b>${title}</b><span class="gp-sub">${sub}</span></div>
+            <canvas width="240" height="240"></canvas>
+            <div class="gp-xy"><div>X <span class="vx">+0.000</span></div><div>Y <span class="vy">+0.000</span></div></div>
+            <div class="gp-map"><label>${L('X 軸')}</label><select data-s="${i}" data-k="x"></select><label><input type="checkbox" data-s="${i}" data-k="xi">${L('反向')}</label>
+            <label>${L('Y 軸')}</label><select data-s="${i}" data-k="y"></select><label><input type="checkbox" data-s="${i}" data-k="yi">${L('反向')}</label></div></div>`;
+        root.innerHTML = `<div class="gp-card" role="dialog" aria-label="${L('手把設定與校正')}">
+            <div class="gp-head"><h2>🎮 ${L('手把設定與校正')}</h2><div class="gp-stat"><span class="gp-dot"></span><span class="gp-status">${L('尚未偵測到手把，請接上（藍牙配對或 USB）後撥動搖桿或按任一鍵')}</span></div></div>
+            <p class="gp-note">${L('支援藍牙或 USB 手把（Xbox、PS、Switch Pro、一般藍牙手把、RC 模擬器接收器），可以和鍵盤、Web Serial 控制板同時使用。先撥動兩支搖桿，確認畫面上的點跟著正確移動；方向不對時用下方的軸號、反向或對調按鈕調整；中心偏移時按「自動校正」，或在校正範圍表直接設定最小值、中位、最大值。設定會自動記住，也和無人機足球模擬遊戲共用。')}</p>
+            <div class="gp-box"><span class="gp-lbl">${L('搖桿模式')}</span><div class="gp-seg"><button type="button" data-mode="us">${L('美國手')}</button><button type="button" data-mode="jp">${L('日本手')}</button></div><span class="gp-desc gp-mdesc"></span></div>
+            <div class="gp-box"><span class="gp-lbl">${L('按鍵')}</span><span class="gp-pill" data-pb="r1"><i></i>${L('R1 起飛')}</span><span class="gp-pill" data-pb="r2"><i></i>${L('R2 降落')}</span><span class="gp-pill" data-pb="l1"><i></i>${L('L1 磁力吸盤')}</span><span class="gp-desc">${L('標準配置的 R1（按鍵 5）、R2（按鍵 7）、L1（按鍵 4）；按下一次觸發一次，R1、R2 同時按視為沒按')}</span></div>
+            <div class="gp-box" style="border:0;background:none;padding:0">
+                <label class="gp-desc" style="flex:none;display:flex;align-items:center;gap:8px;margin-right:auto">${L('中央死區')}<input type="range" class="gp-dz" min="0" max="0.2" step="0.01" style="width:7rem"><output class="gp-dzv" style="font-family:ui-monospace,monospace;color:#e2e8f0;width:2.5em">3%</output></label>
+                <button type="button" class="gp-btn gp-calgo">${L('自動校正')}</button><button type="button" class="gp-btn gp-calclr">${L('清除校正')}</button>
+                <button type="button" class="gp-btn gp-swap">${L('左右對調')}</button><button type="button" class="gp-btn gp-flip">${L('上下對調')}</button></div>
+            <div class="gp-cal" hidden><span style="flex:1;min-width:12rem"><b style="color:#fde047">${L('自動校正中：')}</b>${L('把兩支搖桿都繞著外框轉幾圈，碰到四個角落。接著放開搖桿回中，再按「完成」。結果會填入下方的校正範圍表，可再微調。')}</span><button type="button" class="gp-btn pri gp-caldone">${LX('完成', 'Done')}</button></div>
+            <div class="gp-grid">${stick(0, 'l', L('左搖桿'), '')}${stick(1, 'r', L('右搖桿'), '')}</div>
+            <div class="gp-box" style="display:block">
+                <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin-bottom:8px"><span class="gp-lbl">${L('校正範圍（最小值／中位／最大值）')}</span><span class="gp-desc" style="flex:none">${L('填入原始值（-1 ～ +1），或把搖桿推到定位後按「取目前值」')}</span></div>
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px"><button type="button" class="gp-btn gp-save">💾 ${L('儲存校正檔')}</button><button type="button" class="gp-btn gp-load">📂 ${L('載入校正檔')}</button><input type="file" class="gp-file" accept=".json,application/json" hidden>
+                    <span class="gp-desc">${L('校正檔會一併記錄軸對應、反向與中央死區，換電腦或換瀏覽器時載入即可沿用；和無人機足球模擬遊戲的校正檔通用。')}</span></div>
+                <p class="gp-msg" hidden></p><div class="gp-caltable"></div></div>
+            <details class="gp-box" style="display:block"><summary>${L('全部通道（原始值）')}</summary><div class="gp-axes" style="display:flex;flex-direction:column;gap:6px;margin-top:10px"><div class="gp-desc">${L('接上手把後，這裡會列出每個軸的原始值。')}</div></div><div class="gp-btns" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px"></div></details>
+            <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="gp-btn pri gp-close" style="padding:7px 22px">${LX('完成', 'Done')}</button></div></div>`;
+        document.body.appendChild(root);
+        const q = s => root.querySelector(s);
+        Object.assign(E, { root, dot: q('.gp-dot'), status: q('.gp-status'), axes: q('.gp-axes'), btns: q('.gp-btns'), calBtn: q('.gp-calgo'), calBox: q('.gp-cal'), msg: q('.gp-msg'), file: q('.gp-file'), dz: q('.gp-dz'), dzv: q('.gp-dzv'), mdesc: q('.gp-mdesc') });
+        E.canvas = Array.from(root.querySelectorAll('canvas')); E.ctx = E.canvas.map(c => c.getContext('2d'));
+        E.vx = Array.from(root.querySelectorAll('.vx')); E.vy = Array.from(root.querySelectorAll('.vy'));
+        E.subs = Array.from(root.querySelectorAll('.gp-sub'));
+        E.sel = [0, 1].map(i => ({ x: q(`select[data-s="${i}"][data-k="x"]`), y: q(`select[data-s="${i}"][data-k="y"]`), xi: q(`input[data-s="${i}"][data-k="xi"]`), yi: q(`input[data-s="${i}"][data-k="yi"]`) }));
+        E.pills = Array.from(root.querySelectorAll('[data-pb]'));
+        E.sel.forEach((s, i) => {
+            s.x.addEventListener('change', () => { cfg.map[i].x = +s.x.value; saveMap(); refreshCal(); });
+            s.y.addEventListener('change', () => { cfg.map[i].y = +s.y.value; saveMap(); refreshCal(); });
+            s.xi.addEventListener('change', () => { cfg.map[i].xi = s.xi.checked; saveMap(); });
+            s.yi.addEventListener('change', () => { cfg.map[i].yi = s.yi.checked; saveMap(); });
+        });
+        const clearTrails = () => { trails[0].length = 0; trails[1].length = 0; dirty[0] = dirty[1] = true; };
+        q('.gp-swap').addEventListener('click', () => { cfg.map = [cfg.map[1], cfg.map[0]]; fillSelects(Math.max(axisCount, 0)); clearTrails(); saveMap(); refreshCal(); });
+        q('.gp-flip').addEventListener('click', () => { cfg.map.forEach(m => { m.yi = !m.yi; }); fillSelects(Math.max(axisCount, 0)); clearTrails(); saveMap(); });
+        E.dz.value = cfg.dz; const showDz = () => { E.dzv.textContent = Math.round(cfg.dz * 100) + '%'; }; showDz();
+        E.dz.addEventListener('input', () => { cfg.dz = +E.dz.value; showDz(); saveDz(); });
+        E.calBtn.addEventListener('click', () => { sweep = {}; E.calBox.hidden = false; });
+        q('.gp-caldone').addEventListener('click', () => {
+            if (sweep) {
+                const next = {};
+                lastAxes.forEach((v, a) => { const s = sweep[a]; if (!s || s.max - s.min < 0.2) return; next[a] = { min: s.min, max: s.max, center: v }; });   // 沒被動到的軸不校正
+                cfg.cal = next; saveCal();
+            }
+            sweep = null; E.calBox.hidden = true; markCal(); refreshCal();
+        });
+        q('.gp-calclr').addEventListener('click', () => { cfg.cal = {}; sweep = null; E.calBox.hidden = true; try { localStorage.removeItem(CAL_KEY); } catch (e) { } markCal(); refreshCal(); });
+        root.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { jp = b.dataset.mode === 'jp'; save(MODE_KEY, jp ? 'jp' : 'us'); clearTrails(); modeUI(); }));
+        q('.gp-close').addEventListener('click', closePanel);
+        root.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') closePanel(); });
+        root.addEventListener('keyup', e => e.stopPropagation());
+        q('.gp-save').addEventListener('click', saveFile);
+        q('.gp-load').addEventListener('click', () => E.file.click());
+        E.file.addEventListener('change', async () => {
+            const f = E.file.files && E.file.files[0]; E.file.value = ''; if (!f) return;
+            if (f.size > 200000) { msg(LT`「${f.name}」太大了，不像是校正檔`, 'err'); return; }
+            try { applyFile(await f.text(), f.name); } catch (e) { msg(LT`讀取「${f.name}」時發生錯誤，請再試一次`, 'err'); }
+        });
+        fillSelects(0); markCal(); buildCal(); refreshCal(); modeUI();
+    }
+    function modeUI() {
+        if (!E.root) return;
+        E.root.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.mode === 'jp') === jp)));
+        E.mdesc.textContent = jp ? L('日本手：左搖桿 前後＋偏航，右搖桿 升降＋左右（Web Serial 控制板也一起套用）') : L('美國手：左搖桿 升降＋偏航，右搖桿 前後＋左右');
+        E.subs[0].textContent = jp ? L('前後／偏航') : L('升降／偏航');
+        E.subs[1].textContent = jp ? L('升降／左右') : L('前後／左右');
+    }
+    function fillSelects(n) {
+        const count = Math.max(n, 8, ...cfg.map.flatMap(m => [m.x + 1, m.y + 1]));
+        E.sel.forEach((s, i) => {
+            ['x', 'y'].forEach(k => {
+                s[k].innerHTML = '';
+                for (let a = 0; a < count; a++) { const o = document.createElement('option'); o.value = a; o.textContent = LT`軸 ${a}` + (n > 0 && a >= n ? L('（無）') : ''); s[k].appendChild(o); }
+                s[k].value = cfg.map[i][k];
+            });
+            s.xi.checked = cfg.map[i].xi; s.yi.checked = cfg.map[i].yi;
+        });
+    }
+    function buildRows(n, b) {
+        E.axes.innerHTML = ''; rowRefs = []; lastTxt = [];
+        for (let a = 0; a < n; a++) {
+            const r = document.createElement('div'); r.className = 'gp-ax';
+            r.innerHTML = `<span>${LT`軸 ${a}`}</span><div class="gp-bar"><div class="gp-fill"></div></div><span class="v">+0.000</span>`;
+            E.axes.appendChild(r); rowRefs.push({ fill: r.querySelector('.gp-fill'), v: r.querySelector('.v') });
+        }
+        E.btns.innerHTML = ''; btnRefs = []; lastBtn = [];
+        for (let i = 0; i < b; i++) { const e = document.createElement('span'); e.className = 'gp-pb'; e.textContent = 'B' + i; E.btns.appendChild(e); btnRefs.push(e); }
+    }
+    function background(i) {
+        if (bgs[i]) return bgs[i];
+        const W = E.canvas[i].width, m = 12, R = (W - 2 * m) / 2, cx = W / 2, off = document.createElement('canvas'); off.width = off.height = W;
+        const g = off.getContext('2d');
+        g.fillStyle = COL.bg; g.fillRect(0, 0, W, W);
+        g.strokeStyle = COL.grid; g.lineWidth = 1; g.beginPath();
+        for (let k = -4; k <= 4; k++) { const p = cx + k * R / 4; g.moveTo(p, m); g.lineTo(p, W - m); g.moveTo(m, p); g.lineTo(W - m, p); }
+        g.stroke(); g.strokeStyle = COL.line; g.lineWidth = 1.5; g.strokeRect(m, m, 2 * R, 2 * R);
+        g.beginPath(); g.moveTo(cx, m); g.lineTo(cx, W - m); g.moveTo(m, cx); g.lineTo(W - m, cx); g.stroke();
+        return bgs[i] = off;
+    }
+    function draw(i, x, y) {
+        const c = E.canvas[i], W = c.width, m = 12, R = (W - 2 * m) / 2, cx = W / 2, g = E.ctx[i], px = cx + x * R, py = cx - y * R, t = trails[i];
+        const moved = Math.abs(lastXY[i][0] - x) > 0.002 || Math.abs(lastXY[i][1] - y) > 0.002 || Number.isNaN(lastXY[i][0]);
+        if (moved) { t.push([px, py]); if (t.length > 30) t.shift(); } else if (t.length > 1) t.shift(); else if (!dirty[i]) return;
+        lastXY[i] = [x, y]; dirty[i] = false;
+        g.drawImage(background(i), 0, 0);
+        if (t.length > 1) { g.strokeStyle = COL.dot[i]; g.globalAlpha = 0.35; g.lineWidth = 2; g.beginPath(); t.forEach(([a, b], k) => k ? g.lineTo(a, b) : g.moveTo(a, b)); g.stroke(); g.globalAlpha = 1; }
+        g.strokeStyle = COL.accent; g.lineWidth = 1; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(cx, cx); g.lineTo(px, py); g.stroke(); g.setLineDash([]);
+        g.fillStyle = COL.dot[i]; g.beginPath(); g.arc(px, py, 9, 0, Math.PI * 2); g.fill();
+        g.fillStyle = COL.bg; g.beginPath(); g.arc(px, py, 3.5, 0, Math.PI * 2); g.fill();
+    }
+    function markCal() { const has = Object.keys(cfg.cal).length > 0; E.calBtn.classList.toggle('has', has); E.calBtn.textContent = has ? L('重新自動校正') : L('自動校正'); }
+    function buildCal() {
+        const host = E.root.querySelector('.gp-caltable'); host.innerHTML = '';
+        ROLES.forEach((role, r) => {
+            const row = document.createElement('div'); row.className = 'gp-calrow';
+            const field = (key, label, cls) => `<div class="gp-calf"><label class="${cls}">${label}</label><input type="number" data-f="${key}" min="-1" max="1" step="0.01" inputmode="decimal"><button type="button" class="gp-mini" data-take="${key}">${L('取目前值')}</button></div>`;
+            row.innerHTML = `<div class="gp-calhead"><b>${L(role.name)}</b><span class="axl">${LX(role.fn[0], role.fn[1])}・<span class="axn"></span></span><span class="gp-chip"></span><span class="cur">+0.000</span><button type="button" class="gp-mini gp-reset">${L('重設此軸')}</button></div>
+                <div class="gp-calbar"><i class="rng"></i><i class="ctr"></i><i class="dot"></i></div>
+                <div class="gp-calf3">${field('min', L('最小值'), 'mn')}${field('center', L('中位'), 'ct')}${field('max', L('最大值'), 'mx')}</div><div class="gp-err" hidden></div>`;
+            host.appendChild(row);
+            const ref = { role, axn: row.querySelector('.axn'), chip: row.querySelector('.gp-chip'), cur: row.querySelector('.cur'), rng: row.querySelector('.rng'), ctr: row.querySelector('.ctr'), dot: row.querySelector('.dot'), err: row.querySelector('.gp-err'),
+                inp: { min: row.querySelector('[data-f="min"]'), center: row.querySelector('[data-f="center"]'), max: row.querySelector('[data-f="max"]') }, lastCur: null };
+            calRows.push(ref);
+            Object.values(ref.inp).forEach(inp => inp.addEventListener('change', () => commitRow(ref)));
+            row.querySelectorAll('[data-take]').forEach(btn => btn.addEventListener('click', () => {
+                const v = lastAxes[cfg.map[role.s][role.k]];
+                if (typeof v !== 'number') { calErr(ref, L('尚未讀到這個軸的數值，請先接上手把並撥動搖桿')); return; }
+                ref.inp[btn.dataset.take].value = v.toFixed(3); commitRow(ref);
+            }));
+            row.querySelector('.gp-reset').addEventListener('click', () => { delete cfg.cal[cfg.map[role.s][role.k]]; saveCal(); refreshCal(); markCal(); });
+        });
+    }
+    const calErr = (ref, m) => { ref.err.textContent = m || ''; ref.err.hidden = !m; };
+    function commitRow(ref) {
+        const axis = cfg.map[ref.role.s][ref.role.k], v = {}; let bad = null;
+        ['min', 'center', 'max'].forEach(k => {
+            const n = parseFloat(ref.inp[k].value); ref.inp[k].classList.remove('bad');
+            if (!Number.isFinite(n) || n < -1.05 || n > 1.05) { bad = bad || L('數值需介於 -1 到 +1'); ref.inp[k].classList.add('bad'); }
+            v[k] = n;
+        });
+        if (!bad && !(v.min < v.center - 0.05)) { bad = L('最小值必須比中位小至少 0.05'); ref.inp.min.classList.add('bad'); ref.inp.center.classList.add('bad'); }
+        if (!bad && !(v.max > v.center + 0.05)) { bad = L('最大值必須比中位大至少 0.05'); ref.inp.max.classList.add('bad'); ref.inp.center.classList.add('bad'); }
+        if (bad) { calErr(ref, bad + L('，這一軸暫時沿用原本的設定')); return; }
+        calErr(ref, ''); cfg.cal[axis] = { min: v.min, center: v.center, max: v.max }; saveCal(); refreshCal(); markCal();
+    }
+    function refreshCal() {
+        calRows.forEach(ref => {
+            const axis = cfg.map[ref.role.s][ref.role.k], c = cfg.cal[axis];
+            ref.axn.textContent = LT`軸 ${axis}`;
+            ref.chip.textContent = c ? L('已校正') : L('未校正（預設 -1 / 0 / +1）'); ref.chip.classList.toggle('ok', !!c);
+            const cc = c || { min: -1, center: 0, max: 1 };
+            ['min', 'center', 'max'].forEach(k => { if (document.activeElement !== ref.inp[k]) ref.inp[k].value = cc[k].toFixed(3); ref.inp[k].classList.remove('bad'); });
+            ref.rng.style.left = pct(cc.min); ref.rng.style.width = ((Math.min(1, cc.max) - Math.max(-1, cc.min)) * 50) + '%'; ref.ctr.style.left = pct(cc.center);
+            calErr(ref, ''); ref.lastCur = null;
+        });
+    }
+    function calLive(axes) {
+        calRows.forEach(ref => {
+            const v = axes[cfg.map[ref.role.s][ref.role.k]], t = typeof v === 'number' ? fmt(v) : '—';
+            if (ref.lastCur === t) return; ref.lastCur = t; ref.cur.textContent = t; ref.dot.style.left = typeof v === 'number' ? pct(v) : '50%';
+        });
+    }
+    // ---- 校正檔（JSON，和無人機足球模擬遊戲通用） ----
+    function msg(t, kind) { E.msg.textContent = t || ''; E.msg.className = 'gp-msg ' + (kind || 'ok'); E.msg.hidden = !t; }
+    function fileData() {
+        const p = getPad(), calibration = {};
+        Object.keys(cfg.cal).sort((a, b) => a - b).forEach(k => { const c = cfg.cal[k]; calibration[k] = { min: +c.min.toFixed(4), center: +c.center.toFixed(4), max: +c.max.toFixed(4) }; });
+        return { format: CAL_FORMAT, version: 1, savedAt: new Date().toISOString(), controller: p ? p.id : null, deadzone: cfg.dz,
+            mapping: cfg.map.map((m, i) => ({ stick: i === 0 ? L('左搖桿') : L('右搖桿'), xAxis: m.x, xInvert: !!m.xi, yAxis: m.y, yInvert: !!m.yi })), calibration };
+    }
+    async function saveFile() {
+        const json = JSON.stringify(fileData(), null, 2), d = new Date(), z = n => String(n).padStart(2, '0');
+        const name = LT`搖桿校正_${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}` + '.json';
+        if (window.showSaveFilePicker) {
+            try {
+                const h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: L('搖桿校正檔'), accept: { 'application/json': ['.json'] } }] });
+                const w = await h.createWritable(); await w.write(json); await w.close(); msg(LT`已儲存校正檔：${h.name}`); return;
+            } catch (e) { if (e && e.name === 'AbortError') return; }
+        }
+        const url = URL.createObjectURL(new Blob([json], { type: 'application/json' })), a = document.createElement('a');
+        a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+        msg(LT`已下載校正檔：${name}（位於瀏覽器的下載資料夾）`);
+    }
+    const isNum = v => typeof v === 'number' && Number.isFinite(v);
+    const validCal = c => c && isNum(c.min) && isNum(c.center) && isNum(c.max) && c.min >= -1.05 && c.max <= 1.05 && c.min < c.center - 0.05 && c.max > c.center + 0.05;
+    function applyFile(text, fileName) {
+        let d; try { d = JSON.parse(text); } catch (e) { msg(LT`無法讀取「${fileName}」：不是有效的 JSON 檔案`, 'err'); return; }
+        if (!d || d.format !== CAL_FORMAT) { msg(LT`「${fileName}」不是搖桿校正檔，請選擇用「儲存校正檔」存下的 .json 檔`, 'err'); return; }
+        const skipped = []; let newMap = null;
+        if (Array.isArray(d.mapping) && d.mapping.length === 2) {
+            const ok = v => Number.isInteger(v) && v >= 0 && v < 32;
+            if (d.mapping.every(m => m && ok(m.xAxis) && ok(m.yAxis))) newMap = d.mapping.map(m => ({ x: m.xAxis, y: m.yAxis, xi: !!m.xInvert, yi: !!m.yInvert })); else skipped.push(L('軸對應'));
+        } else if (d.mapping !== undefined) skipped.push(L('軸對應'));
+        const newCal = {};
+        if (d.calibration && typeof d.calibration === 'object') Object.entries(d.calibration).forEach(([k, c]) => { const a = Number(k); if (Number.isInteger(a) && a >= 0 && a < 32 && validCal(c)) newCal[a] = { min: c.min, center: c.center, max: c.max }; else skipped.push(LT`軸 ${k} 的校正`); });
+        let newDz = null;
+        if (isNum(d.deadzone) && d.deadzone >= 0 && d.deadzone <= 0.2) newDz = d.deadzone; else if (d.deadzone !== undefined) skipped.push(L('中央死區'));
+        if (newMap) { cfg.map = newMap; saveMap(); }
+        cfg.cal = newCal; saveCal();
+        if (newDz !== null) { cfg.dz = newDz; saveDz(); E.dz.value = newDz; E.dzv.textContent = Math.round(newDz * 100) + '%'; }
+        fillSelects(Math.max(axisCount, 0)); refreshCal(); markCal(); trails[0].length = 0; trails[1].length = 0; dirty[0] = dirty[1] = true;
+        let m = LT`已載入「${fileName}」：${Object.keys(newCal).length} 個軸的校正範圍` + (newMap ? L('、軸對應與反向') : '') + (newDz !== null ? L('、中央死區') : ''), kind = 'ok';
+        if (skipped.length) { m += LT`。略過格式不正確的項目：${skipped.join('、')}`; kind = 'warn'; }
+        const p = getPad();
+        if (d.controller && p && d.controller !== p.id) { m += LT`。注意：這個檔案是用「${d.controller}」存的，和目前的手把不同，請撥動搖桿確認方向`; kind = 'warn'; }
+        msg(m, kind);
+    }
+    // ---- 監看器：面板開著時每個畫面更新 ----
+    function monitor() {
+        if (!open) return;
+        raf = requestAnimationFrame(monitor);
+        const p = getPad();
+        const v = buttons(p, false);
+        E.pills.forEach(el => el.classList.toggle('on', !!v[el.dataset.pb]));
+        if (!p) {
+            if (axisCount !== 0) { axisCount = 0; E.dot.classList.remove('on'); setText(E.status, blocked ? L('這個環境禁止讀取手把，請下載 HTML 檔用 Chrome 或 Edge 直接開啟') : L('尚未偵測到手把，請接上（藍牙配對或 USB）後撥動搖桿或按任一鍵')); }
+            draw(0, 0, 0); draw(1, 0, 0); return;
+        }
+        if (p.axes.length !== axisCount) { axisCount = p.axes.length; buildRows(p.axes.length, p.buttons.length); fillSelects(p.axes.length); E.dot.classList.add('on'); }
+        setText(E.status, LT`${p.id}（${p.axes.length} 軸、${p.buttons.length} 鍵）`);
+        const axes = p.axes; lastAxes = Array.from(axes);
+        if (sweep) axes.forEach((val, a) => { const s = sweep[a] || (sweep[a] = { min: val, max: val }); if (val < s.min) s.min = val; if (val > s.max) s.max = val; });
+        for (let a = 0; a < axes.length && a < rowRefs.length; a++) {
+            const val = axes[a], t = fmt(val); if (lastTxt[a] === t) continue; lastTxt[a] = t;
+            const r = rowRefs[a]; r.fill.style.left = (val < 0 ? 50 + val * 50 : 50) + '%'; r.fill.style.width = Math.abs(val) * 50 + '%'; r.v.textContent = t;
+        }
+        for (let k = 0; k < btnRefs.length; k++) { const on = !!(p.buttons[k] && p.buttons[k].pressed); if (lastBtn[k] !== on) { lastBtn[k] = on; btnRefs[k].classList.toggle('on', on); } }
+        calLive(axes);
+        readSticks(p).forEach((s, i) => { setText(E.vx[i], fmt(s.x)); setText(E.vy[i], fmt(s.y)); draw(i, s.x, s.y); });
+    }
+    function openPanel() {
+        build(); open = true; fillSelects(0); refreshCal(); markCal(); modeUI(); dirty[0] = dirty[1] = true; axisCount = -1; E.root.hidden = false;
+        cancelAnimationFrame(raf); raf = requestAnimationFrame(monitor);
+    }
+    function closePanel() {
+        if (!E.root) return;
+        if (sweep) { sweep = null; E.calBox.hidden = true; }   // 校正做到一半就離開：不套用
+        open = false; E.root.hidden = true; cancelAnimationFrame(raf);
+        if (!hasSavedMap) saveMap();   // 按過「完成」就記住目前的軸對應（之後不再自動跳出）
+        note(L('🎮 手把設定已套用'));
+    }
+    function init(o) {
+        opt = Object.assign(opt, o || {});
+        if (opt.button) opt.button.addEventListener('click', () => { if (open) closePanel(); else openPanel(); });
+        window.addEventListener('gamepadconnected', () => { sticks(); });
+        window.addEventListener('gamepaddisconnected', () => { padIndex = null; sticks(); });
+    }
+    return { init, sticks, open: openPanel, close: closePanel, isOpen: () => open, isJapan: () => jp, connected: () => !!connected, _cfg: cfg };
+})();
+
+</script>
 <script>
 'use strict';
 // ============================================================
@@ -9706,10 +10151,19 @@ function serialButton(kind) {
     else api.land().catch(err => log('✖ ' + err.message, 'err'));
 }
 function serialSticks() {
-    if (!serialFresh()) return null;
-    const f = v => { const m = Math.abs(v); if (m < SERIAL_DZ) return 0; const o = Math.sign(v) * (m - SERIAL_DZ) / (1 - SERIAL_DZ); return o * (1 - SERIAL_EXPO) + o * o * o * SERIAL_EXPO; };
-    const a = serialPad.axes;
-    return { lx: f(a[0]), ly: -f(a[1]), rx: f(a[2]), ry: -f(a[3]) };
+    // Web Serial 控制板＋藍牙／USB 手把（GPAD）：兩者同時有效，相加後限制在 ±1；日本手時控制板也對調兩個 Y
+    const g = typeof GPAD !== 'undefined' ? GPAD.sticks() : null;
+    let s = null;
+    if (serialFresh()) {
+        const f = v => { const m = Math.abs(v); if (m < SERIAL_DZ) return 0; const o = Math.sign(v) * (m - SERIAL_DZ) / (1 - SERIAL_DZ); return o * (1 - SERIAL_EXPO) + o * o * o * SERIAL_EXPO; };
+        const a = serialPad.axes;
+        s = { lx: f(a[0]), ly: -f(a[1]), rx: f(a[2]), ry: -f(a[3]) };
+        if (typeof GPAD !== 'undefined' && GPAD.isJapan()) s = { lx: s.lx, ly: s.ry, rx: s.rx, ry: s.ly };
+    }
+    if (!g) return s;
+    if (!s) return g;
+    const c = v => Math.max(-1, Math.min(1, v));
+    return { lx: c(s.lx + g.lx), ly: c(s.ly + g.ly), rx: c(s.rx + g.rx), ry: c(s.ry + g.ry) };
 }
 // 每格把按鍵轉成搖桿量（放開按鍵＝放開搖桿，機體靠慣性滑行，與原版相同）
 function keyboardStep() {
@@ -10269,6 +10723,7 @@ function bindUIEvents() {
     });
     SceneEditor.bind();
     setupSerial();
+    GPAD.init({ button: $('btnGamepad'), onButton: k => serialButton(k), notify: t => showSystemNotification(t) });
     ImageObjects.onPass = it => (TRACE.event('pass', it.name), log(LT`🏁 穿過「${it.name}」（${it.lastPass.dir}），第 ${it.passCount} 次`, 'ok'));
     $('selOutdoor').addEventListener('change', e => {
         if (Prog.running) { SceneManager.fillMenu(); return; }
