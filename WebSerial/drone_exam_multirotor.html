@@ -373,7 +373,7 @@ html.touch-device #gameClockPanel {
                     <div class="flex flex-col">
                         <span class="text-[10px] text-slate-400 uppercase">高度</span>
                         <div class="flex items-baseline gap-1 mt-1">
-                            <span id="telemetryAlt" class="text-2xl font-bold tech-font text-cyan-300">0.10</span>
+                            <span id="telemetryAlt" class="text-2xl font-bold tech-font text-cyan-300">0.00</span>
                             <span class="text-[10px] text-slate-500">m</span>
                         </div>
                         <div class="w-full bg-slate-900 h-1 rounded-full mt-1.5 overflow-hidden">
@@ -3394,8 +3394,10 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             }
 
             // 平滑計算目標俯仰及側滾傾角
-            let targetPitchAngle = drone.input.pitch * drone.constants.maxTilt;
-            let targetRollAngle = drone.input.roll * drone.constants.maxTilt;
+            // 落地且馬達關機：搖桿不會讓機身傾斜（槳停了沒有推力，傾斜也不會移動），按 W／推油門起飛後才恢復
+            const groundIdle = drone.targetAltitude <= 0.15 && drone.position.y <= 0.11;
+            let targetPitchAngle = groundIdle ? 0 : drone.input.pitch * drone.constants.maxTilt;
+            let targetRollAngle = groundIdle ? 0 : drone.input.roll * drone.constants.maxTilt;
             [targetPitchAngle, targetRollAngle] = EXAM.attitude(drone, targetPitchAngle, targetRollAngle); // 地面鎖定／定位模式
 
             drone.currentPitch = drone.currentPitch + (targetPitchAngle - drone.currentPitch) * EXAM.attAlpha(delta);
@@ -3410,6 +3412,8 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
                 targetYawRate,
                 delta * drone.constants.yawRampSpeed
             );
+            // 落地且馬達關機時不能原地旋轉（槳停了不會轉向），按 W／推油門起飛後才恢復
+            if (drone.targetAltitude <= 0.15 && drone.position.y <= 0.11) drone.currentYawRate = 0;
             drone.rotation.y -= drone.currentYawRate * delta;
 
             // PD高度維持演算法 (適配 0.3kg 機型)
@@ -3610,7 +3614,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             const speedBarPercent = Math.min((speedMagnitude * 3.6 / 30) * 100, 100); // 量程 30 km/h
             document.getElementById('speedBar').style.width = `${speedBarPercent}%`;
 
-            const currentAlt = drone.position.y;
+            const currentAlt = Math.max(0, drone.position.y - 0.10); // 顯示離地高度（物理座標 0.10＝停在地面）
             document.getElementById('telemetryAlt').innerText = currentAlt.toFixed(2);
             const altBarPercent = Math.min((currentAlt / 3.0) * 100, 100);
             document.getElementById('altBar').style.width = `${altBarPercent}%`;
@@ -3917,7 +3921,7 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
     const HEAD_NAME = { OUT: '朝外', IN: '朝內', LEFT: '朝左', RIGHT: '朝右' };
     EX.HEAD = HEAD; EX.HEAD_NAME = HEAD_NAME;
     EX.ALT_MAX = 40;          // 本頁目標高度上限（公尺），取代足球場的 2.6 公尺
-    EX.TAKEOFF_ALT = 1.5;     // 一鍵起飛高度（練習模式）
+    EX.TAKEOFF_ALT = 1.6;   // 物理座標；離地高度 1.5 公尺     // 一鍵起飛高度（練習模式）
 
     // 紙面座標 → 世界座標
     function P(x, y, h) { return new THREE.Vector3(x, h || 0, -y); }
@@ -4037,9 +4041,8 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
             c.fillText(text, w / 2, h / 2 + 8);
         });
         const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({
-            map: t, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
+            map: t, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3 }));
         m.rotation.x = -Math.PI / 2;
-        m.renderOrder = 2;
         if (rot) m.rotation.z = rot;
         m.position.set(cx, lift || 0.02, -cy);
         g.add(m);
@@ -4055,12 +4058,11 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
         });
         t.anisotropy = 8;
         const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshStandardMaterial({
-            map: t, alphaTest: 0.5, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6
+            map: t, alphaTest: 0.5, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2
         }));
         m.rotation.x = -Math.PI / 2; m.rotation.z = Math.PI;   // 字的正面朝應考人
-        m.position.set(cx, 0.02, -cy);
+        m.position.set(cx, 0.006, -cy);                         // 貼平地面（起落架停在上面，不會被蓋住）
         m.receiveShadow = true;
-        m.renderOrder = 2;
         g.add(m);
         return m;
     }
@@ -4125,17 +4127,37 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
         const hemi = new THREE.HemisphereLight(0xdbeafe, 0x55703a, 0.95);
         scene.add(hemi);
         const sun = new THREE.DirectionalLight(0xfff7e6, 1.15);
-        sun.position.set(-30, 60, 25);
+        sun.position.copy(SUN_DIR).multiplyScalar(80);
         sun.castShadow = true;
         sun.shadow.mapSize.set(2048, 2048);
+        sun.shadow.bias = -0.0004;
+        sun.shadow.normalBias = 0.01;
         const sc = sun.shadow.camera;
-        sc.left = -48; sc.right = 48; sc.top = 48; sc.bottom = -48; sc.near = 1; sc.far = 160;
-        sun.target.position.set(0, 0, -4);
+        sc.left = -SHADOW_HALF; sc.right = SHADOW_HALF; sc.top = SHADOW_HALF; sc.bottom = -SHADOW_HALF; sc.near = 20; sc.far = 160;
+        sc.updateProjectionMatrix();
+        sun.target.position.set(0, 0, 0);
         scene.add(sun); scene.add(sun.target);
         EX.lights = { hemi, sun };
         if (renderer) { renderer.toneMappingExposure = 1.0; }
         camera.far = 700; camera.near = 0.05; camera.updateProjectionMatrix();
     }
+    // 太陽方向：仰角約 72°，從應考人左後方照過來，影子落在無人機正下方稍偏右前方
+    const SUN_DIR = new THREE.Vector3(-0.25, 1, 0.22).normalize();
+    const SHADOW_HALF = 10;
+    // 每格把陰影範圍移到無人機影子落點（對齊陰影貼圖格線，移動時影子邊緣不閃爍）
+    function followShadow() {
+        const L = EX.lights; if (!L || !drone || !drone.position) return;
+        // 共用效能模組預設關閉所有陰影（其他遊戲）；術科考場需要太陽影子判斷無人機正下方位置，只開這一盞
+        if (!L.sun.castShadow) L.sun.castShadow = true;
+        const p = drone.position;
+        const gx = p.x - SUN_DIR.x * (p.y / SUN_DIR.y), gz = p.z - SUN_DIR.z * (p.y / SUN_DIR.y);
+        const texel = (SHADOW_HALF * 2) / L.sun.shadow.mapSize.x;
+        const cx = Math.round(gx / texel) * texel, cz = Math.round(gz / texel) * texel;
+        L.sun.target.position.set(cx, 0, cz);
+        L.sun.position.set(cx + SUN_DIR.x * 80, SUN_DIR.y * 80, cz + SUN_DIR.z * 80);
+        L.sun.target.updateMatrixWorld();
+    }
+    EX.followShadow = followShadow;
     function isInDrone(o) { let p = o; while (p) { if (p === drone.mesh) return true; p = p.parent; } return false; }
 
     function buildField() {
@@ -4297,7 +4319,9 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
             strap.position.copy(bat.position); inner.add(strap);
             const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 8), carbon); mast.position.set(0, 0.26, -0.13); inner.add(mast);
             const gnss = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.022, 20), shellMat); gnss.position.set(0, 0.345, -0.13); inner.add(gnss);
-            const cam = new THREE.Mesh(new THREE.SphereGeometry(0.035, 14, 10), dark); cam.position.set(0, -0.045, 0.13); inner.add(cam);
+            const yoke = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.05, 10), dark); yoke.position.set(0, -0.05, 0.06); inner.add(yoke);
+            const pod = new THREE.Mesh(new THREE.SphereGeometry(0.055, 18, 14), shellMat); pod.position.set(0, -0.11, 0.06); inner.add(pod);
+            const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.03, 18), dark); lens.rotation.x = Math.PI / 2; lens.position.set(0, -0.11, 0.105); inner.add(lens);
             const noseBar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.018, 0.012), accent); noseBar.position.set(0, 0.03, D.plate / 2 + 0.004); inner.add(noseBar);
         } else {
             const plate = roundedBox(0.075, 0.012, 0.13, 0.012, carbon); inner.add(plate);
@@ -4360,33 +4384,34 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
             rotors.push(rg);
             // 航行燈：左紅右綠（前）、機尾白（高級第一組燈號識別使用）
             const navColor = front ? (sx > 0 ? 0xff2020 : 0x20ff40) : 0xffffff;
-            const nav = new THREE.Mesh(new THREE.SphereGeometry(big ? 0.016 : 0.006, 10, 8), new THREE.MeshBasicMaterial({ color: navColor }));
-            nav.position.set(mx, -D.mount * 0.4, mz); inner.add(nav);
+            const nav = new THREE.Mesh(new THREE.BoxGeometry(D.motorR * 0.9, D.mount * 0.35, D.motorR * 0.35), new THREE.MeshBasicMaterial({ color: navColor }));
+            nav.position.set(ux * (D.arm + D.motorR * 1.05), 0, uz * (D.arm + D.motorR * 1.05));
+            nav.rotation.y = ang; inner.add(nav);
         });
-        // ---- 起落架 ----
+        // ---- 起落架：左右各兩支斜腳接到前後向的滑橇管，上方一根橫桿（常見的多旋翼考試機外型） ----
         const gh = D.gear, gw = D.foot;
-        if (big) {   // T 型腳架：左右各一支直立管＋橫向滑橇
-            [-1, 1].forEach(side => {
-                const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, gh, 10), carbon);
-                leg.position.set(side * gw * 0.72, -gh / 2, 0); leg.rotation.z = side * 0.32; inner.add(leg);
-                const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, gw * 2.2, 10), carbon);
-                skid.rotation.x = Math.PI / 2; skid.position.set(side * gw, -gh, 0); inner.add(skid);
-                [-1, 1].forEach(e => {
-                    const capE = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), dark);
-                    capE.position.set(side * gw, -gh, e * gw * 1.1); inner.add(capE);
-                });
+        const tubeR = big ? 0.011 : 0.0035, skidR = big ? 0.012 : 0.004;
+        const topX = big ? 0.07 : 0.022, legZ = big ? 0.12 : 0.035, skidLen = big ? gw * 2.3 : gw * 2.4;
+        const legMat = big ? carbon : dark;
+        const rod = (a, b, r) => {   // 兩點之間的圓管
+            const v = new THREE.Vector3().subVectors(b, a), len = v.length();
+            const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), legMat);
+            m.position.copy(a).addScaledVector(v, 0.5);
+            m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize());
+            inner.add(m);
+        };
+        const yb = -gh + skidR;                       // 滑橇管中心高度（管底剛好碰地）
+        [-1, 1].forEach(side => {
+            [-1, 1].forEach(e => rod(new THREE.Vector3(side * topX, -0.005, e * legZ), new THREE.Vector3(side * gw, yb, e * legZ * 1.15), tubeR));
+            const skid = new THREE.Mesh(new THREE.CylinderGeometry(skidR, skidR, skidLen, 12), legMat);
+            skid.rotation.x = Math.PI / 2; skid.position.set(side * gw, yb, 0); inner.add(skid);
+            [-1, 1].forEach(e => {   // 滑橇端蓋
+                const capE = new THREE.Mesh(new THREE.SphereGeometry(skidR * 1.15, 10, 8), dark);
+                capE.position.set(side * gw, yb, e * skidLen / 2); inner.add(capE);
             });
-        } else {   // 小機：四支短腳在機身下方
-            [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([sx, sz]) => {
-                const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.006, gh, 6), dark);
-                leg.position.set(sx * gw * 0.8, -gh / 2, sz * gw * 0.9);
-                leg.rotation.z = -sx * 0.25; leg.rotation.x = sz * 0.2;
-                inner.add(leg);
-                const foot = new THREE.Mesh(new THREE.SphereGeometry(0.007, 8, 6), dark);
-                foot.position.set(sx * gw, -gh, sz * gw * 1.05); inner.add(foot);
-            });
-        }
-        inner.position.y = gh - 0.10;   // 物理高度 0.10 時起落架剛好著地
+        });
+        [-1, 1].forEach(e => rod(new THREE.Vector3(-topX, -0.005, e * legZ), new THREE.Vector3(topX, -0.005, e * legZ), tubeR));
+        inner.position.y = gh - 0.10 + 0.006;   // 物理高度 0.10 時滑橇剛好停在起降點表面上
         inner.traverse(o => { if (o.isMesh && !(o.material && o.material.transparent)) { o.castShadow = true; } });
         root.add(inner);
         root.position.copy(drone.position);
@@ -4618,7 +4643,8 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
         return { thr, yaw, pit, rol };
     };
 
-    EX.updateCore = function (delta) { updateWind(delta); };
+    EX.updateCore = function (delta) {
+        followShadow(); updateWind(delta); };
     EX.setupDaylight = setupDaylight;
     return EX;
 })();
@@ -4653,10 +4679,10 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
     function ctx() {
         const d = drone;
         return {
-            x: d.position.x, y: -d.position.z, h: d.position.y,
+            x: d.position.x, y: -d.position.z, h: Math.max(0, d.position.y - 0.10),   // h：離地高度（與遙測顯示相同）
             vx: d.velocity.x, vy: -d.velocity.z, vz: d.velocity.y,
             hs: Math.hypot(d.velocity.x, d.velocity.z), psi: d.rotation.y,
-            air: d.position.y > 0.25, ground: d.position.y <= 0.105 && d.targetAltitude <= 0.2
+            air: d.position.y > 0.25,   /* 物理座標：離地 0.15 公尺以上算在空中 */ ground: d.position.y <= 0.105 && d.targetAltitude <= 0.2
         };
     }
     EX.ctx = ctx;
@@ -5063,11 +5089,11 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
     function setLock(on) { EX.locked = on; }
 
     function placeDrone(airborne) {
-        drone.position.set(0, airborne ? 1.5 : 0.10, 0);
+        drone.position.set(0, airborne ? 1.6 : 0.10, 0);   // 離地 1.5 公尺
         drone.velocity.set(0, 0, 0);
         drone.rotation.set(0, Math.PI, 0);
         drone.currentPitch = 0; drone.currentRoll = 0; drone.currentYawRate = 0;
-        drone.targetAltitude = airborne ? 1.5 : 0.10;
+        drone.targetAltitude = airborne ? 1.6 : 0.10;
         drone.autoFlightState = 'none';
         drone.gpAltArmed = false;
         const hover = drone.constants.gravity * drone.constants.mass;

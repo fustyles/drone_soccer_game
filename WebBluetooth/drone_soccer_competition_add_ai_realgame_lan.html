@@ -2831,14 +2831,18 @@ function updateDronePhysicsStep(rig, delta) {
     // 都不會像 THREE.MathUtils.lerp(a, b, delta*rate) 在 delta*rate > 1 時
     // 「衝過目標值甚至反向超出」，造成無碰撞也上下抖動不停。
     const pitchRollAlpha = MOTOR.attAlpha(delta) ;
-    const targetPitchAngle = rig.input.pitch * rig.constants.maxTilt;
-    const targetRollAngle = rig.input.roll * rig.constants.maxTilt;
+    // 落地且馬達關機：搖桿不會讓機身傾斜（槳停了沒有推力，傾斜也不會移動），按 W／推油門起飛後才恢復
+    const groundIdle = rig.targetAltitude <= 0.15 && rig.position.y <= 0.11;
+    const targetPitchAngle = groundIdle ? 0 : rig.input.pitch * rig.constants.maxTilt;
+    const targetRollAngle = groundIdle ? 0 : rig.input.roll * rig.constants.maxTilt;
     rig.currentPitch = THREE.MathUtils.lerp(rig.currentPitch, targetPitchAngle, pitchRollAlpha);
     rig.currentRoll = THREE.MathUtils.lerp(rig.currentRoll, targetRollAngle, pitchRollAlpha);
 
     const yawAlpha = 1 - Math.exp(-rig.constants.yawRampSpeed * delta);
     const targetYawRate = rig.input.yaw * rig.constants.yawSpeed;
     rig.currentYawRate = THREE.MathUtils.lerp(rig.currentYawRate, targetYawRate, yawAlpha);
+    // 落地且馬達關機時不能原地旋轉（槳停了不會轉向），按 W／推油門起飛後才恢復
+    if (rig.targetAltitude <= 0.15 && rig.position.y <= 0.11) rig.currentYawRate = 0;
     rig.rotation.y -= rig.currentYawRate * delta;
 
     const altError2 = rig.targetAltitude - rig.position.y;
@@ -5114,7 +5118,7 @@ function updateHUDFor(rig) {
         if (txt.className !== txtCls) txt.className = txtCls;
         if (txt.innerText !== state[1]) txt.innerText = state[1];
     }
-    const alt = document.getElementById(rig.id + '-alt'); if (alt) alt.innerText = rig.position.y.toFixed(2);
+    const alt = document.getElementById(rig.id + '-alt'); if (alt) alt.innerText = Math.max(0, rig.position.y - 0.10).toFixed(2); // 離地高度
     const spd = document.getElementById(rig.id + '-spd'); if (spd) spd.innerText = (rig.velocity.length() * 3.6).toFixed(1);
     const thr = document.getElementById(rig.id + '-thr'); if (thr) thr.innerText = Math.round(rig.input.throttle * 100) + '%';
     if (thr) MOTOR.hud(rig, thr.parentNode, 'after');
@@ -5136,7 +5140,7 @@ function triggerTakeoff(rig) {
         rig.targetAltitude = GOAL_HEIGHT;
         rig.autoFlightState = 'takingoff';
         rig.gpAltArmed = false; // 起飛完成後，油門要先推到中間才接手
-        notify(rig, `自動駕駛：起飛中…爬升至 ${GOAL_HEIGHT} 公尺球門高度`);
+        notify(rig, `自動駕駛：起飛中…爬升至球門中心高度`);
     } else {
         notify(rig, "無法起飛：目前已在空中");
     }
@@ -6889,7 +6893,7 @@ const LAN = (function () {
     function updateSpecStats() {
         const el = $('specStats'); if (!el) return;
         el.innerHTML = PLAYERS.map(r =>
-            `<span style="margin-right:14px"><b style="color:${r.team === 'red' ? '#fda4af' : '#93c5fd'}">${ROLE_NAMES[r.id]}</b> 高 ${r.position.y.toFixed(2)} m　${(r.velocity.length() * 3.6).toFixed(1)} km/h</span>`).join('');
+            `<span style="margin-right:14px"><b style="color:${r.team === 'red' ? '#fda4af' : '#93c5fd'}">${ROLE_NAMES[r.id]}</b> 高 ${Math.max(0, r.position.y - 0.10).toFixed(2)} m　${(r.velocity.length() * 3.6).toFixed(1)} km/h</span>`).join('');
     }
     function prepareSpec() {
         PLAYERS.forEach(r => { if (r.mesh) r.mesh.visible = true; });
