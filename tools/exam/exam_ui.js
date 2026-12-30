@@ -550,7 +550,10 @@
     }
     function openPlan(it) {
         const R = EX.R, cards = CARDS[R.level] || CARDS.b2, practice = R.mode === 'practice';
-        const st = { card: null, go: false, f: { w: '', h: '', dir: '', gap: '', alt: '', speed: '', home: false, fence: false }, uploaded: false, t0: performance.now() };
+        // 常用預設值：先帶入圖卡一的數值；選了圖卡就自動換成該圖卡的數值，應考人只要核對、微調
+        const cardVals = (c) => ({ w: String(c.w), h: String(c.h), dir: c.dir, gap: String(c.gap), alt: String(c.alt) });
+        const DEF_SPEED = { b2: '3', g1: '5', g2: '3', g3: '5' }[R.level] || '5';
+        const st = { card: null, go: false, f: Object.assign(cardVals(cards[0]), { speed: DEF_SPEED, home: false, fence: false }), uploaded: false, t0: performance.now() };
         const previewHtml = () => {
             const f = st.f;
             return (+f.w > 0 && +f.h > 0 && +f.gap > 0 && f.dir && lawn(+f.w, +f.h, f.dir, +f.gap).length <= 400)
@@ -566,7 +569,7 @@
                 `<h3>遙控設備（地面站）設定</h3>` +
                 `<label class="ex-field">規劃區域 長（公尺）<input type="number" min="1" max="100" data-f="w" value="${esc(f.w)}"></label>` +
                 `<label class="ex-field">規劃區域 寬（公尺）<input type="number" min="1" max="100" data-f="h" value="${esc(f.h)}"></label>` +
-                `<label class="ex-field">航線型式<select data-f="dir"><option value="">請選擇</option><option value="v"${f.dir === 'v' ? ' selected' : ''}>${DIR_NAME.v}</option><option value="h"${f.dir === 'h' ? ' selected' : ''}>${DIR_NAME.h}</option></select></label>` +
+                `<label class="ex-field">航線型式<select data-f="dir"><option value="v"${f.dir === 'v' ? ' selected' : ''}>${DIR_NAME.v}</option><option value="h"${f.dir === 'h' ? ' selected' : ''}>${DIR_NAME.h}</option></select></label>` +
                 `<label class="ex-field">航線間距（公尺）<input type="number" min="1" max="20" step="0.5" data-f="gap" value="${esc(f.gap)}"></label>` +
                 `<label class="ex-field">作業高度（公尺）<input type="number" min="1" max="120" data-f="alt" value="${esc(f.alt)}"></label>` +
                 `<label class="ex-field">飛行速度（m/s）<input type="number" min="1" max="15" step="0.5" data-f="speed" value="${esc(f.speed)}"></label>` +
@@ -575,7 +578,7 @@
                 `<div id="exPlanPrev">${previewHtml()}</div>` +
                 `<div class="ex-actions">${practice ? '<button class="ex-b" data-ex="menu">回選單</button>' : ''}<button class="ex-b ${st.uploaded ? 'on' : ''}" data-ex="upload">${uploadBtn()}</button><button class="ex-b pri" data-ex="end">口誦「結束」</button></div>`;
             const m = modal('exPlan', html);
-            m.querySelectorAll('[data-card]').forEach(b => b.onclick = () => { if (!st.go && !practice) EX.addFault('未口誦「3、2、1、Go」即開始設定'); st.go = true; st.card = +b.dataset.card; render(); });
+            m.querySelectorAll('[data-card]').forEach(b => b.onclick = () => { if (!st.go && !practice) EX.addFault('未口誦「3、2、1、Go」即開始設定'); st.go = true; st.card = +b.dataset.card; Object.assign(st.f, cardVals(cards[st.card])); st.uploaded = false; render(); });
             m.querySelectorAll('[data-f]').forEach(inp => {
                 inp.oninput = inp.onchange = () => {
                     st.f[inp.dataset.f] = inp.value; st.uploaded = false;

@@ -39,7 +39,7 @@ def sub_count(s, pattern, repl, want, label, flags=0):
 
 
 # 術科考場用不到、移除後也沒有其他地方呼叫的函式
-DEAD = ['createSoccerField', 'buildInflatableCage', 'setupTargetRings', 'checkRingCollisions',
+DEAD = ['createSoccerField', 'setupLights', 'buildInflatableCage', 'setupTargetRings', 'checkRingCollisions',
         'playChimeSound', 'buildGoalDisplay', 'createExplosion', 'arcScreenGeometry']
 
 
@@ -121,6 +121,7 @@ def build(version):
 
     # ---- 場地：不建足球場、網籠與球門 ----
     s = once(s, '            createSoccerField();\n', '', 'createSoccerField')
+    s = once(s, '            setupLights();\n', '', 'setupLights')   # 紅藍投光燈與燈柱：考場改用 EXAM.setupDaylight()
     s = once(s, '            buildInflatableCage(); // 充氣柱骨架與防護網\n', '', 'buildInflatableCage')
     s = once(s, '            setupTargetRings();\n', '            goalRings.length = 0; // 術科考場沒有球門\n', 'setupTargetRings')
     s = sub_count(s, r'(\n            bindUIEvents\(\);\n)(            animate\(\);\n)',

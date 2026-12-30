@@ -3020,46 +3020,6 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             window.addEventListener('resize', onWindowResize, false);
         }
 
-        // 設置賽博空間光源
-        function setupLights() {
-            const ambientLight = new THREE.AmbientLight(0x071510, 1.2);
-            scene.add(ambientLight);
-
-            const hemiLight = new THREE.HemisphereLight(0x10b981, 0x010409, 0.5); // 綠色穹頂光
-            scene.add(hemiLight);
-
-            // 賽事場地對角高對比度投光燈 (紅、藍)
-            const corners = [
-                { x: -1.8, z: -3.3, color: 0xef4444 }, // 紅區角落
-                { x: 1.8, z: -3.3, color: 0xef4444 },
-                { x: -1.8, z: 3.3, color: 0x3b82f6 },  // 藍區角落
-                { x: 1.8, z: 3.3, color: 0x3b82f6 }
-            ];
-
-            corners.forEach(corner => {
-                const poleGeo = new THREE.CylinderGeometry(0.04, 0.08, 3.5, 8);
-                const poleMat = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.9, roughness: 0.1 });
-                const pole = new THREE.Mesh(poleGeo, poleMat);
-                pole.position.set(corner.x, 1.75, corner.z);
-                pole.castShadow = true;
-                scene.add(pole); pole.userData.perfMerge = 'pole';
-
-                const headGeo = new THREE.SphereGeometry(0.15, 12, 12);
-                const headMat = new THREE.MeshBasicMaterial({ color: corner.color });
-                const head = new THREE.Mesh(headGeo, headMat);
-                head.position.set(corner.x, 3.5, corner.z);
-                scene.add(head); head.userData.perfMerge = 'head';
-
-                const spotLight = new THREE.SpotLight(corner.color, 3.5, 12, Math.PI / 4, 0.5, 1.2);
-                spotLight.position.set(corner.x, 3.5, corner.z);
-                spotLight.target.position.set(corner.x * 0.4, 0, corner.z * 0.4);
-                spotLight.castShadow = true;
-                spotLight.shadow.mapSize.width = 512;
-                spotLight.shadow.mapSize.height = 512;
-                scene.add(spotLight);
-                scene.add(spotLight.target);
-            });
-        }
 
 
 
@@ -3908,7 +3868,6 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
         // 入口啟動
         window.onload = function() {
             initScene();
-            setupLights();
             buildDrone();
             goalRings.length = 0; // 術科考場沒有球門
             setupPadSetup();
@@ -4062,7 +4021,7 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
     //   lin／quad：空氣阻力（決定最高速度與慣性滑行距離）；vmax：定位模式的最高水平速度
     const CRAFTS = {
         mini: {
-            label: '未達 2 公斤（小型四軸）', r: 0.20, foot: 0.10, gear: 0.05,
+            label: '未達 2 公斤（小型四軸）', r: 0.24, foot: 0.09, gear: 0.07,
             tilt: 30, climb: 2.0, yaw: 110, yawRamp: 5.5, tau: 0.11, lin: 0.08, quad: 0.012, vmax: 5,
             spec: {
                 type: '無人多旋翼機（四軸 X 型）', model: 'EX-250 練習機', mtow: '0.9 公斤', payload: '無（0 公斤）', cg: '機身幾何中心',
@@ -4071,7 +4030,7 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
             }
         },
         big: {
-            label: '2 公斤以上（級別 I 考試機）', r: 0.80, foot: 0.32, gear: 0.34,
+            label: '2 公斤以上（級別 I 考試機）', r: 0.78, foot: 0.26, gear: 0.30,
             tilt: 25, climb: 2.5, yaw: 70, yawRamp: 3.0, tau: 0.22, lin: 0.06, quad: 0.012, vmax: 6,
             spec: {
                 type: '無人多旋翼機（四軸 X 型）', model: 'EX-1000 考試機', mtow: '6.5 公斤', payload: '1 公斤', cg: '機身中心（電池置中）',
@@ -4159,24 +4118,39 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
         g.add(m);
         return m;
     }
-    function discMesh(g, cx, cy, r, color, lift) {
-        const m = new THREE.Mesh(new THREE.CircleGeometry(r, 48), lineMat(color, 1));
-        m.rotation.x = -Math.PI / 2;
-        m.position.set(cx, lift || 0.011, -cy);
-        g.add(m);
-        return m;
-    }
     function groundText(g, text, cx, cy, size, color, lift, rot) {
         const t = canvasTex(256, 256, (c, w, h) => {
             c.clearRect(0, 0, w, h);
             c.fillStyle = color; c.font = 'bold 170px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
             c.fillText(text, w / 2, h / 2 + 8);
         });
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({
+            map: t, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
         m.rotation.x = -Math.PI / 2;
+        m.renderOrder = 2;
         if (rot) m.rotation.z = rot;
         m.position.set(cx, lift || 0.02, -cy);
         g.add(m);
+    }
+    // 起降點／興趣點標示：圓形紅底、白色外圈、白字，整塊一張貼圖
+    function padMesh(g, cx, cy, r, text) {
+        const t = canvasTex(512, 512, (c, w, h) => {
+            c.clearRect(0, 0, w, h);
+            c.fillStyle = '#b91c1c'; c.beginPath(); c.arc(w / 2, h / 2, w / 2 - 2, 0, Math.PI * 2); c.fill();
+            c.strokeStyle = '#ffffff'; c.lineWidth = w * 0.03; c.beginPath(); c.arc(w / 2, h / 2, w / 2 - w * 0.035, 0, Math.PI * 2); c.stroke();
+            c.fillStyle = '#ffffff'; c.font = `bold ${Math.round(w * 0.62)}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+            c.fillText(text, w / 2, h / 2 + w * 0.04);
+        });
+        t.anisotropy = 8;
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshStandardMaterial({
+            map: t, alphaTest: 0.5, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6
+        }));
+        m.rotation.x = -Math.PI / 2; m.rotation.z = Math.PI;   // 字的正面朝應考人
+        m.position.set(cx, 0.02, -cy);
+        m.receiveShadow = true;
+        m.renderOrder = 2;
+        g.add(m);
+        return m;
     }
     function labelSprite(text, color, scale) {
         const t = canvasTex(256, 128, (c, w, h) => {
@@ -4271,11 +4245,15 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
         const W = lineMat(0xffffff, 0.95), Y = lineMat(0xfacc15, 0.95), R = lineMat(0xdc2626, 0.92), O = lineMat(0xf59e0b, 0.95);
         rectLine(g, -F.w / 2, F.bottom, F.w / 2, F.top, 0.12, W);
         if (EX.fieldKey === 'small') {
-            segLine(g, 0, F.bottom, 0, F.top, 0.08, W);               // 中線
-            segLine(g, -F.w / 2, 0, F.w / 2, 0, 0.08, W);             // 起降點橫線
+            segLine(g, 0, F.bottom, 0, -1.0, 0.08, W); segLine(g, 0, 1.0, 0, F.top, 0.08, W);            // 中線（不穿過起降點）
+            segLine(g, -F.w / 2, 0, -1.0, 0, 0.08, W); segLine(g, 1.0, 0, F.w / 2, 0, 0.08, W);          // 起降點橫線
             F.rectBands.forEach(([[x0, y0], [x1, y1]]) => rectLine(g, x0, y0, x1, y1, 0.08, Y));
         } else {
-            for (let y = F.bottom; y < F.top; y += 1.6) segLine(g, 0, y, 0, Math.min(F.top, y + 0.9), 0.08, W);   // 中線（虛線）
+            for (let y = F.bottom; y < F.top; y += 1.6) {   // 中線（虛線，不穿過起降點）
+                const y0 = y, y1 = Math.min(F.top, y + 0.9);
+                if (y1 > -1.05 && y0 < 1.05) continue;
+                segLine(g, 0, y0, 0, y1, 0.08, W);
+            }
             segLine(g, -F.w / 2, 2, F.w / 2, 2, 0.1, W); segLine(g, -F.w / 2, -2, F.w / 2, -2, 0.1, W);        // 跑道標線
             // 8 字航線標示範圍（內圈半徑 4、外圈半徑 8；8 字航線半徑 6）
             circleLine(g, -6, 6, 4, 0.1, R); circleLine(g, 6, 6, 4, 0.1, R);
@@ -4285,8 +4263,8 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
             // 矩形航線標示範圍（12 m × 12 m，±2 m）
             rectLine(g, -8, -2, 8, 14, 0.1, O); rectLine(g, -4, 2, 4, 10, 0.1, O);
             // 興趣點 A、B
-            discMesh(g, F.A[0], F.A[1], 1.0, 0xb91c1c, 0.013); groundText(g, 'A', F.A[0], F.A[1], 1.6, '#ffffff', 0.02, Math.PI);
-            discMesh(g, F.B[0], F.B[1], 1.0, 0xb91c1c, 0.013); groundText(g, 'B', F.B[0], F.B[1], 1.6, '#ffffff', 0.02, Math.PI);
+            padMesh(g, F.A[0], F.A[1], 1.0, 'A');
+            padMesh(g, F.B[0], F.B[1], 1.0, 'B');
             // 操作空域邊界（80 m × 20 m）旗桿
             const A = F.airspace;
             [[A.x0, A.y0], [A.x1, A.y0], [A.x0, A.y1], [A.x1, A.y1], [0, A.y1]].forEach(([x, y]) => {
@@ -4301,9 +4279,7 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
             segLine(g, A.x1, A.y0, A.x1, A.y1, 0.06, lineMat(0x38bdf8, 0.5), 0.004);
         }
         // 起降點 H（直徑 2 公尺）
-        discMesh(g, 0, 0, 1.0, 0xb91c1c, 0.014);
-        circleLine(g, 0, 0, 0.96, 0.06, lineMat(0xffffff, 1), 0.016);
-        groundText(g, 'H', 0, 0, 1.5, '#ffffff', 0.02, Math.PI);
+        padMesh(g, 0, 0, 1.0, 'H');
         // 角錐
         Object.entries(F.cones).forEach(([k, [x, y]]) => coneList.push({ key: k, x, y, obj: cone(g, x, y, F.coneColor, F.coneH, k) }));
         // 應考人 P、助手 h、監評人員
@@ -4319,15 +4295,6 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
         person(g, -0.7, F.judge - 0.9, 0x334155, 180); person(g, 0.7, F.judge - 0.9, 0x334155, 180);
         person(g, 0.5, F.helper, 0x0f766e, 180);
         pilotModel = person(g, 0, F.pilot, 0x0e7490, 180);
-        // 應考人前方防護網
-        const netTex = canvasTex(128, 128, (c, w, h) => {
-            c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(30,41,59,.42)'; c.lineWidth = 1.2;
-            for (let i = 0; i <= w; i += 16) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, h); c.stroke(); c.beginPath(); c.moveTo(0, i); c.lineTo(w, i); c.stroke(); }
-        });
-        netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping; netTex.repeat.set(12, 7);
-        const net = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.4), new THREE.MeshBasicMaterial({ map: netTex, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
-        net.position.set(0, 1.2, -F.net); g.add(net);
-        [-2.5, 2.5].forEach(x => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.5, 8), new THREE.MeshStandardMaterial({ color: 0x475569 })); p.position.set(x, 1.25, -F.net); g.add(p); });
         // 風向袋
         windsock = new THREE.Group();
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 5, 8), new THREE.MeshStandardMaterial({ color: 0xd1d5db }));
@@ -4362,70 +4329,153 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
     EX.setPilotVisible = (v) => { if (pilotModel) pilotModel.visible = v; };
 
     // ---------------- 考試機外型 ----------------
+    // 依規格卡的真實尺寸建模（單位：公尺，機頭為 +Z）
+    //   小機：軸距 30 cm、7 吋槳（直徑 17.8 cm）、機身約 16×5×20 cm、短腳架
+    //   大機：軸距 100 cm、22 吋槳（直徑 55.9 cm）、中心板約 32×32 cm、碳管機臂、上置電池與 GNSS 天線、T 型腳架
+    function roundedBox(w, h, d, r, mat) {
+        const sh = new THREE.Shape(), x = -w / 2, z = -d / 2;
+        sh.moveTo(x + r, z); sh.lineTo(x + w - r, z); sh.quadraticCurveTo(x + w, z, x + w, z + r);
+        sh.lineTo(x + w, z + d - r); sh.quadraticCurveTo(x + w, z + d, x + w - r, z + d);
+        sh.lineTo(x + r, z + d); sh.quadraticCurveTo(x, z + d, x, z + d - r);
+        sh.lineTo(x, z + r); sh.quadraticCurveTo(x, z, x + r, z);
+        const bev = Math.min(h * 0.35, r * 0.6);
+        const geo = new THREE.ExtrudeGeometry(sh, { depth: Math.max(0.001, h - bev * 2), bevelEnabled: true, bevelSize: bev, bevelThickness: bev, bevelSegments: 3, curveSegments: 6 });
+        geo.rotateX(Math.PI / 2);
+        geo.translate(0, h / 2 - bev, 0);
+        return new THREE.Mesh(geo, mat);
+    }
+    function bladeGeo(R, chord) {
+        // 一片槳葉：根部窄、中段最寬、槳尖收圓
+        const sh = new THREE.Shape();
+        const r0 = R * 0.12;
+        sh.moveTo(r0, -chord * 0.28);
+        sh.bezierCurveTo(R * 0.35, -chord * 0.62, R * 0.75, -chord * 0.48, R * 0.97, -chord * 0.16);
+        sh.quadraticCurveTo(R * 1.02, 0, R * 0.97, chord * 0.14);
+        sh.bezierCurveTo(R * 0.75, chord * 0.32, R * 0.35, chord * 0.38, r0, chord * 0.22);
+        sh.lineTo(r0, -chord * 0.28);
+        const g = new THREE.ExtrudeGeometry(sh, { depth: chord * 0.05, bevelEnabled: false, curveSegments: 10 });
+        g.rotateX(-Math.PI / 2);
+        return g;
+    }
     function buildCraftModel() {
         const C = EX.craft(), big = EX.craftKey === 'big';
         const old = drone.mesh;
         if (old) scene.remove(old);
         const root = new THREE.Group();
         const inner = new THREE.Group();
-        const s = big ? 1 : 0.32;                       // 外型比例：大機軸距 100 公分、小機 30 公分
-        const arm = 0.5 * s * (big ? 1 : 1.0);
-        const bodyMat = new THREE.MeshStandardMaterial({ color: big ? 0x1f2937 : 0x374151, roughness: 0.45, metalness: 0.3 });
-        const body = new THREE.Mesh(new THREE.BoxGeometry(0.34 * s * (big ? 1 : 1.5), 0.12 * s * (big ? 1 : 1.6), 0.42 * s * (big ? 1 : 1.5)), bodyMat);
-        body.castShadow = true; inner.add(body);
-        const shell = new THREE.Mesh(new THREE.SphereGeometry(0.2 * s * (big ? 1 : 1.4), 18, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-            new THREE.MeshStandardMaterial({ color: big ? 0xe5e7eb : 0xf97316, roughness: 0.35 }));
-        shell.scale.set(1, 0.55, 1.25); shell.position.y = 0.05 * s; shell.castShadow = true; inner.add(shell);
-        // 機頭方向標示（前方亮橘色燈條）
-        const nose = new THREE.Mesh(new THREE.BoxGeometry(0.16 * s * 1.6, 0.04 * s * 1.6, 0.04 * s * 1.6), new THREE.MeshStandardMaterial({ color: 0xfb923c, emissive: 0xea580c, emissiveIntensity: 0.7 }));
-        nose.position.set(0, 0.02 * s, 0.24 * s * (big ? 1 : 1.5)); inner.add(nose);
+        const D = big ? {
+            arm: 0.50, prop: 0.279, chord: 0.052, plate: 0.32, plateH: 0.05, tube: 0.0125, tubeIn: 0.016,
+            motorR: 0.036, motorH: 0.042, mount: 0.03, gear: C.gear, foot: C.foot
+        } : {
+            arm: 0.15, prop: 0.089, chord: 0.020, plate: 0.10, plateH: 0.035, tube: 0.006, tubeIn: 0.010,
+            motorR: 0.012, motorH: 0.016, mount: 0.010, gear: C.gear, foot: C.foot
+        };
+        const carbon = new THREE.MeshStandardMaterial({ color: 0x15181d, roughness: 0.35, metalness: 0.25 });
+        const shellMat = new THREE.MeshStandardMaterial({ color: big ? 0xe8eaed : 0xf1f2f4, roughness: 0.32, metalness: 0.05 });
+        const accent = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4, emissive: 0x7c2d12, emissiveIntensity: 0.25 });
+        const metal = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.28, metalness: 0.85 });
+        const dark = new THREE.MeshStandardMaterial({ color: 0x2a2f36, roughness: 0.5, metalness: 0.3 });
+        // ---- 機身 ----
+        if (big) {
+            const plate = roundedBox(D.plate, D.plateH, D.plate, 0.05, carbon); inner.add(plate);
+            const cover = roundedBox(D.plate * 0.78, 0.07, D.plate * 0.9, 0.06, shellMat); cover.position.y = D.plateH / 2 + 0.035; inner.add(cover);
+            const bat = roundedBox(0.14, 0.085, 0.26, 0.015, new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.6 }));
+            bat.position.set(0, D.plateH / 2 + 0.07 + 0.045, -0.02); inner.add(bat);
+            const strap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.092, 0.025), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.7 }));
+            strap.position.copy(bat.position); inner.add(strap);
+            const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 8), carbon); mast.position.set(0, 0.26, -0.13); inner.add(mast);
+            const gnss = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.022, 20), shellMat); gnss.position.set(0, 0.345, -0.13); inner.add(gnss);
+            const cam = new THREE.Mesh(new THREE.SphereGeometry(0.035, 14, 10), dark); cam.position.set(0, -0.045, 0.13); inner.add(cam);
+            const noseBar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.018, 0.012), accent); noseBar.position.set(0, 0.03, D.plate / 2 + 0.004); inner.add(noseBar);
+        } else {
+            const plate = roundedBox(0.075, 0.012, 0.13, 0.012, carbon); inner.add(plate);
+            const canopy = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), shellMat);
+            canopy.scale.set(0.042, 0.03, 0.075); canopy.position.y = 0.006; inner.add(canopy);
+            const stripe = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), accent);
+            stripe.scale.set(0.0425, 0.0305, 0.03); stripe.position.set(0, 0.006, 0.047); inner.add(stripe);
+            const bat = roundedBox(0.034, 0.022, 0.07, 0.006, new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.6 }));
+            bat.position.set(0, -0.019, -0.005); inner.add(bat);
+            const cam = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.016, 0.012), dark); cam.position.set(0, -0.004, 0.068); inner.add(cam);
+            const gnss = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.006, 14), dark); gnss.position.set(0, 0.038, -0.02); inner.add(gnss);
+        }
+        // ---- 機臂、馬達、螺旋槳 ----
         const rotors = [];
-        const armMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5, metalness: 0.4 });
-        // 順序：右前、左前、右後、左後（對應原本物理的旋轉方向）；機頭為 +Z
-        const corners = [[-1, 1], [1, 1], [-1, -1], [1, -1]];
-        corners.forEach(([sx, sz], i) => {
+        const corners = [[-1, 1], [1, 1], [-1, -1], [1, -1]];   // 順序：右前、左前、右後、左後（對應原本物理的旋轉方向）
+        corners.forEach(([sx, sz]) => {
             const ang = Math.atan2(sx, sz);
-            const a = new THREE.Mesh(new THREE.CylinderGeometry(0.022 * s * 1.5, 0.022 * s * 1.5, arm, 8), armMat);
-            a.rotation.z = Math.PI / 2; a.rotation.y = ang - Math.PI / 2;   // 機臂由機身中心指向馬達
-            a.position.set(Math.sin(ang) * arm / 2, 0, Math.cos(ang) * arm / 2);
-            a.castShadow = true; inner.add(a);
-            const mx = Math.sin(ang) * arm, mz = Math.cos(ang) * arm;
-            const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.045 * s * 1.4, 0.045 * s * 1.4, 0.07 * s * 1.6, 14), new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.7, roughness: 0.3 }));
-            motor.position.set(mx, 0.03 * s, mz); motor.castShadow = true; inner.add(motor);
-            const rg = new THREE.Group();
-            rg.position.set(mx, 0.08 * s * 1.3, mz);
+            const ux = Math.sin(ang), uz = Math.cos(ang);
             const front = sz > 0;
-            const pr = big ? 0.28 : 0.095;
-            const blade = new THREE.Mesh(new THREE.BoxGeometry(pr * 2, 0.006, pr * 0.16), new THREE.MeshStandardMaterial({ color: front ? 0xf97316 : 0x111827, roughness: 0.5 }));
-            blade.castShadow = true; rg.add(blade);
-            const disc = new THREE.Mesh(new THREE.CircleGeometry(pr, 28), new THREE.MeshBasicMaterial({ color: front ? 0xfb923c : 0x334155, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+            // 機臂：機身端較粗、馬達端較細（大機為碳管，小機為一體成形的扁臂）
+            const a0 = big ? D.plate * 0.3 : 0.02;
+            const len = D.arm - a0;
+            const armGeo = big ? new THREE.CylinderGeometry(D.tube, D.tubeIn, len, 12) : new THREE.CylinderGeometry(D.tube, D.tubeIn, len, 4);
+            const a = new THREE.Mesh(armGeo, big ? carbon : shellMat);
+            a.rotation.x = Math.PI / 2;
+            const holder = new THREE.Group();
+            holder.rotation.y = ang;
+            a.position.set(0, 0, a0 + len / 2);
+            if (!big) a.scale.set(2.2, 1, 0.9);
+            holder.add(a);
+            if (big) {   // 機臂折疊座
+                const joint = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.05, 12), dark);
+                joint.rotation.x = Math.PI / 2; joint.position.set(0, 0, a0 + 0.04); holder.add(joint);
+            }
+            inner.add(holder);
+            const mx = ux * D.arm, mz = uz * D.arm;
+            // 馬達座＋外轉子馬達
+            const mount = new THREE.Mesh(new THREE.CylinderGeometry(D.motorR * 1.05, D.motorR * 1.05, D.mount * 0.5, 16), dark);
+            mount.position.set(mx, 0, mz); inner.add(mount);
+            const bell = new THREE.Mesh(new THREE.CylinderGeometry(D.motorR, D.motorR, D.motorH, 20), front ? accent : metal);
+            bell.position.set(mx, D.mount * 0.25 + D.motorH / 2, mz); inner.add(bell);
+            const cap = new THREE.Mesh(new THREE.CylinderGeometry(D.motorR * 0.35, D.motorR * 0.5, D.motorH * 0.4, 12), metal);
+            cap.position.set(mx, D.mount * 0.25 + D.motorH + D.motorH * 0.2, mz); inner.add(cap);
+            // 螺旋槳（兩葉）：前槳橘色、後槳黑色，方便目視判斷機頭
+            const rg = new THREE.Group();
+            rg.position.set(mx, D.mount * 0.25 + D.motorH + D.motorH * 0.25, mz);
+            const pm = new THREE.MeshStandardMaterial({ color: front ? 0xf97316 : 0x1b1e23, roughness: 0.45, side: THREE.DoubleSide });
+            const bg = bladeGeo(D.prop, D.chord * 2.4);
+            [0, Math.PI].forEach(r => {
+                const b = new THREE.Mesh(bg, pm);
+                b.rotation.y = r;
+                b.rotation.x = 0.12 * (r ? -1 : 1);   // 槳距角
+                rg.add(b);
+            });
+            const hub = new THREE.Mesh(new THREE.CylinderGeometry(D.motorR * 0.55, D.motorR * 0.55, D.chord * 0.25, 12), pm);
+            rg.add(hub);
+            const disc = new THREE.Mesh(new THREE.CircleGeometry(D.prop, 32), new THREE.MeshBasicMaterial({ color: front ? 0xfb923c : 0x475569, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false }));
             disc.rotation.x = -Math.PI / 2; rg.add(disc);
             inner.add(rg);
             rotors.push(rg);
-            // 航行燈：左紅右綠、機尾白（高級第一組燈號識別使用，白天也看得到小燈點）
+            // 航行燈：左紅右綠（前）、機尾白（高級第一組燈號識別使用）
             const navColor = front ? (sx > 0 ? 0xff2020 : 0x20ff40) : 0xffffff;
-            const nav = new THREE.Mesh(new THREE.SphereGeometry(big ? 0.035 : 0.018, 8, 8), new THREE.MeshBasicMaterial({ color: navColor }));
-            nav.position.set(mx, -0.02 * s, mz); inner.add(nav);
+            const nav = new THREE.Mesh(new THREE.SphereGeometry(big ? 0.016 : 0.006, 10, 8), new THREE.MeshBasicMaterial({ color: navColor }));
+            nav.position.set(mx, -D.mount * 0.4, mz); inner.add(nav);
         });
-        // 起落架
-        const gearMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
-        const gh = C.gear, gw = C.foot;
-        [-1, 1].forEach(side => {
-            const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.014 * (big ? 1.4 : 0.8), 0.014 * (big ? 1.4 : 0.8), gw * 2.1, 8), gearMat);
-            skid.rotation.x = Math.PI / 2; skid.position.set(side * gw, -gh, 0); inner.add(skid);
-            [-1, 1].forEach(fz => {
-                const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.012 * (big ? 1.4 : 0.8), 0.012 * (big ? 1.4 : 0.8), gh, 6), gearMat);
-                leg.position.set(side * gw * 0.85, -gh / 2, fz * gw * 0.55); leg.rotation.z = side * 0.15; inner.add(leg);
+        // ---- 起落架 ----
+        const gh = D.gear, gw = D.foot;
+        if (big) {   // T 型腳架：左右各一支直立管＋橫向滑橇
+            [-1, 1].forEach(side => {
+                const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, gh, 10), carbon);
+                leg.position.set(side * gw * 0.72, -gh / 2, 0); leg.rotation.z = side * 0.32; inner.add(leg);
+                const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, gw * 2.2, 10), carbon);
+                skid.rotation.x = Math.PI / 2; skid.position.set(side * gw, -gh, 0); inner.add(skid);
+                [-1, 1].forEach(e => {
+                    const capE = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), dark);
+                    capE.position.set(side * gw, -gh, e * gw * 1.1); inner.add(capE);
+                });
             });
-        });
-        if (big) {   // 電池與 GNSS 天線
-            const bat = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.3), new THREE.MeshStandardMaterial({ color: 0x1e40af }));
-            bat.position.set(0, 0.13, -0.02); inner.add(bat);
-            const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.2, 6), armMat); mast.position.set(0, 0.25, -0.12); inner.add(mast);
-            const gnss = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 16), new THREE.MeshStandardMaterial({ color: 0xe5e7eb })); gnss.position.set(0, 0.36, -0.12); inner.add(gnss);
+        } else {   // 小機：四支短腳在機身下方
+            [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([sx, sz]) => {
+                const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.006, gh, 6), dark);
+                leg.position.set(sx * gw * 0.8, -gh / 2, sz * gw * 0.9);
+                leg.rotation.z = -sx * 0.25; leg.rotation.x = sz * 0.2;
+                inner.add(leg);
+                const foot = new THREE.Mesh(new THREE.SphereGeometry(0.007, 8, 6), dark);
+                foot.position.set(sx * gw, -gh, sz * gw * 1.05); inner.add(foot);
+            });
         }
         inner.position.y = gh - 0.10;   // 物理高度 0.10 時起落架剛好著地
-        inner.traverse(o => { if (o.isMesh) o.castShadow = true; });
+        inner.traverse(o => { if (o.isMesh && !(o.material && o.material.transparent)) { o.castShadow = true; } });
         root.add(inner);
         root.position.copy(drone.position);
         scene.add(root);
@@ -4590,11 +4640,19 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
         if (EX.view === 'pilot') {
             const eye = EX.pilotPos();
             camera.position.copy(eye);
-            // 頭部跟著無人機轉動（略為平滑，像真人轉頭）
-            camState.look.lerp(dp, 1 - Math.exp(-delta * 9));
-            camera.lookAt(camState.look);
             const fov = (typeof PILOT_FOV === 'number') ? PILOT_FOV : 50;
             if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+            // 視線：左右跟著無人機；上下盡量把無人機與起降點 H 同時框進畫面
+            //   兩者都放得下 → 取中間；放不下（無人機太高或太遠）→ 無人機放在畫面上方約 1/3 處
+            const dx = dp.x - eye.x, dz = dp.z - eye.z, horiz = Math.max(0.3, Math.hypot(dx, dz));
+            const aDrone = Math.atan2(dp.y - eye.y, horiz);
+            const aH = Math.atan2(-eye.y, Math.max(0.3, Math.hypot(eye.x, eye.z)));
+            const v = fov * D2R;
+            const aim = (aDrone - aH <= v * 0.8) ? (aDrone + aH) / 2 : aDrone - v * 0.3;
+            const dist = Math.hypot(horiz, dp.y - eye.y);
+            const want = new THREE.Vector3(eye.x + dx / horiz * Math.cos(aim) * dist, eye.y + Math.sin(aim) * dist, eye.z + dz / horiz * Math.cos(aim) * dist);
+            camState.look.lerp(want, 1 - Math.exp(-delta * 9));   // 略為平滑，像真人轉頭
+            camera.lookAt(camState.look);
             return true;
         }
         if (camera.fov !== 60) { camera.fov = 60; camera.updateProjectionMatrix(); }
@@ -5562,7 +5620,10 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
     }
     function openPlan(it) {
         const R = EX.R, cards = CARDS[R.level] || CARDS.b2, practice = R.mode === 'practice';
-        const st = { card: null, go: false, f: { w: '', h: '', dir: '', gap: '', alt: '', speed: '', home: false, fence: false }, uploaded: false, t0: performance.now() };
+        // 常用預設值：先帶入圖卡一的數值；選了圖卡就自動換成該圖卡的數值，應考人只要核對、微調
+        const cardVals = (c) => ({ w: String(c.w), h: String(c.h), dir: c.dir, gap: String(c.gap), alt: String(c.alt) });
+        const DEF_SPEED = { b2: '3', g1: '5', g2: '3', g3: '5' }[R.level] || '5';
+        const st = { card: null, go: false, f: Object.assign(cardVals(cards[0]), { speed: DEF_SPEED, home: false, fence: false }), uploaded: false, t0: performance.now() };
         const previewHtml = () => {
             const f = st.f;
             return (+f.w > 0 && +f.h > 0 && +f.gap > 0 && f.dir && lawn(+f.w, +f.h, f.dir, +f.gap).length <= 400)
@@ -5578,7 +5639,7 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
                 `<h3>遙控設備（地面站）設定</h3>` +
                 `<label class="ex-field">規劃區域 長（公尺）<input type="number" min="1" max="100" data-f="w" value="${esc(f.w)}"></label>` +
                 `<label class="ex-field">規劃區域 寬（公尺）<input type="number" min="1" max="100" data-f="h" value="${esc(f.h)}"></label>` +
-                `<label class="ex-field">航線型式<select data-f="dir"><option value="">請選擇</option><option value="v"${f.dir === 'v' ? ' selected' : ''}>${DIR_NAME.v}</option><option value="h"${f.dir === 'h' ? ' selected' : ''}>${DIR_NAME.h}</option></select></label>` +
+                `<label class="ex-field">航線型式<select data-f="dir"><option value="v"${f.dir === 'v' ? ' selected' : ''}>${DIR_NAME.v}</option><option value="h"${f.dir === 'h' ? ' selected' : ''}>${DIR_NAME.h}</option></select></label>` +
                 `<label class="ex-field">航線間距（公尺）<input type="number" min="1" max="20" step="0.5" data-f="gap" value="${esc(f.gap)}"></label>` +
                 `<label class="ex-field">作業高度（公尺）<input type="number" min="1" max="120" data-f="alt" value="${esc(f.alt)}"></label>` +
                 `<label class="ex-field">飛行速度（m/s）<input type="number" min="1" max="15" step="0.5" data-f="speed" value="${esc(f.speed)}"></label>` +
@@ -5587,7 +5648,7 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
                 `<div id="exPlanPrev">${previewHtml()}</div>` +
                 `<div class="ex-actions">${practice ? '<button class="ex-b" data-ex="menu">回選單</button>' : ''}<button class="ex-b ${st.uploaded ? 'on' : ''}" data-ex="upload">${uploadBtn()}</button><button class="ex-b pri" data-ex="end">口誦「結束」</button></div>`;
             const m = modal('exPlan', html);
-            m.querySelectorAll('[data-card]').forEach(b => b.onclick = () => { if (!st.go && !practice) EX.addFault('未口誦「3、2、1、Go」即開始設定'); st.go = true; st.card = +b.dataset.card; render(); });
+            m.querySelectorAll('[data-card]').forEach(b => b.onclick = () => { if (!st.go && !practice) EX.addFault('未口誦「3、2、1、Go」即開始設定'); st.go = true; st.card = +b.dataset.card; Object.assign(st.f, cardVals(cards[st.card])); st.uploaded = false; render(); });
             m.querySelectorAll('[data-f]').forEach(inp => {
                 inp.oninput = inp.onchange = () => {
                     st.f[inp.dataset.f] = inp.value; st.uploaded = false;
