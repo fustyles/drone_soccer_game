@@ -3599,6 +3599,15 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
                 showSystemNotification("無法降落：已在地面");
             }
         }
+        // 鍵盤起降（T 起飛、L 降落）：與鍵盤版相同；區網連線版由連線程式處理
+        window.addEventListener('keydown', (e) => {
+            if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || window.__lan) return;
+            const tag = e.target && e.target.tagName;
+            if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+            const k = e.key.toLowerCase();
+            if (k === 't') triggerTakeoff();
+            else if (k === 'l') triggerLanding();
+        });
 
         // 行動端觸控搖桿
         function setupTouchControls() {
