@@ -4389,6 +4389,15 @@ function triggerGlobalLanding() {
     triggerLanding(D2);
     triggerAttackerLanding();
 }
+// 鍵盤起降（T 起飛、L 降落）：與鍵盤版相同，作用於所有無人機（與畫面上的起飛／降落按鈕相同）；區網連線版由連線程式處理
+window.addEventListener('keydown', (e) => {
+    if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || window.__lan) return;
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    const k = e.key.toLowerCase();
+    if (k === 't') triggerGlobalTakeoff();
+    else if (k === 'l') triggerGlobalLanding();
+});
 function toggleSound() {
     soundEnabled = !soundEnabled;
     [D1, D2].forEach(rig => {
