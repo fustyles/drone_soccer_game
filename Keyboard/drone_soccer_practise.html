@@ -350,7 +350,7 @@ html.touch-device #gameClockPanel {
                     <div class="flex flex-col">
                         <span class="text-[10px] text-slate-400 uppercase">高度</span>
                         <div class="flex items-baseline gap-1 mt-1">
-                            <span id="telemetryAlt" class="text-2xl font-bold tech-font text-cyan-300">0.10</span>
+                            <span id="telemetryAlt" class="text-2xl font-bold tech-font text-cyan-300">0.00</span>
                             <span class="text-[10px] text-slate-500">m</span>
                         </div>
                         <div class="w-full bg-slate-900 h-1 rounded-full mt-1.5 overflow-hidden">
@@ -2669,7 +2669,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
                     keys[key] = false;
                     if (key === 'control') e.preventDefault(); // 同樣攔截 keyup，避免瀏覽器事後補觸發選單焦點跳轉
                     if (key === ' ' || key === 'control' || key === 'w' || key === 's') {
-                        showSystemNotification(`定高調整完成：${drone.targetAltitude.toFixed(2)} 米`);
+                        showSystemNotification(drone.targetAltitude <= 0.15 ? '已降落在地面，馬達停止（按住 W 起飛）' : `定高調整完成：${Math.max(0, drone.targetAltitude - 0.10).toFixed(2)} 米`);
                     }
                 }
             });
@@ -2680,7 +2680,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             if (drone.position.y < 0.15) {
                 drone.targetAltitude = GOAL_HEIGHT;
                 drone.autoFlightState = 'takingoff';
-                showSystemNotification("自動駕駛：起飛中... 攀升至 2.2m 等高球門區");
+                showSystemNotification("自動駕駛：起飛中... 攀升至球門中心高度");
             } else {
                 showSystemNotification("無法起飛：已在空中懸停");
             }
@@ -2845,8 +2845,10 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             else if (!drone.touchActiveLeft) drone.input.yaw = 0;
 
             // 平滑計算目標俯仰及側滾傾角
-            const targetPitchAngle = drone.input.pitch * drone.constants.maxTilt;
-            const targetRollAngle = drone.input.roll * drone.constants.maxTilt;
+            // 落地且馬達關機：搖桿不會讓機身傾斜（槳停了沒有推力，傾斜也不會移動），按 W／推油門起飛後才恢復
+            const groundIdle = drone.targetAltitude <= 0.15 && drone.position.y <= 0.11;
+            const targetPitchAngle = groundIdle ? 0 : drone.input.pitch * drone.constants.maxTilt;
+            const targetRollAngle = groundIdle ? 0 : drone.input.roll * drone.constants.maxTilt;
 
             drone.currentPitch = drone.currentPitch + (targetPitchAngle - drone.currentPitch) * MOTOR.attAlpha(delta);
             drone.currentRoll = drone.currentRoll + (targetRollAngle - drone.currentRoll) * MOTOR.attAlpha(delta);
@@ -2860,6 +2862,8 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
                 targetYawRate,
                 delta * drone.constants.yawRampSpeed
             );
+            // 落地且馬達關機時不能原地旋轉（槳停了不會轉向），按 W／推油門起飛後才恢復
+            if (drone.targetAltitude <= 0.15 && drone.position.y <= 0.11) drone.currentYawRate = 0;
             drone.rotation.y -= drone.currentYawRate * delta;
 
             // PD高度維持演算法 (適配 0.3kg 機型)
@@ -3216,7 +3220,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             const speedBarPercent = Math.min((speedMagnitude * 3.6 / 30) * 100, 100); // 量程 30 km/h
             document.getElementById('speedBar').style.width = `${speedBarPercent}%`;
 
-            const currentAlt = drone.position.y;
+            const currentAlt = Math.max(0, drone.position.y - 0.10); // 顯示離地高度（物理座標 0.10＝停在地面）
             document.getElementById('telemetryAlt').innerText = currentAlt.toFixed(2);
             const altBarPercent = Math.min((currentAlt / 3.0) * 100, 100);
             document.getElementById('altBar').style.width = `${altBarPercent}%`;

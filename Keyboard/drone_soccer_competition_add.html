@@ -272,7 +272,7 @@ html.touch-device [id$="-gameClockPanel"] {
                             </div>
                             <div class="flex flex-col">
                                 <span class="text-[8px] text-slate-400 uppercase">高度</span>
-                                <div class="flex items-baseline gap-1"><span id="a-telemetryAlt" class="text-base font-bold tech-font text-cyan-300">0.10</span><span class="text-[8px] text-slate-500">m</span></div>
+                                <div class="flex items-baseline gap-1"><span id="a-telemetryAlt" class="text-base font-bold tech-font text-cyan-300">0.00</span><span class="text-[8px] text-slate-500">m</span></div>
                                 <div class="w-full bg-slate-900 h-1 rounded-full mt-1 overflow-hidden"><div id="a-altBar" class="bg-cyan-400 h-full w-[10%] transition-all duration-200"></div></div>
                             </div>
                             <div class="flex flex-col">
@@ -420,7 +420,7 @@ html.touch-device [id$="-gameClockPanel"] {
                             </div>
                             <div class="flex flex-col">
                                 <span class="text-[8px] text-slate-400 uppercase">高度</span>
-                                <div class="flex items-baseline gap-1"><span id="d-telemetryAlt" class="text-base font-bold tech-font text-cyan-300">0.10</span><span class="text-[8px] text-slate-500">m</span></div>
+                                <div class="flex items-baseline gap-1"><span id="d-telemetryAlt" class="text-base font-bold tech-font text-cyan-300">0.00</span><span class="text-[8px] text-slate-500">m</span></div>
                                 <div class="w-full bg-slate-900 h-1 rounded-full mt-1 overflow-hidden"><div id="d-altBar" class="bg-cyan-400 h-full w-[10%] transition-all duration-200"></div></div>
                             </div>
                             <div class="flex flex-col">
@@ -568,7 +568,7 @@ html.touch-device [id$="-gameClockPanel"] {
                             </div>
                             <div class="flex flex-col">
                                 <span class="text-[8px] text-slate-400 uppercase">高度</span>
-                                <div class="flex items-baseline gap-1"><span id="e-telemetryAlt" class="text-base font-bold tech-font text-cyan-300">0.10</span><span class="text-[8px] text-slate-500">m</span></div>
+                                <div class="flex items-baseline gap-1"><span id="e-telemetryAlt" class="text-base font-bold tech-font text-cyan-300">0.00</span><span class="text-[8px] text-slate-500">m</span></div>
                                 <div class="w-full bg-slate-900 h-1 rounded-full mt-1 overflow-hidden"><div id="e-altBar" class="bg-cyan-400 h-full w-[10%] transition-all duration-200"></div></div>
                             </div>
                             <div class="flex flex-col">
@@ -2764,14 +2764,18 @@ function updateDronePhysicsStep(rig, delta) {
     // 像 THREE.MathUtils.lerp(a, b, delta*rate) 在 delta*rate > 1 時那樣衝過目標值
     // 甚至反向超出，這正是「無碰撞也會上下抖動不停」的根因。
     const pitchRollAlpha = MOTOR.attAlpha(delta) ;
-    const targetPitchAngle = rig.input.pitch * rig.constants.maxTilt;
-    const targetRollAngle = rig.input.roll * rig.constants.maxTilt;
+    // 落地且馬達關機：搖桿不會讓機身傾斜（槳停了沒有推力，傾斜也不會移動），按 W／推油門起飛後才恢復
+    const groundIdle = rig.targetAltitude <= 0.15 && rig.position.y <= 0.11;
+    const targetPitchAngle = groundIdle ? 0 : rig.input.pitch * rig.constants.maxTilt;
+    const targetRollAngle = groundIdle ? 0 : rig.input.roll * rig.constants.maxTilt;
     rig.currentPitch = THREE.MathUtils.lerp(rig.currentPitch, targetPitchAngle, pitchRollAlpha);
     rig.currentRoll = THREE.MathUtils.lerp(rig.currentRoll, targetRollAngle, pitchRollAlpha);
 
     const yawAlpha = 1 - Math.exp(-rig.constants.yawRampSpeed * delta);
     const targetYawRate = rig.input.yaw * rig.constants.yawSpeed;
     rig.currentYawRate = THREE.MathUtils.lerp(rig.currentYawRate, targetYawRate, yawAlpha);
+    // 落地且馬達關機時不能原地旋轉（槳停了不會轉向），按 W／推油門起飛後才恢復
+    if (rig.targetAltitude <= 0.15 && rig.position.y <= 0.11) rig.currentYawRate = 0;
     rig.rotation.y -= rig.currentYawRate * delta;
 
     const altError2 = rig.targetAltitude - rig.position.y;
@@ -3186,7 +3190,7 @@ function updateHUDFor(rig) {
     const speedBar = document.getElementById(p + 'speedBar');
     if (speedBar) speedBar.style.width = `${speedBarPercent}%`;
 
-    const currentAlt = rig.position.y;
+    const currentAlt = Math.max(0, rig.position.y - 0.10); // 顯示離地高度（物理座標 0.10＝停在地面）
     const altEl = document.getElementById(p + 'telemetryAlt');
     if (altEl) altEl.innerText = currentAlt.toFixed(2);
     const altBarPercent = Math.min((currentAlt / 3.0) * 100, 100);
@@ -3242,7 +3246,7 @@ function triggerTakeoff(rig) {
     if (rig.position.y < 0.15) {
         rig.targetAltitude = GOAL_HEIGHT;
         rig.autoFlightState = 'takingoff';
-        notify(rig, `自動駕駛：起飛中…爬升至 ${GOAL_HEIGHT} 公尺球門高度`);
+        notify(rig, `自動駕駛：起飛中…爬升至球門中心高度`);
     } else {
         notify(rig, "無法起飛：目前已在空中");
     }

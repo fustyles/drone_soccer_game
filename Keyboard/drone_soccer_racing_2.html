@@ -395,7 +395,7 @@ html.touch-device #gameClockPanel {
                     <div class="flex flex-col">
                         <span class="text-[10px] text-slate-400 uppercase">高度</span>
                         <div class="flex items-baseline gap-1 mt-1">
-                            <span id="telemetryAlt" class="text-2xl font-bold tech-font text-cyan-300">0.10</span>
+                            <span id="telemetryAlt" class="text-2xl font-bold tech-font text-cyan-300">0.00</span>
                             <span class="text-[10px] text-slate-500">m</span>
                         </div>
                         <div class="w-full bg-slate-900 h-1 rounded-full mt-1.5 overflow-hidden">
@@ -2245,7 +2245,7 @@ function setupKeyboard() {
             keys[key] = false;
             if (key === 'control') e.preventDefault();
             if (key === ' ' || key === 'control' || key === 'w' || key === 's') {
-                showSystemNotification(`定高調整完成：${drone.targetAltitude.toFixed(2)} 米`);
+                showSystemNotification(drone.targetAltitude <= 0.15 ? '已降落在地面，馬達停止（按住 W 起飛）' : `定高調整完成：${Math.max(0, drone.targetAltitude - 0.10).toFixed(2)} 米`);
             }
         }
     });
@@ -2612,14 +2612,18 @@ function updateDronePhysics(delta) {
         guard++;
         const subPrevPos = drone.position.clone();
 
-        const targetPitchAngle = drone.input.pitch * drone.constants.maxTilt;
-        const targetRollAngle = drone.input.roll * drone.constants.maxTilt;
+        // 落地且馬達關機：搖桿不會讓機身傾斜（槳停了沒有推力，傾斜也不會移動），按 W／推油門起飛後才恢復
+        const groundIdle = drone.targetAltitude <= 0.15 && drone.position.y <= 0.11;
+        const targetPitchAngle = groundIdle ? 0 : drone.input.pitch * drone.constants.maxTilt;
+        const targetRollAngle = groundIdle ? 0 : drone.input.roll * drone.constants.maxTilt;
 
         drone.currentPitch = drone.currentPitch + (targetPitchAngle - drone.currentPitch) * MOTOR.attAlpha(step);
         drone.currentRoll = drone.currentRoll + (targetRollAngle - drone.currentRoll) * MOTOR.attAlpha(step);
 
         const targetYawRate = drone.input.yaw * drone.constants.yawSpeed;
         drone.currentYawRate = THREE.MathUtils.lerp(drone.currentYawRate, targetYawRate, step * drone.constants.yawRampSpeed);
+        // 落地且馬達關機時不能原地旋轉（槳停了不會轉向），按 W／推油門起飛後才恢復
+        if (drone.targetAltitude <= 0.15 && drone.position.y <= 0.11) drone.currentYawRate = 0;
         drone.rotation.y -= drone.currentYawRate * step;
 
         const altError = drone.targetAltitude - drone.position.y;
@@ -2842,7 +2846,7 @@ function updateHUD() {
     const speedBarPercent = Math.min((speedMagnitude * 3.6 / 30) * 100, 100);
     document.getElementById('speedBar').style.width = `${speedBarPercent}%`;
 
-    const currentAlt = drone.position.y;
+    const currentAlt = Math.max(0, drone.position.y - 0.10); // 顯示離地高度（物理座標 0.10＝停在地面）
     document.getElementById('telemetryAlt').innerText = currentAlt.toFixed(2);
     const altBarPercent = Math.min((currentAlt / 3.0) * 100, 100);
     document.getElementById('altBar').style.width = `${altBarPercent}%`;
