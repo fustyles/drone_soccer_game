@@ -16,6 +16,7 @@ GROUPS = [
     ('multi', '多人同機對戰', '同一台電腦分割畫面，多位玩家一起玩'),
     ('fai', 'FAI 正式賽制', '依 FAI 無人機足球規則：三局兩勝、局間休息、罰球與點球大戰'),
     ('racing', '競速關卡', '穿越障礙計時挑戰'),
+    ('exam', '術科測驗模擬', '依民航局 AC 107-005D 練習遙控無人機專業操作證（多旋翼機）術科測驗'),
     ('lan', '區網連線對戰', '每位玩家一台電腦（或平板、手機），另一台電腦當主機觀戰'),
 ]
 # (檔名, 名稱, 說明, 人數標籤, 其他標籤, 分組)
@@ -35,6 +36,7 @@ GAMES = [
     ('drone_soccer_racing_2.html', '立體迷宮競速', '3m 立方的水管晶格迷宮，易／中／難三種格數，從入口穿到對角出口；可選撞網回彈或碰壁即失敗。', '1 人', ['計時'], 'racing'),
     ('drone_soccer_racing_3.html', '九宮格競速', '依 1→9 順序穿越九宮格框，6 個關卡跳躍距離逐步加大。', '1 人', ['計時'], 'racing'),
     ('drone_soccer_racing_4.html', '單軌隧道穿越', '唯一路徑的水管隧道，6 個關卡場地由 3m 擴大到 8m 立方；可選撞網回彈或碰壁即失敗。', '1 人', ['計時'], 'racing'),
+    ('drone_exam_multirotor.html', '多旋翼機術科測驗', '基本級（未達 2 公斤、級別 I）與高級第一～三組：真實比例考場、考試機與風，飛行前後檢查、設定飛行任務、四面停懸、8 字、矩形航線、側飛、五邊、緊急返航與口頭問答，自動評分並產生術科測驗報告表；可選模擬考或單項練習。', '1 人', ['測驗'], 'exam'),
     ('drone_soccer_competition_add_ai_lan.html', '連線：玩家隊 vs AI 隊', '藍隊 3 位玩家各用一台裝置，對戰 AI 紅隊。', '3 人', ['AI 對手', '連線'], 'lan'),
     ('drone_soccer_competition_add_ai_realgame_lan.html', '連線：FAI 賽制 vs AI 隊', 'FAI 正式賽流程，藍隊 3 位玩家連線對戰 AI 紅隊。', '3 人', ['AI 對手', 'FAI', '連線'], 'lan'),
     ('drone_soccer_competition_addadd_lan.html', '連線：3v3 六人對戰', '紅藍兩隊 6 位玩家各用一台裝置對戰。', '6 人', ['連線'], 'lan'),
@@ -148,7 +150,7 @@ PS2_LIBS = [
 PS2_LIBS_NOTE = 'makerviet 的 Arduino-PS2X-ESP32-Makerbot 分支是為 VIA Makerbot ESP32 板修改，頁面沒有寫支援 ESP32-C3／S3，所以不列入建議'
 
 EXTEND_NOTES = [
-    'PS2 範例程式預設送 8 個值「LX,LY,RX,RY,R1,R2,L1,L2」：R1 起飛、R2 降落、L1 教練接管（教練機模式，按一下切換），L2 目前沒有用到；所有遊戲都已內建',
+    'PS2 範例程式預設送 8 個值「LX,LY,RX,RY,R1,R2,L1,L2」：R1 起飛、R2 降落、L1 教練接管（教練機模式，按一下切換），L2 在「多旋翼機術科測驗」當作口誦（「3、2、1、Go」／「結束」），其他遊戲沒有用到；所有遊戲都已內建',
     '也相容只送 4 個值「LX,LY,RX,RY」或 6 個值「LX,LY,RX,RY,R1,R2」：沒有傳的值不處理，遊戲沒用到的值（例如 L2，或更多的值）直接略過，不會出錯',
     'R1、R2、L1、L2 的值只會是 1（按下）或 0（放開）',
     '按下一次只觸發一次：範例程式用 PS2X 的 ButtonPressed()，按下時只送一次 1；R1、R2 同時為 1 視為沒按',
@@ -309,7 +311,7 @@ def icon(key):
             f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{ICONS[key]}</svg>')
 
 
-TAG_CLASS = {'教練機': 'coach', 'AI 對手': 'ai', 'FAI': 'fai', '連線': 'lan', '合作': 'co', '計時': 'time'}
+TAG_CLASS = {'測驗': 'fai', '教練機': 'coach', 'AI 對手': 'ai', 'FAI': 'fai', '連線': 'lan', '合作': 'co', '計時': 'time'}
 
 
 def card(folder, g):
@@ -342,7 +344,7 @@ def section(folder):
                    '<h4>接線與測試步驟</h4><ol>' + ''.join(f'<li>{esc(x)}</li>' for x in WIRING_STEPS) + '</ol>'
                    '<h4>常見問題</h4><ul>' + ''.join(f'<li>{esc(x)}</li>' for x in WIRING_FAQ) + '</ul>'
                    '<h4>資料格式</h4><ul>' + ''.join(f'<li>{esc(x)}</li>' for x in DATA_FORMAT) + '</ul>'
-                   '<h4>按鍵起降（R1 起飛、R2 降落、L1 教練接管）</h4><ul>' + ''.join(f'<li>{esc(x)}</li>' for x in EXTEND_NOTES) + '</ul>'
+                   '<h4>按鍵起降（R1 起飛、R2 降落、L1 教練接管、L2 口誦）</h4><ul>' + ''.join(f'<li>{esc(x)}</li>' for x in EXTEND_NOTES) + '</ul>'
                    f'<p>Arduino 送出範例：</p><pre class="mono">{esc(EXTEND_ARDUINO)}</pre></details>')
     for gid, gname, gsub in GROUPS:
         games = [g for g in GAMES if g[5] == gid and exists(key, g[0])]
@@ -411,7 +413,7 @@ def build_index():
 <h2 class="pick">第一步：選擇你的操控方式　<a class="to-all" href="#all-games">或直接看所有遊戲總表 ↓</a></h2>
 <nav class="picker">{picks}</nav>
 
-<div class="guide"><b>怎麼挑遊戲？</b>　第一次玩先從「入門練習」開始熟悉操控 → 再到「單人挑戰 AI」 → 和朋友一起玩選「多人同機對戰」或「區網連線對戰」 → 想體驗正式比賽選「FAI 正式賽制」。卡片上的標籤標示玩家人數與玩法。每個遊戲都能在地面切換有刷／無刷馬達與 3 段速度檔位（B／G 鍵；鍵盤多人版為 Shift+B／Shift+G），預設有刷、低速。</div>
+<div class="guide"><b>怎麼挑遊戲？</b>　第一次玩先從「入門練習」開始熟悉操控 → 再到「單人挑戰 AI」 → 和朋友一起玩選「多人同機對戰」或「區網連線對戰」 → 想體驗正式比賽選「FAI 正式賽制」；準備考無人機專業操作證選「術科測驗模擬」。卡片上的標籤標示玩家人數與玩法。每個遊戲都能在地面切換有刷／無刷馬達與 3 段速度檔位（B／G 鍵；鍵盤多人版為 Shift+B／Shift+G），預設有刷、低速。</div>
 
 {chr(10).join(section(f) for f in FOLDERS)}
 
@@ -487,6 +489,7 @@ def build_readme(count):
           '| T／L | 一鍵起飛／降落 |', '| C | 切換鏡頭視角（追蹤／操控手／座艙／自由） |', '| [ ／ ] | 操控手視野縮小／放大 |',
           '| Ctrl＋Shift＋方向鍵 | 移動操控手站位（單人遊戲；Ctrl＋Shift＋Home 回到預設） |', '| R | 重設 |', '| M | 靜音 |',
           '| B | 切換有刷／無刷馬達（在地面時；預設有刷） |', '| G | 切換速度檔位（低／中／高；預設低速） |', '',
+          'USB 手把、藍牙控制板、序列埠控制板版本也能用電腦鍵盤的 T／L 起飛／降落（多人遊戲為全部無人機一起，與畫面上的起飛／降落按鈕相同）、[ ／ ] 調整視野、Ctrl＋Shift＋方向鍵移動站位（自由練習、前鋒機挑戰、防守機挑戰）、B／G 切換馬達與檔位。', '',
           '### 操控手站位', '',
           '原本的定中、定左、定右三種固定視角合併成一個「操控手」視角，比賽前或比賽中都能依個人習慣自由調整站立位置：', '',
           '- 範圍：左右到場地兩側邊緣（中線左右各 1.5 公尺，等於場地寬度 3 公尺），前後從貼網到網後 1 公尺；眼睛高度固定 1.53 公尺（165 公分身高）',

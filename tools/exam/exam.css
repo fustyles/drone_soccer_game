@@ -1,0 +1,97 @@
+/*
+ * 作者：法蘭斯 (台灣高雄)
+ * 網站：https://github.com/fustyles
+ * 多旋翼機術科測驗模擬：介面樣式（由 tools/exam/build_exam.py 嵌入各版本頁面）
+ */
+/* 足球遊戲專用的按鈕在本頁不使用 */
+#btnRole, [data-motor-kind] { display: none !important; }
+body.ex-strict #exTelemetryHide, body.ex-strict footer > div:first-child, body.ex-strict .ex-hide-strict { display: none !important; }
+body.ex-strict .absolute.right-4.top-24 { display: none !important; }
+
+.ex-panel { background: rgba(2, 6, 23, .78); border: 1px solid rgba(56, 189, 248, .35); border-radius: 14px; color: #e2e8f0;
+    padding: 10px 14px; min-width: 230px; max-width: min(430px, 46vw); font-size: 12px; line-height: 1.55; backdrop-filter: blur(6px);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, .35); }
+.ex-panel .ex-lv { font-size: 10px; letter-spacing: .08em; color: #7dd3fc; }
+.ex-panel .ex-item { font-size: 15px; font-weight: 800; color: #fde68a; margin-top: 2px; }
+.ex-panel .ex-ins { margin-top: 4px; color: #f8fafc; font-size: 13px; }
+.ex-panel .ex-sub { color: #94a3b8; font-size: 11px; margin-top: 4px; }
+.ex-panel .ex-row { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; color: #cbd5e1; font-size: 11px; }
+.ex-panel .ex-faults { margin-top: 6px; color: #fca5a5; font-size: 11px; max-height: 6.5em; overflow: hidden; }
+.ex-panel .ex-faults div::before { content: '✗ '; }
+.ex-panel .ex-btns { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.ex-b { font: inherit; font-size: 12px; border: 1px solid rgba(148, 163, 184, .35); background: rgba(30, 41, 59, .9); color: #e2e8f0;
+    border-radius: 9px; padding: 5px 11px; cursor: pointer; pointer-events: auto; }
+.ex-b:hover { border-color: #7dd3fc; color: #fff; }
+.ex-b.pri { background: #2563eb; border-color: #3b82f6; color: #fff; font-weight: 700; }
+.ex-b.warn { background: #7f1d1d; border-color: #b91c1c; color: #fecaca; }
+.ex-b.on { background: #0e7490; border-color: #22d3ee; color: #fff; }
+.ex-b:disabled { opacity: .45; cursor: default; }
+
+/* 讀秒與大字提示（畫面上方中央） */
+#exCount { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); z-index: 30; pointer-events: none;
+    font-size: 46px; font-weight: 900; color: #fde047; text-shadow: 0 2px 12px rgba(0, 0, 0, .7); display: none; }
+#exCount small { display: block; font-size: 13px; font-weight: 700; color: #f8fafc; text-align: center; }
+#exBanner { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 45; pointer-events: none;
+    font-size: clamp(22px, 4vw, 40px); font-weight: 900; color: #fff; text-shadow: 0 3px 18px rgba(0, 0, 0, .8); opacity: 0;
+    transition: opacity .25s; text-align: center; white-space: nowrap; }
+#exBanner.show { opacity: 1; }
+#exBanner.bad { color: #fca5a5; }
+#exBanner.good { color: #86efac; }
+
+/* 口誦按鈕（觸控與滑鼠用；鍵盤為 Enter，手把／控制板為 L2） */
+#exCall { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 35; display: none; pointer-events: auto;
+    font: inherit; font-weight: 800; font-size: 15px; color: #0f172a; background: #fde047; border: 0; border-radius: 999px;
+    padding: 10px 22px; box-shadow: 0 6px 24px rgba(0, 0, 0, .4); cursor: pointer; }
+#exCall.show { display: block; animation: exPulse 1.2s infinite; }
+@keyframes exPulse { 50% { box-shadow: 0 0 0 10px rgba(253, 224, 71, .18), 0 6px 24px rgba(0, 0, 0, .4); } }
+
+/* 對話框 */
+.ex-modal { position: absolute; inset: 0; z-index: 80; display: flex; align-items: flex-start; justify-content: center; overflow-y: auto;
+    background: rgba(2, 6, 23, .86); padding: 24px 12px; }
+.ex-modal[hidden] { display: none; }
+.ex-card { background: #0b1220; border: 1px solid rgba(56, 189, 248, .3); border-radius: 18px; color: #e2e8f0; width: 100%;
+    max-width: 760px; margin: auto; padding: 18px 20px; font-size: 14px; line-height: 1.65; box-shadow: 0 0 60px rgba(14, 165, 233, .12); }
+.ex-card h2 { font-size: 22px; font-weight: 900; margin: 0 0 4px; color: #7dd3fc; }
+.ex-card h3 { font-size: 15px; font-weight: 800; margin: 14px 0 6px; color: #fde68a; }
+.ex-card p { margin: 4px 0; }
+.ex-card .muted { color: #94a3b8; font-size: 12px; }
+.ex-card .ex-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.ex-opt { display: block; text-align: left; font: inherit; font-size: 13px; padding: 9px 11px; border-radius: 11px; cursor: pointer;
+    border: 1px solid rgba(148, 163, 184, .3); background: rgba(15, 23, 42, .9); color: #e2e8f0; }
+.ex-opt b { display: block; font-size: 14px; color: #fff; }
+.ex-opt span { color: #94a3b8; font-size: 11.5px; }
+.ex-opt.on { border-color: #38bdf8; background: rgba(14, 116, 144, .45); }
+.ex-opt:disabled { opacity: .4; cursor: default; }
+.ex-card .ex-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 16px; }
+.ex-card table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ex-card th, .ex-card td { border: 1px solid rgba(148, 163, 184, .3); padding: 5px 8px; text-align: left; vertical-align: top; }
+.ex-card th { background: rgba(30, 41, 59, .9); color: #cbd5e1; font-weight: 700; }
+.ex-card td.c { text-align: center; width: 44px; font-weight: 800; }
+.ex-card .ok { color: #86efac; }
+.ex-card .ng { color: #fca5a5; }
+.ex-card .na { color: #94a3b8; }
+.ex-card input[type=number], .ex-card select { font: inherit; background: #0f172a; color: #f8fafc; border: 1px solid rgba(148, 163, 184, .4);
+    border-radius: 8px; padding: 4px 8px; width: 7em; }
+.ex-card label.ex-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0;
+    border-bottom: 1px dashed rgba(148, 163, 184, .18); }
+.ex-yn { display: inline-flex; gap: 4px; }
+.ex-yn button { font: inherit; font-size: 12px; padding: 2px 10px; border-radius: 7px; border: 1px solid rgba(148, 163, 184, .35);
+    background: #0f172a; color: #cbd5e1; cursor: pointer; }
+.ex-yn button.on.y { background: #14532d; border-color: #22c55e; color: #fff; }
+.ex-yn button.on.n { background: #7f1d1d; border-color: #ef4444; color: #fff; }
+.ex-station { font: inherit; font-size: 12px; padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(250, 204, 21, .5);
+    background: rgba(66, 32, 6, .6); color: #fde68a; cursor: pointer; }
+.ex-station.done { border-color: #22c55e; background: rgba(20, 83, 45, .6); color: #bbf7d0; }
+.ex-sticks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.ex-sticks div { text-align: center; padding: 6px 4px; border-radius: 9px; border: 1px solid rgba(148, 163, 184, .3); font-size: 12px; color: #94a3b8; }
+.ex-sticks div.done { border-color: #22c55e; color: #bbf7d0; background: rgba(20, 83, 45, .45); }
+.ex-plan { width: 100%; max-width: 520px; aspect-ratio: 1.4; background: #10213a; border-radius: 12px; display: block; margin: 6px auto; }
+.ex-spec td:first-child { color: #94a3b8; width: 9em; }
+@media print {
+    body * { visibility: hidden !important; }
+    #exReport, #exReport * { visibility: visible !important; }
+    #exReport { position: absolute; inset: 0; background: #fff; }
+    #exReport .ex-card { background: #fff; color: #000; box-shadow: none; border: 0; max-width: none; }
+    #exReport .ex-card h2, #exReport .ex-card h3, #exReport .muted, #exReport th, #exReport td { color: #000 !important; background: #fff !important; }
+    #exReport .ex-actions { display: none; }
+}
