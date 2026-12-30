@@ -5,7 +5,7 @@
 
 在瀏覽器裡練習無人機足球的 3D 模擬遊戲：自由飛行、AI 對戰、多人同機對戰、FAI 正式賽制、競速關卡與區網連線對戰。支援鍵盤、平板／手機觸控、USB 遊戲手把，以及接 PS2 手把的藍牙／序列埠控制板。
 
-共 76 個遊戲網頁，每個都是獨立的單一 html 檔，不需要安裝。
+共 80 個遊戲網頁，每個都是獨立的單一 html 檔，不需要安裝。
 
 ## 開始玩
 
@@ -81,6 +81,14 @@
 | 立體迷宮競速 | 3m 立方的水管晶格迷宮，易／中／難三種格數，從入口穿到對角出口；可選撞網回彈或碰壁即失敗。 | 1 人、計時 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_racing_2.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_racing_2.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_racing_2.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_racing_2.html) |
 | 九宮格競速 | 依 1→9 順序穿越九宮格框，6 個關卡跳躍距離逐步加大。 | 1 人、計時 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_racing_3.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_racing_3.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_racing_3.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_racing_3.html) |
 | 單軌隧道穿越 | 唯一路徑的水管隧道，6 個關卡場地由 3m 擴大到 8m 立方；可選撞網回彈或碰壁即失敗。 | 1 人、計時 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_racing_4.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_racing_4.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_racing_4.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_racing_4.html) |
+
+### 術科測驗模擬
+
+依民航局 AC 107-005D 練習遙控無人機專業操作證（多旋翼機）術科測驗
+
+| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |
+|---|---|---|---|---|---|---|
+| 多旋翼機術科測驗 | 基本級（未達 2 公斤、級別 I）與高級第一～三組：真實比例考場、考試機與風，飛行前後檢查、設定飛行任務、四面停懸、8 字、矩形航線、側飛、五邊、緊急返航與口頭問答，自動評分並產生術科測驗報告表；可選模擬考或單項練習。 | 1 人、測驗 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_exam_multirotor.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_exam_multirotor.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_exam_multirotor.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_exam_multirotor.html) |
 
 ### 區網連線對戰
 
@@ -191,7 +199,7 @@ PS2 無線接收器插在轉接板上，轉接板用 6 條線接到開發板（�
 
 ### 按鍵起降（R1 起飛、R2 降落、L1 教練接管）
 
-- PS2 範例程式預設送 8 個值「LX,LY,RX,RY,R1,R2,L1,L2」：R1 起飛、R2 降落、L1 教練接管（教練機模式，按一下切換），L2 目前沒有用到；所有遊戲都已內建
+- PS2 範例程式預設送 8 個值「LX,LY,RX,RY,R1,R2,L1,L2」：R1 起飛、R2 降落、L1 教練接管（教練機模式，按一下切換），L2 在「多旋翼機術科測驗」當作口誦（「3、2、1、Go」／「結束」），其他遊戲沒有用到；所有遊戲都已內建
 - 也相容只送 4 個值「LX,LY,RX,RY」或 6 個值「LX,LY,RX,RY,R1,R2」：沒有傳的值不處理，遊戲沒用到的值（例如 L2，或更多的值）直接略過，不會出錯
 - R1、R2、L1、L2 的值只會是 1（按下）或 0（放開）
 - 按下一次只觸發一次：範例程式用 PS2X 的 ButtonPressed()，按下時只送一次 1；R1、R2 同時為 1 視為沒按
