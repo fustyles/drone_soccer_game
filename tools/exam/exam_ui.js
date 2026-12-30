@@ -81,11 +81,11 @@
     function setLock(on) { EX.locked = on; }
 
     function placeDrone(airborne) {
-        drone.position.set(0, airborne ? 1.5 : 0.10, 0);
+        drone.position.set(0, airborne ? 1.6 : 0.10, 0);   // 離地 1.5 公尺
         drone.velocity.set(0, 0, 0);
         drone.rotation.set(0, Math.PI, 0);
         drone.currentPitch = 0; drone.currentRoll = 0; drone.currentYawRate = 0;
-        drone.targetAltitude = airborne ? 1.5 : 0.10;
+        drone.targetAltitude = airborne ? 1.6 : 0.10;
         drone.autoFlightState = 'none';
         drone.gpAltArmed = false;
         const hover = drone.constants.gravity * drone.constants.mass;

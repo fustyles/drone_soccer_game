@@ -28,10 +28,10 @@
     function ctx() {
         const d = drone;
         return {
-            x: d.position.x, y: -d.position.z, h: d.position.y,
+            x: d.position.x, y: -d.position.z, h: Math.max(0, d.position.y - 0.10),   // h：離地高度（與遙測顯示相同）
             vx: d.velocity.x, vy: -d.velocity.z, vz: d.velocity.y,
             hs: Math.hypot(d.velocity.x, d.velocity.z), psi: d.rotation.y,
-            air: d.position.y > 0.25, ground: d.position.y <= 0.105 && d.targetAltitude <= 0.2
+            air: d.position.y > 0.25,   /* 物理座標：離地 0.15 公尺以上算在空中 */ ground: d.position.y <= 0.105 && d.targetAltitude <= 0.2
         };
     }
     EX.ctx = ctx;

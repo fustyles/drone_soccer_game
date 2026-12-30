@@ -325,7 +325,7 @@ const LAN = (function () {
     function updateSpecStats() {
         const el = $('specStats'); if (!el) return;
         el.innerHTML = PLAYERS.map(r =>
-            `<span style="margin-right:14px"><b style="color:${r.team === 'red' ? '#fda4af' : '#93c5fd'}">${ROLE_NAMES[r.id]}</b> 高 ${r.position.y.toFixed(2)} m　${(r.velocity.length() * 3.6).toFixed(1)} km/h</span>`).join('');
+            `<span style="margin-right:14px"><b style="color:${r.team === 'red' ? '#fda4af' : '#93c5fd'}">${ROLE_NAMES[r.id]}</b> 高 ${Math.max(0, r.position.y - 0.10).toFixed(2)} m　${(r.velocity.length() * 3.6).toFixed(1)} km/h</span>`).join('');
     }
     function prepareSpec() {
         PLAYERS.forEach(r => { if (r.mesh) r.mesh.visible = true; });

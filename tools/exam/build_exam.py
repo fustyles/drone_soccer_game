@@ -136,10 +136,10 @@ def build(version):
     # ---- 飛行物理 ----
     s = once(s, '            MOTOR.apply(drone);\n',
              '            MOTOR.apply(drone);\n            EXAM.tune(drone); // 考試機的傾角、轉速、升降率\n', 'MOTOR.apply')
-    s = once(s, '            const targetPitchAngle = drone.input.pitch * drone.constants.maxTilt;\n'
-                '            const targetRollAngle = drone.input.roll * drone.constants.maxTilt;\n',
-             '            let targetPitchAngle = drone.input.pitch * drone.constants.maxTilt;\n'
-             '            let targetRollAngle = drone.input.roll * drone.constants.maxTilt;\n'
+    s = once(s, '            const targetPitchAngle = groundIdle ? 0 : drone.input.pitch * drone.constants.maxTilt;\n'
+                '            const targetRollAngle = groundIdle ? 0 : drone.input.roll * drone.constants.maxTilt;\n',
+             '            let targetPitchAngle = groundIdle ? 0 : drone.input.pitch * drone.constants.maxTilt;\n'
+             '            let targetRollAngle = groundIdle ? 0 : drone.input.roll * drone.constants.maxTilt;\n'
              '            [targetPitchAngle, targetRollAngle] = EXAM.attitude(drone, targetPitchAngle, targetRollAngle); // 地面鎖定／定位模式\n',
              'target angles')
     s = sub_count(s, r'MOTOR\.attAlpha\(delta\)', 'EXAM.attAlpha(delta)', 2, 'attAlpha')
@@ -163,7 +163,7 @@ def build(version):
     s = once(s, '        function triggerLanding() {\n',
              "        function triggerLanding() {\n            if (EXAM.blockAuto('landing')) return;\n", 'landing')
     s = once(s, 'drone.targetAltitude = GOAL_HEIGHT;', 'drone.targetAltitude = EXAM.TAKEOFF_ALT;', 'takeoff alt')
-    s = sub_count(s, r'攀升至 2\.2m 等高球門區|爬升至 \$\{GOAL_HEIGHT\} 公尺球門高度', '爬升至 1.5 公尺', 1, 'takeoff msg')
+    s = sub_count(s, r'攀升至球門中心高度|爬升至球門中心高度', '爬升至 1.5 公尺', 1, 'takeoff msg')
     s = once(s, '        function resetGame() {\n', '        function resetGame() {\n            if (EXAM.blockReset()) return;\n', 'reset')
     s = once(s, '            showSystemNotification("場地已重置 - 微型機正中央安全停靠");\n',
              '            EXAM.onReset();\n            showSystemNotification("考試機已放回起降點 H");\n', 'reset msg')
