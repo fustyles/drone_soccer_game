@@ -1,528 +1,293 @@
-# 無人機積木飛控（Blockly）
+# 無人機足球 模擬遊戲
 
-用 Blockly 積木程式控制無人機的單機任務模擬器（three.js）。[English README_en.md](README_en.md)
+作者：法蘭斯 (台灣高雄)　
+網站：https://github.com/fustyles
+
+在瀏覽器裡練習無人機足球的 3D 模擬遊戲：自由飛行、AI 對戰、多人同機對戰、FAI 正式賽制、競速關卡與區網連線對戰。支援鍵盤、平板／手機觸控、USB 遊戲手把，以及接 PS2 手把的藍牙／序列埠控制板。
+
+共 80 個遊戲網頁，每個都是獨立的單一 html 檔，不需要安裝。
 
 ## 開始玩
 
-* 線上：開啟遊戲https://fustyles.github.io/drone_soccer_game/Blockly/index.html
-* 離線：下載整個資料夾，用瀏覽器開啟 `index.html`。每個版本資料夾內附 `lib/three`（3D 引擎），沒有網路也能玩；只拿單一 html 檔時會自動改從網路載入 3D 引擎
+- **線上**：開啟遊戲選單 https://fustyles.github.io/drone_soccer_game/
+- **離線**：下載整個資料夾，用瀏覽器開啟 `index.html`。每個版本資料夾內附 `lib/three`（3D 引擎），沒有網路也能玩；只拿單一 html 檔時會自動改從網路載入 3D 引擎
 
-## 相關連結
+## 操控方式（資料夾）
 
-* [無人機足球模擬遊戲](https://fustyles.github.io/drone_soccer_game/)：20 種遊戲，各有鍵盤、手把、藍牙、Web Serial 版本（積木平台與 FPV 上方的「⚽ 模擬遊戲」按鈕也會開啟）
-* [無人機足球主機 Android App](https://github.com/fustyles/drone_soccer_game/releases/tag/android-latest)：最新版下載
-* [所有發行版本](https://github.com/fustyles/drone_soccer_game/releases/)：歷次版本與下載檔
+| 資料夾 | 版本 | 需要 | 瀏覽器 |
+|---|---|---|---|
+| [Keyboard/](Keyboard/) | 鍵盤／觸控版 | 電腦鍵盤，或平板／手機觸控 | 任何新版瀏覽器 |
+| [GamePad/](GamePad/) | USB 手把版 | USB 或藍牙遊戲手把，每位玩家一支 | Chrome／Edge（建議） |
+| [WebBluetooth/](WebBluetooth/) | 藍牙控制板版 | 控制板（ESP32、HM-10、JDY 等 BLE 透傳模組）＋ PS2 手把 | Chrome／Edge（電腦、Android） |
+| [WebSerial/](WebSerial/) | 序列埠控制板版 | 控制板（Arduino、ESP32 等，USB 連接電腦）＋ PS2 手把 | 電腦版 Chrome／Edge |
 
-## 多語系（繁體中文／English）
+各版本的注意事項：
 
-* 網頁左上的語言選單可切換「繁體中文」與「English」：會先存好工作區，再以新語言重新載入。
-* 語言判斷順序：網址 `?lang=zh` 或 `?lang=en` ＞ 上次選的語言（瀏覽器儲存）＞ 瀏覽器語言（中文 → 繁體中文，其他 → English）。
-* 存檔與專案檔中英文通用：積木存的是內部值（例如 `front`、`s1`、`hold`），不是顯示文字。使用者自己打的文字（廣播訊息、語音關鍵字、圖片物件名稱、變數名稱）不會被翻譯。
-* 跟著介面語言改變的預設值：語音辨識語言（zh-TW／en-US）、工具箱中 Gemini 助手行為的預設文字、32 個範例裡的文字。
-* 運作方式：`lang/i18n.js` 決定語言並提供 `L('中文')`、`LT`（樣板字串）、`LX('中文', 'English')`；`lang/en.js` 是以中文原文為鍵的英文對照表。靜態 HTML 文字在網頁載入時替換。
-* 在 `index.html` 新增訊息時：中文字串用 `L('…')` 包起來（含 `${…}` 的樣板字串用 `LT`，鍵是把每個 `${…}` 換成 `{0}`、`{1}`…），並在 `lang/en.js` 加一行 `"中文": "English"`。沒有對照的會顯示中文；瀏覽器主控台輸入 `Object.keys(I18N_MISSING)` 可列出缺少英文的字串。
-* `tools/i18n/` 是自動包字串（`transform.js`，需 `npm install acorn acorn-walk magic-string`）與檢查缺少英文（`check.py`）的建置工具。
+- **鍵盤／觸控版（Keyboard）**：任何新版瀏覽器都能玩（Chrome、Edge、Safari、Firefox）；虛擬搖桿的出現時機：用手機、平板（含 iPad）開啟時自動出現在畫面最底部左右兩角（左搖桿：上推上升、下拉下降、左右偏航旋轉；右搖桿：前後左右移動），同時隱藏底部的飛行數據面板，避免擋住球機；用電腦開啟時（含以滑鼠操作的觸控筆電）不顯示，改用鍵盤操控；虛擬搖桿可在遊戲中切換美國手／日本手：點兩個搖桿中間的「美國手」按鈕即可切換（日本手：左搖桿前後＋偏航、右搖桿升降＋左右），所有遊戲共用；多人同機對戰時，所有玩家共用同一個鍵盤，各用一組按鍵；區網連線版可用手機 App 當伺服器直接開啟，或下載整個資料夾到電腦執行（見下方說明）
+- **USB 手把版（GamePad）**：建議使用 Chrome 或 Edge；瀏覽器最多同時讀 4 支手把；超過 4 位玩家時執行資料夾內「手把橋接／啟動手把橋接.bat」（需要 Python）；從網路開啟本頁時，瀏覽器可能詢問是否允許存取本機網路（手把橋接用），請按允許；手把 R1（RB）起飛、R2（RT）降落，按一下觸發一次，同時按視為沒按；美國手（預設：左搖桿升降＋偏航、右搖桿前後＋左右）／日本手（左搖桿前後＋偏航、右搖桿升降＋左右）在「搖桿設定」（校正）面板切換，所有遊戲共用
+- **藍牙控制板版（WebBluetooth）**：需使用 Chrome 或 Edge（電腦或 Android）；iPhone／iPad 不支援 Web Bluetooth；控制板經藍牙 UART（BLE 透傳，例如 ESP32 的 Nordic UART 服務、HM-10／JDY 模組的 FFE0／FFE1）送出「左X,左Y,右X,右Y」（0～255）；每筆可用換行結尾，也可以一次通知送一筆不加換行；可再加送按鍵「,R1,R2,L1,L2」（只認 1 為按下，可不送）：R1 起飛、R2 降落、L1 教練接管，L2 目前沒有用到；只支援 BLE 低功耗藍牙，HC-05／HC-06 這類傳統藍牙模組無法使用；進入遊戲後點「手把」→「連接控制板」選擇裝置；PS2 手把需開啟 ANALOG 類比模式（紅燈亮）；美國手／日本手在「搖桿設定」面板切換：切成日本手時，收到的「左X,左Y,右X,右Y」自動對調成「左X,右Y,右X,左Y」，控制板程式不用改
+- **序列埠控制板版（WebSerial）**：需使用電腦版 Chrome 或 Edge；控制板每行送出「左X,左Y,右X,右Y」（0～255），傳輸速率 115200；可再加送按鍵「,R1,R2,L1,L2」（只認 1 為按下，可不送）：R1 起飛、R2 降落、L1 教練接管，L2 目前沒有用到；PS2 手把需開啟 ANALOG 類比模式（紅燈亮）；美國手／日本手在「搖桿設定」面板切換：切成日本手時，收到的「左X,左Y,右X,右Y」自動對調成「左X,右Y,右X,左Y」，控制板程式不用改
+
+## 遊戲列表
+
+同一個遊戲在每個資料夾都有一份，只差在操控方式。
+
+### 入門練習
+
+先熟悉起飛、定高、轉向與移動
+
+| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |
+|---|---|---|---|---|---|---|
+| 自由練習 | 可選前鋒機或防守機，在正式球場自由飛行、熟悉操控。 | 1 人 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_practise.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_practise.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_practise.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_practise.html) |
+| 無人機競技場 | 基本飛行場地，附姿態儀與遙測數據，練習油門、定高與各方向移動。 | 1 人 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_racing_base.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_racing_base.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_racing_base.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_racing_base.html) |
+
+### 單人挑戰 AI
+
+一位玩家對抗電腦控制的無人機
+
+| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |
+|---|---|---|---|---|---|---|
+| 前鋒機挑戰 | 操控前鋒機穿越對方球門得分，對手是 2 台分工的 AI 防守機（保守機守門、積極機盯人並伺機衝撞）；可選難度與隊伍。可開教練機模式。 | 1 人、AI 對手、教練機 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition.html) |
+| 防守機挑戰 | 操控防守機和 AI 隊友一起守門（AI 隊友在門口守門，你上前盯防），攔截並彈開來襲的 AI 前鋒機。可開教練機模式。 | 1 人、AI 對手、教練機 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_defense.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_defense.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_defense.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_defense.html) |
+
+### 多人同機對戰
+
+同一台電腦分割畫面，多位玩家一起玩
+
+| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |
+|---|---|---|---|---|---|---|
+| 雙人對戰：前鋒 vs 防守 | 玩家 1 操控紅隊前鋒機進攻，玩家 2 操控藍隊防守機攔截。 | 2 人 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_ad.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_ad.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_ad.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_ad.html) |
+| 雙人合作防守 | 兩位玩家各操控一台防守機，合力阻擋 AI 前鋒機；可選 AI 難度。 | 2 人、合作、AI 對手 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_dd.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_dd.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_dd.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_dd.html) |
+| 三人對戰：1 前鋒 vs 2 防守 | 一位玩家當前鋒機，另外兩位玩家當防守機聯手攔截。 | 3 人 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_add.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_add.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_add.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_add.html) |
+| 3v3：玩家隊 vs AI 隊 | 藍隊 3 台（1 前鋒 + 2 防守）由三位玩家操控，對戰 AI 紅隊。 | 3 人、AI 對手 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_add_ai.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_add_ai.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_add_ai.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_add_ai.html) |
+| 3v3 六人對戰 | 紅藍兩隊各 3 台無人機，六位玩家完整 3 對 3 比賽。 | 6 人 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_addadd.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_addadd.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_addadd.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_addadd.html) |
+
+### FAI 正式賽制
+
+依 FAI 無人機足球規則：三局兩勝、局間休息、罰球與點球大戰
+
+| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |
+|---|---|---|---|---|---|---|
+| FAI 賽制：玩家隊 vs AI 隊 | 三位玩家組成藍隊對戰 AI 紅隊，完整正式賽流程。 | 3 人、AI 對手、FAI | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_add_ai_realgame.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_add_ai_realgame.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_add_ai_realgame.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_add_ai_realgame.html) |
+| FAI 賽制：六人對戰 | 紅藍兩隊各 3 位玩家，依正式規則三局兩勝。 | 6 人、FAI | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_addadd_realgame.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_addadd_realgame.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_addadd_realgame.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_addadd_realgame.html) |
+
+### 競速關卡
+
+穿越障礙計時挑戰
+
+| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |
+|---|---|---|---|---|---|---|
+| 高低環競速 | 3 個關卡（新手到高手），依序穿越高低不同的環圈，通過最後一環即完賽；中途降落可再起飛繼續。 | 1 人、計時 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_racing_1.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_racing_1.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_racing_1.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_racing_1.html) |
+| 立體迷宮競速 | 3m 立方的水管晶格迷宮，易／中／難三種格數，從入口穿到對角出口；可選撞網回彈或碰壁即失敗。 | 1 人、計時 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_racing_2.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_racing_2.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_racing_2.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_racing_2.html) |
+| 九宮格競速 | 依 1→9 順序穿越九宮格框，6 個關卡跳躍距離逐步加大。 | 1 人、計時 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_racing_3.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_racing_3.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_racing_3.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_racing_3.html) |
+| 單軌隧道穿越 | 唯一路徑的水管隧道，6 個關卡場地由 3m 擴大到 8m 立方；可選撞網回彈或碰壁即失敗。 | 1 人、計時 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_racing_4.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_racing_4.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_racing_4.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_racing_4.html) |
+
+### 術科測驗模擬
+
+依民航局 AC 107-005D 練習遙控無人機專業操作證（多旋翼機）術科測驗
+
+| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |
+|---|---|---|---|---|---|---|
+| 多旋翼機術科測驗 | 基本級（未達 2 公斤、級別 I）與高級第一～三組：真實比例考場、考試機與風，飛行前後檢查、設定飛行任務、四面停懸、8 字、矩形航線、側飛、五邊、緊急返航與口頭問答，自動評分並產生術科測驗報告表；可選模擬考或單項練習。 | 1 人、測驗 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_exam_multirotor.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_exam_multirotor.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_exam_multirotor.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_exam_multirotor.html) |
+
+### 區網連線對戰
+
+每位玩家一台電腦（或平板、手機），另一台電腦當主機觀戰
+
+| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |
+|---|---|---|---|---|---|---|
+| 連線：玩家隊 vs AI 隊 | 藍隊 3 位玩家各用一台裝置，對戰 AI 紅隊。 | 3 人、AI 對手、連線 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_add_ai_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_add_ai_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_add_ai_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_add_ai_lan.html) |
+| 連線：FAI 賽制 vs AI 隊 | FAI 正式賽流程，藍隊 3 位玩家連線對戰 AI 紅隊。 | 3 人、AI 對手、FAI、連線 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_add_ai_realgame_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_add_ai_realgame_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_add_ai_realgame_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_add_ai_realgame_lan.html) |
+| 連線：3v3 六人對戰 | 紅藍兩隊 6 位玩家各用一台裝置對戰。 | 6 人、連線 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_addadd_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_addadd_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_addadd_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_addadd_lan.html) |
+| 連線：FAI 賽制六人對戰 | FAI 正式賽流程，6 位玩家連線對戰。 | 6 人、FAI、連線 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_addadd_realgame_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_addadd_realgame_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_addadd_realgame_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_addadd_realgame_lan.html) |
+
+- 最簡單：Android 手機開熱點並開啟「無人機足球主機」App，手機就是伺服器；大家連上熱點後打開 App 上的網址（或掃 QR Code）就能玩，伺服器位址自動填好，不用另外準備電腦（序列埠／藍牙控制板版仍需在電腦開本機檔案）
+- 也可以用電腦當伺服器：下載整個資料夾到每台電腦，在本機開啟網頁；伺服器電腦執行該資料夾內的 start_lan_server.bat（需要 Python 3），其他電腦輸入畫面上顯示的位址
+- 區網連線版不能直接從本網站開啟（瀏覽器會擋下網頁連到區網內的電腦）
+- 手把、藍牙控制板、序列埠控制板三種版本可混在同一場；鍵盤版只能和鍵盤版同一場
+- 同一個區網可同時進行多場比賽，每場用不同的「場地名稱」
+- 詳細步驟請看資料夾內的「連線版使用說明.txt」
+
+## 教練機模式
+
+「前鋒機挑戰」與「防守機挑戰」兩個遊戲（四種操控版本都有）可以開啟教練機模式：
+
+- 學員與教練在同一台電腦上同時操控同一台無人機，像教練機一樣隨時介入
+- 開啟方式：USB 手把、藍牙控制板、序列埠控制板版在遊戲開始時的「搖桿設定」面板勾選「教練機模式」，再分別在「學員設定」「教練設定」兩頁選擇裝置並各自校正，開始前就確定誰是學員、誰是教練（教練裝置可不設定）；鍵盤版按遊戲上方按鈕列的「教練」按鈕開啟。設定會保留，下次開啟沿用
+- 自動逐軸介入：教練推哪一軸（高度、偏航、前後、左右），那一軸就由教練控制，其他軸仍由學員控制；教練回中 0.4 秒後交還學員
+- 完全接管：四軸全部由教練控制，學員輸入暫停
+- 起飛、降落、馬達、速度檔位兩人都能按
+- 畫面下方顯示目前誰在控制（學員操控／教練介入：哪幾軸／教練接管），教練介入時畫面外框變色；設定面板會統計介入次數與時間
+
+| 版本 | 教練用什麼操控 |
+|---|---|
+| 鍵盤／觸控版 | 學員用原本鍵位；教練用 G／V 升降、F／B 偏航、U／H 前進後退、Y／J 左右，N 切換接管。開啟教練機模式時，馬達與檔位改按 Shift+B／Shift+G |
+| USB 手把版 | 「搖桿設定」的「學員設定」「教練設定」兩頁各選一支手把、各自校正（選到對方的手把會自動對調）；教練 R1／R2（RB／RT）也能起飛／降落，L1（LB）或鍵盤 N 按一下切換接管 |
+| 藍牙控制板版、序列埠控制板版 | 學員連一塊控制板；「教練設定」頁再連第二塊控制板（第二台藍牙控制板／第二個序列埠），或改選一支 USB 手把，各自校正，可一鍵對調學員與教練控制板；教練的 R1／R2 也能起飛／降落；教練控制板 L1（第 7 個值）、USB 手把 L1（LB）或鍵盤 N 按一下切換接管 |
+
+## PS2 控制板範例程式（PS2 資料夾）
+
+藍牙控制板版與序列埠控制板版需要一塊控制板讀取 PS2 手把，再把搖桿值傳給遊戲網頁。[PS2/](PS2/) 資料夾內附範例程式：
+
+| 範例 | 用於 | PS2 接腳 |
+|---|---|---|
+| [WebBluebooth_PS2_droneSoccer_ESP32](PS2/PS2_WebBluetooth/WebBluebooth_PS2_droneSoccer_ESP32/) | ESP32：藍牙 BLE（Nordic UART，裝置名稱 DroneSoccer） | DAT 19、CMD 23、SEL 5、CLK 18 |
+| [WebSerial_PS2_droneSoccer_ESP32](PS2/PS2_WebSerial/WebSerial_PS2_droneSoccer_ESP32/) | ESP32：USB 序列埠 115200 | DAT 19、CMD 23、SEL 5、CLK 18 |
+| [WebSerial_PS2_droneSoccer_UNO](PS2/PS2_WebSerial/WebSerial_PS2_droneSoccer_UNO/) | Arduino UNO：USB 序列埠 115200 | DAT 12、CMD 11、SEL 10、CLK 13 |
+
+- 每個範例資料夾內有 .ino（Arduino 程式，需安裝 PS2X_lib 函式庫）、.xml（積木程式檔，可匯入積木編輯器）、.png（積木程式截圖）
+- 各資料夾另附「Claude 改寫遊戲提示詞.txt」：請 Claude 修改遊戲網頁支援控制板時使用的說明
+
+### PS2 無線接收器轉接板接線
+
+PS2 無線接收器插在轉接板上，轉接板用 6 條線接到開發板（完整表格：[接線對照表.xlsx](PS2/PS2_手把接線對照表.xlsx)）：
+
+| 開發板 | GND | VCC | DAT (MISO、DATA) | CMD (MOSI) | CS (SS、ATT) | CLK |
+|---|---|---|---|---|---|---|
+| NodeMCU-32S（ESP32） | GND | 5V | 19 | 23 | 5 | 18 |
+| Web:Bit | GND | 3V3 | P14（GPIO19） | P15（GPIO23） | P16（GPIO5） | P13（GPIO18） |
+| Arduino UNO | GND | 5V | 12 | 11 | 10 | 13 |
+| Arduino NANO | GND | 5V | D12 (PB4) | D11 (PB3) | D10 (PB2) | D13 (PB5) |
+| Raspberry Pi Pico W | GND | 3V3 (OUT) | GP16 | GP19 | GP17 | GP18 |
+| BBC micro:bit | GND | 3V | P14 | P15 | P16（用 MakeCode 擴充時接 P12） | P13 |
+| AMB82-mini | GND | V_USB | 14 | 13 | 12 | 15 |
+| HUB 8735 Ultra | GND | 5V | 5 | 4 | 3 | 6 |
+
+- DAT：手把 → 開發板的資料線（對應 SPI 的 MISO）
+- CMD：開發板 → 手把的命令線（對應 SPI 的 MOSI）
+- CS：選取手把（又稱 SS、ATT；範例程式裡叫 PS2_SEL）
+- CLK：時脈線（對應 SPI 的 SCK）
+- VCC、GND：電源。VCC 依上表接 5V 或 3.3V（Web:Bit、Pico W、micro:bit 接 3.3V）；GND 一定要接，否則訊號不穩
+- Web:Bit 的 P13～P16 是金手指上的腳位編號，接到 ESP32 的 GPIO18、19、23、5，與 NodeMCU-32S 是同一組 SPI 腳位；寫 Arduino 程式時要用 GPIO 編號
+- BBC micro:bit 的預設 SPI 腳位是 P13（SCK）、P14（MISO）、P15（MOSI）；CS 由程式用一般數位腳位控制（拉低代表選取），常用 P16。下方的 MakeCode 擴充 pxt-ps2-controller 把 CS 固定在 P12，用它時 CS 要接 P12。micro:bit 腳位在金手指邊緣，需搭配擴充板才好接杜邦線
+
+### 各開發板的 PS2 函式庫
+
+| 開發板 | 函式庫 | 說明 |
+|---|---|---|
+| Arduino UNO、Arduino NANO | [PS2X_lib（madsci1016／Arduino-PS2X）](https://github.com/madsci1016/Arduino-PS2X) | 最常用的原版函式庫；把 PS2X_lib 資料夾放進 Arduino 的 libraries 資料夾。UNO 範例程式用這個 |
+| NodeMCU-32S、Web:Bit（ESP32） | [Arduino-PS2X-ESP32（MyArduinoLib）](https://github.com/MyArduinoLib/Arduino-PS2X-ESP32) | 由原版改寫、加上 ESP32 支援，標頭檔一樣是 PS2X_lib.h，ESP32 範例程式用這個；Web:Bit 也是 ESP32，腳位用 GPIO 19、23、5、18。原版與 ESP32 版標頭檔同名，同一台電腦兩個都裝時 Arduino IDE 可能選錯，建議只裝要用的那一個 |
+| Raspberry Pi Pico W | [PsxNewLib（SukkoPera）](https://github.com/SukkoPera/PsxNewLib) | 可用任意腳位的 PsxControllerBitBang；函式庫標示支援所有架構，但專案頁列出的是 Arduino UNO、NANO、Mega 等板子，沒有提到 RP2040，使用前請先實測。需另裝 DigitalIO 函式庫（作者建議從 GitHub 安裝，程式庫管理員的版本有編譯問題）；指令與 PS2X 不同，範例程式要改寫。Arduino 開發板套件用 Earle F. Philhower 的 Raspberry Pi Pico/RP2040。注意：原版 PS2X_lib 在 Pico 上雖然能編譯，但它走的是為 PIC32 寫的腳位暫存器程式，設定（SET）與清除（CLR）暫存器位置跟 RP2040 相反，訊號會反相，不建議直接使用 |
+| BBC micro:bit | [pxt-ps2-controller（gbraad，MakeCode 擴充）](https://github.com/gbraad/pxt-ps2-controller) | MakeCode 的「擴充功能」貼上 GitHub 網址即可加入；SPI 用 P13、P14、P15，CS 固定在 P12。這個擴充的提交次數很少、尚有未解決的問題回報，請先實測 |
+
+> makerviet 的 Arduino-PS2X-ESP32-Makerbot 分支是為 VIA Makerbot ESP32 板修改，頁面沒有寫支援 ESP32-C3／S3，所以不列入建議
+
+### 接線與測試步驟
+
+1. 開發板先拔掉 USB 斷電，再依上表用杜邦線把轉接板接到開發板，接好後把 PS2 無線接收器插上轉接板
+2. Arduino IDE 依上方「各開發板的 PS2 函式庫」安裝對應的函式庫（UNO、NANO 用原版，NodeMCU-32S、Web:Bit 用 ESP32 版），開啟 PS2 資料夾內對應的範例程式（ESP32 或 UNO）
+3. 使用其他開發板時，確認程式開頭 PS2_DAT、PS2_CMD、PS2_SEL、PS2_CLK 四行的腳位：NANO 與 UNO 相同、Web:Bit 與 NodeMCU-32S 相同（GPIO 19、23、5、18），範例程式不用改；Pico W 改寫 GP 後面的數字，並改用上方 Pico W 的函式庫（指令不同，程式要改寫）。micro:bit 沒有附範例程式，接線照上表，讀取程式需另外撰寫（例如在 MakeCode 加入上方的 pxt-ps2-controller 擴充），送出的資料格式要與下方相同
+4. 上傳程式後打開 PS2 手把電源，等手把與接收器配對完成（指示燈由閃爍變恆亮），再按 ANALOG 鍵讓紅燈亮起（類比模式）
+5. 打開序列埠監控視窗（115200）確認：出現「連接成功」表示開發板已讀到接收器。序列埠版範例接著會一直送出 8 個數字（4 個搖桿值和 R1、R2、L1、L2），推動搖桿時數字跟著變化，按下按鍵時那一筆會出現 1；藍牙版範例的搖桿數值只經藍牙送出，監控視窗不會出現數字，直接開遊戲連接即可
+6. 確認後關閉序列埠監控視窗（序列埠版遊戲才能開啟同一個序列埠），再開遊戲連接控制板
+
+### 常見問題
+
+- 監控視窗一直出現「重啟開發板」：開發板讀不到接收器，檢查 4 條訊號線是否接錯或鬆脫、GND 與 VCC 是否接上
+- 數字都不會變：手把還沒配對，或沒有開啟 ANALOG 類比模式（紅燈沒亮）
+- 序列埠版遊戲顯示序列埠已被開啟：先關閉 Arduino IDE 的序列埠監控視窗或其他開著遊戲的分頁
+- 藍牙版找不到裝置：確認 ESP32 已上傳藍牙版範例（裝置名稱 DroneSoccer），或在連接畫面勾選「顯示所有藍牙裝置」
+
+### 資料格式
+
+- 每筆資料：左X,左Y,右X,右Y,R1,R2,L1,L2（文字，逗號分隔），範例程式每 10 毫秒送一筆；按鍵用 ButtonPressed()，按下的那一筆是 1，其他都是 0
+- X：0（左）～127（中）～255（右）；Y：0（上）～128（中）～255（下）
+- 控制板一律照實際搖桿送「左X,左Y,右X,右Y」；日本手玩家在遊戲的「搖桿設定」切到日本手，網頁收到後自動對調成「左X,右Y,右X,左Y」
+- 左搖桿：上下控制升降、左右偏航旋轉；右搖桿：前後左右移動
+- 序列埠：傳輸速率 115200，每筆以換行結尾（`Serial.println`）
+- 藍牙：BLE UART 以通知（notify）送出，每筆可用換行結尾，也可以一次通知送一筆
+
+### 按鍵起降（R1 起飛、R2 降落、L1 教練接管）
+
+- PS2 範例程式預設送 8 個值「LX,LY,RX,RY,R1,R2,L1,L2」：R1 起飛、R2 降落、L1 教練接管（教練機模式，按一下切換），L2 在「多旋翼機術科測驗」當作口誦（「3、2、1、Go」／「結束」），其他遊戲沒有用到；所有遊戲都已內建
+- 也相容只送 4 個值「LX,LY,RX,RY」或 6 個值「LX,LY,RX,RY,R1,R2」：沒有傳的值不處理，遊戲沒用到的值（例如 L2，或更多的值）直接略過，不會出錯
+- R1、R2、L1、L2 的值只會是 1（按下）或 0（放開）
+- 按下一次只觸發一次：範例程式用 PS2X 的 ButtonPressed()，按下時只送一次 1；R1、R2 同時為 1 視為沒按
+- 剛連上控制板時，要先收到一次 0 才開始計，避免燒錄程式寫反或按鍵卡住時一連上就自己起飛
+- 多人遊戲中每塊控制板只起降自己那台無人機；區網連線版由玩家電腦送起飛／降落指令給主機
+- 「搖桿設定」面板有「按鍵」狀態燈，可確認控制板有沒有送對；USB 手把版的 R1、R2、L1（RB、RT、LB）規則相同
+
+Arduino 送出範例（序列埠版；藍牙版把同樣的字串交給 `characteristicTX->setValue()` 後 `notify()`）：
+
+```cpp
+// 預設送法：LX,LY,RX,RY,R1,R2,L1,L2（只要搖桿可刪掉後 4 個；只要起降可只送到 R2）
+Serial.println(String(ps2x.Analog(PSS_LX)) + String(",") + String(ps2x.Analog(PSS_LY)) + String(",") +
+               String(ps2x.Analog(PSS_RX)) + String(",") + String(ps2x.Analog(PSS_RY)) + String(",") +
+               String(ps2x.ButtonPressed(PSB_R1)) + String(",") + String(ps2x.ButtonPressed(PSB_R2)) + String(",") +
+               String(ps2x.ButtonPressed(PSB_L1)) + String(",") + String(ps2x.ButtonPressed(PSB_L2)));
+```
+
+## 共通操控（鍵盤）
+
+| 按鍵 | 功能 |
+|---|---|
+| W／S | 油門上升／下降（放開維持高度） |
+| A／D | 向左／向右偏航旋轉 |
+| 方向鍵 | 前進、後退、左右側滾 |
+| T／L | 一鍵起飛／降落 |
+| C | 切換鏡頭視角（追蹤／操控手／座艙／自由） |
+| [ ／ ] | 操控手視野縮小／放大 |
+| Ctrl＋Shift＋方向鍵 | 移動操控手站位（單人遊戲；Ctrl＋Shift＋Home 回到預設） |
+| R | 重設 |
+| M | 靜音 |
+| B | 切換有刷／無刷馬達（在地面時；預設有刷） |
+| G | 切換速度檔位（低／中／高；預設低速） |
+
+USB 手把、藍牙控制板、序列埠控制板版本也能用電腦鍵盤的 T／L 起飛／降落（多人遊戲為全部無人機一起，與畫面上的起飛／降落按鈕相同）、[ ／ ] 調整視野、Ctrl＋Shift＋方向鍵移動站位（自由練習、前鋒機挑戰、防守機挑戰）、B／G 切換馬達與檔位。
+
+### 操控手站位
+
+原本的定中、定左、定右三種固定視角合併成一個「操控手」視角，比賽前或比賽中都能依個人習慣自由調整站立位置：
+
+- 範圍：左右到場地兩側邊緣（中線左右各 1.5 公尺，等於場地寬度 3 公尺），前後從貼網到網後 1 公尺；眼睛高度固定 1.53 公尺（165 公分身高）
+- 預設：前鋒機站在網邊正中央（原本的定中）；防守機站在原本定左／定右的位置（網後 1 公尺、偏離中線 0.9 公尺；雙防守機一左一右）
+- 單人遊戲：Ctrl＋Shift＋方向鍵移動（↑ 往網前、↓ 往後、← → 左右），Ctrl＋Shift＋Home 回到預設；鍵盤版按住 Ctrl＋Shift 時暫停下降與方向鍵飛行，建議在起飛前或懸停時調整
+- USB 手把版：手把十字鍵，比賽中也能邊飛邊調整；多人遊戲中各玩家用自己手把的十字鍵
+- 每個畫面鏡頭按鈕旁的「站位」按鈕：按住箭頭移動、「回中」回到預設（多人共用鍵盤、手機平板用）
+- 站位只影響自己的畫面（區網連線也不傳給主機），並記在瀏覽器裡，下次開啟沿用
+
+### 機尾燈識別
+
+每台無人機的護籠顏色代表隊伍，機尾燈則用來分辨前鋒機與防守機：
+
+- 防守機：尾燈與本隊同色（紅隊紅燈、藍隊藍燈）
+- 前鋒機：尾燈用對手顏色（紅隊前鋒機亮藍燈、藍隊前鋒機亮紅燈），一眼就能找到場上的進攻機
+
+### AI 防守機分工
+
+有兩台 AI 防守機的遊戲（前鋒機挑戰、玩家隊 vs AI 隊、FAI 賽制 vs AI 隊）採固定分工，動作刻意擬人化（慢半拍、偶爾遲疑或移動過頭、機頭平滑轉向）：
+
+- 保守機：在門口不規則游移，不離開門口；前鋒機進到離門約 1.6 公尺內開始注意，約 0.7 公尺內全力攔截
+- 積極機：前鋒機進到約 1.5 公尺內才上前盯防，擋在前方保持約 0.8～1.1 公尺；被繞過會從側邊繞回來擋
+- 積極機偶爾衝撞：先往後拉蓄力再鎖定方向直衝，看到後拉就變向有機會閃開；撞到會把前鋒機撞退，之後要冷卻數秒
+- 只有一台 AI 防守機的遊戲（雙人對戰：前鋒 vs 防守、防守機挑戰），AI 固定當保守機守門，上前盯人由玩家負責
+
+| 難度 | 跟隨延遲 | 衝撞前蓄力 | 衝撞速度 | 衝撞冷卻 |
+|---|---|---|---|---|
+| 簡單 | 0.40 秒 | 0.45 秒 | 每秒 1.8 公尺 | 7～11 秒 |
+| 中等 | 0.28 秒 | 0.32 秒 | 每秒 2.4 公尺 | 6～10 秒 |
+| 困難 | 0.22 秒 | 0.20 秒 | 每秒 2.7 公尺 | 5～9 秒 |
+
+鍵盤多人同機版每位玩家使用不同的一組按鍵（開始畫面有完整按鍵表），馬達與檔位改用 Shift+B／Shift+G，全隊共用同一設定；區網連線版每位玩家都用上表的按鍵，馬達與檔位由主機設定。平板、手機會顯示虛擬搖桿。
 
 ## 資料夾結構
 
 ```
-Blockly/
-├── index.html           主網頁
-├── fpv.html             FPV 穿越闖關（場景設計＋飛行計時）
-├── arduino/             PS2 手把控制板程式（Arduino UNO、ESP32 的 Web Serial 版）與接線對照表
-├── README.md／README_en.md
-├── lang/                       i18n.js（語言切換、L／LT／LX）、en.js（英文對照表）
-├── lib/                        離線函式庫（不連網也能執行）
-│   ├── three/                  three.min.js、OrbitControls.js、BufferGeometryUtils.js（r128）
-│   ├── tfjs/                   tf-4.20.0.min.js（AI 積木用）
-│   ├── cocossd/                coco-ssd-2.1.0.min.js＋model/cocossd_model.js（AI SSD 物件偵測）
-│   ├── jsqr/                   jsQR.js 1.4.0（QR Code 偵測，Apache-2.0）
-│   ├── apriltag/               apriltag.js：AprilTag 3（tag36h11）WebAssembly＋LICENSE.md（BSD-2）
-│   ├── qrcode/                 qrcode.js（qrcode-generator 1.4.4，產生 QR Code，MIT）
-│   ├── tmpose/                 teachablemachine-pose-0.8.6.min.js（Teachable Machine 姿態分類）
-│   └── blockly/                Blockly 12.3.1（Apache-2.0 授權），msg/zh-hant.js 與 msg/en.js
-├── plugin/ContinuousToolbox/   連續工具箱外掛（法蘭斯 開發，需 Blockly 12.3.1）
-├── png/                        工具箱目錄圖示（檔名＝categorystyle 名稱，192×192）
-└── scenes/                     場景模組（可替換）
-    ├── scene_registry.js       場景登錄器與共用工具（必須最先載入）
-    ├── outdoor_city.js         場外場景：城市街區（白天）
-    ├── outdoor_beach.js        場外場景：海灘度假（白天）
-    ├── indoor_course.js        場內布置：穿越賽道（關卡 1～5）
-    ├── indoor_slalom.js        場內布置：繞樁練習（場景編輯器範例）
-    └── indoor_basic.js         場內布置：基本場地（無布置）
-tools/i18n/                     多語系建置工具（執行網頁不需要）
-tools/apriltag/                 AprilTag WebAssembly 的包裝原始碼（atwrap.c，重新編譯時才需要）
+index.html       遊戲選單網頁
+Keyboard/        鍵盤／觸控版（每個版本資料夾都含區網連線版 *_lan.html、lan_server.py、start_lan_server.bat、連線版使用說明.txt）
+GamePad/         USB 手把版（另含「手把橋接」程式、UsbTreeView）
+WebBluetooth/    藍牙控制板版
+WebSerial/       序列埠控制板版
+PS2/             PS2 手把控制板範例程式（藍牙 ESP32；序列埠 ESP32、Arduino UNO）、接線對照表與 Claude 改寫遊戲提示詞
+  └ lib/three/   每個版本資料夾各一份 three.js r128
+android/         區網主機 Android App（手機開熱點當連線伺服器；建置與使用見 android/App使用說明.md）
+.github/         GitHub 自動建置 Android App（APK）的設定
+tools/           維護用程式（共用程式同步、圖示、樣式、連線版與本頁產生器）
+維護說明.md       開發與維護說明
 ```
 
-## FPV 穿越闖關（fpv.html）
+## 使用的第三方程式庫
 
-獨立網頁：自己設計 FPV 穿越賽道，再用鍵盤、PS2 控制板或藍牙／USB 手把飛行計時。模擬器上方的「🏁 FPV 闖關」按鈕可開啟（線上：https://fustyles.github.io/drone_soccer_game/Blockly/fpv.html）。模擬器與 FPV 網頁上方都有「⚽ 模擬遊戲」按鈕，會在新分頁開啟無人機足球模擬遊戲（https://fustyles.github.io/drone_soccer_game/）。
+- [three.js](https://threejs.org/) r128（MIT 授權）：3D 繪圖引擎
 
-* **場景設計**：左邊物件庫點一下就加入，場上物件可拖曳；右邊改位置、離地高度、朝向、大小、顏色、是否碰撞；選取後的控制點與場景編輯器相同：橘色圓點旋轉、藍色方塊縮放、綠色三角錐升降（或 Shift＋拖曳），Alt＝不貼齊。方向鍵微調、Q／E 旋轉、PgUp／PgDn 升降、Del 刪除、Ctrl+D 複製、Ctrl+Z／Ctrl+Y 復原／重做。
-* **物件**：地標（起飛地標、降落地標，各一個）；關卡門（方形門框、高空門、圓環、足球球門、拱門、旗門、橫桿門、隧道、窗口牆，依「關卡序號」穿越）；障礙物（立方體、降落平台、牆、圓柱、三角錐、高角錐、圓球、浮空氣球、繞行桿）；地貌（山丘會改變地形高度、岩石、樹、針葉樹、灌木、水池）；標示與圖片（立體數字、旗子、模擬器的內建圖片、自訂圖片）。
-* **起飛地標放在哪，無人機就從哪裡出發**（機頭朝向＝地標朝向）。場地是開放草地（也可選沙地、雪地、粉紅球場），沒有籠子，但有**限高**與**限遠**（以場地中心為圓心的電子圍籬）。
-* **飛行**：無人機足球的設定整套沿用（有刷／無刷 B、速度檔 G、慣性、空氣阻力、氣壓定高、Web Serial 控制板）。T 起飛、L 降落、R 回到起飛地標、C 切換視角（跟隨、FPV、高空、自由）、V 前鏡頭小畫面、M 音效。FPV 鏡頭上仰角可在設定裡調整。
-* **計時**：一離地就開始，一降落就結束：停在降落地標上＝成功，降落在別處（含水池）＝遊戲失敗；兩種都留下軌跡，可按「查看這次軌跡」查看。**每一趟都從起飛地標開始**：結束後按「🔁 再飛一次」、上方「🚁 開始飛行」、T 或直接推油門，無人機都會先回到起飛地標再起飛（飛行中按「開始飛行」會提醒先降落或按 R）。依序通過所有關卡門、降落在降落地標上＝完賽；也會判定順序錯誤、碰撞次數、掉進水池。
-* **競賽**：開始飛行前先顯示**路線預覽**（俯視圖：START → 各號門 → FINISH、路線長度、罰秒規則、前 3 名，Enter 開始；P 再看）；飛行中左上角**小地圖**顯示目前位置與路線進度（N 開關）；**門的導引**（方向箭頭、距離、升降提示、下一道門的黃色光框，可在設定關掉）；**分段計時**（每道門和第 1 名比快慢）；**罰秒**（成績＝飛行時間＋罰秒，預設碰撞 1 秒、順序錯 2 秒、碰到限高限遠 1 秒，可調整並跟著場景存檔）；**排行榜**（輸入玩家名稱，每個場景前 10 名，可匯出 CSV）。
-* **伴飛**（🧭）：可同時勾選三種——**最佳紀錄軌跡**（H，飛行時顯示這個場景第 1 名的完整軌跡，青色虛線）、**參考最佳軌跡**（J，依關卡自動產生：起飛 → 依序正面穿過每道門的開口 → 降落，用三次 Hermite 曲線連成平順路線，門有厚度時在門前門後各加一點讓路線筆直穿過；再依側向加速度、爬升速度、加減速上限算出每一點的最快速度與**預估時間（不含起降）**，太靠近障礙物的點標紅色；金色虛線）、**AI 實機伴飛**（I，橘色 AI 無人機用和玩家相同的飛行模型——馬達延遲、姿態延遲、慣性、阻力、氣壓定高——照參考軌跡「推搖桿」飛，程度分保守／標準／極限，玩家起飛時一起出發；也可按「🤖 AI 單獨示範」。AI 的成績不上排行榜，但會留下軌跡紀錄；載物場景 AI 只示範門的路線、不搬貨物）。
-* **軌跡紀錄**：每次起飛到降落一筆（每秒 20 筆），記下當時上方填的**玩家名稱**（列表的「玩家」欄、CSV 的 `name` 欄）：位置、高度、離地高度、航向、速度、姿態、油門、搖桿、輸入來源、事件（takeoff、gate、gate_wrong、collision、geofence、landing、fail），可**同時勾選多條**畫在場上（每條一種顏色並有色塊對照；只勾一條時用速度著色：藍慢紅快；預設不顯示，按「開始飛行」會清掉場上的軌跡線；「全部顯示／全部取消／鏡頭對準軌跡」），並匯出 CSV。
-* **路徑跟隨評分**：每次飛行都和參考最佳軌跡比較——每一刻找參考軌跡上最近的點，算出水平偏差（偏左／偏右）與高度偏差（偏高／偏低）；走廊預設 ±30 公分（可調 10～100）。分數 0～100＝60×在走廊內的時間比例＋40×（1－均方根偏差÷走廊寬度的 2 倍），再乘上沿路線完成的比例。打開參考最佳軌跡（J）或選了路徑計分時，計時框即時顯示「📐 偏右 25 cm　偏低 10 cm」，參考軌跡靠近無人機的那一段在走廊內變綠、偏出去變紅；成績視窗列出分數、走廊內比例、平均與最大偏離、偏最多的一段（例如「2→3 號門」）。⚙ 設定的**計分方式**：飛行時間（預設）／路徑跟隨分數（排行榜依分數排名）／時間＋路徑（路徑分數每少 10 分加罰 N 秒），跟著場景存檔，改了就是新的排行榜。排行榜多一欄「路徑分數」；軌跡 CSV 多 `path_dh`（＋右）、`path_dv`（＋高）兩欄；軌跡面板可選「顏色：路徑偏離」（綠＝走廊內、橘＝2 倍走廊內、紅＝更遠）。AI 伴飛機也會算分數，可以拿來比較。
-* **飛行分析與講評**（📊，教練用；參考戰鬥機模擬器的講評系統設計）：
-  * **事件與超限**：自動找出碰撞、順序錯、限高限遠，以及超過門檻的「傾角到極限、太靠近障礙物、飛太低、急煞、高度驟降、門前遲疑」；速度／離地時間軸上標出事件，點一下就重播前後 3 秒。門檻可在「門檻」分頁自訂（存在這台電腦）。
-  * **教練書籤**：重播列輸入註解按 🔖，書籤會出現在事件清單並存進摘要。
-  * **雙機對照**：選另一次飛行，依「沿參考軌跡的距離」對齊畫出時間差曲線（找出掉時間的路段），可同步重播兩次飛行（紫色＋青色），重播列即時顯示領先／落後幾秒。
-  * **從這裡接手飛**：重播到任何一刻按「✈ 從這裡接手飛」，無人機以當時的位置、速度、姿態出現在空中（倒數後接手），已通過的門照算，用來反覆練某一段；不列入排行榜。
-  * **分段與能量**：每兩道門一段的時間、個人最佳、全場最佳、個人與全場「理論最佳」（每段最快加總）；每段的進入／最高／最低／離開速度、減速比例與回速時間。
-  * **操控品質**：搖桿曲線、反打（0.8 秒內從一邊打到另一邊）次數、滿桿比例、搖桿變化率、轉彎協調（偏航與側傾同方向）；鍵盤操作只算反打。
-  * **預看**：機頭和下一道門的夾角，過門後幾秒對準下一道門、對準時間比例（取代戰鬥機訓練的眼動儀視線分析）。
-  * **五項能力與講評卡**：速度、精準、平順、安全、穩定（最近 5 次完賽的變異）雷達圖；自動列出做得好的 3 點、要加強的 3 點與建議練習的場景，可列印成 PDF、匯出 CSV。
-  * **進步與全班**：每次玩家飛行在瀏覽器留下一筆摘要（最多 600 筆），畫出完賽時間與五項分數的進步曲線、全班比較表；摘要可匯出／匯入 JSON，老師收集各台電腦的檔案就能看全班。
-  * **熱點**：把全班的碰撞位置（紅色球）與卡關、順序錯的門標在場上。
-  * 軌跡資料多了 `clr`（離障礙物距離）、`ng`／`ag`／`gd`（下一道門、夾角、距離）、`pr`（沿參考軌跡的距離），軌跡 CSV 也多了 `path_progress`、`clearance`、`next_gate`、`gate_angle`、`gate_dist` 五欄。
-* **重播**：軌跡列表每一列的 ▶ 會把那次飛行重播成半透明紫色無人機，下方重播列有**播放／暫停**（空白鍵）、時間拉霸、**起點與終點拉霸**（只播這一段，選取的區間在場上用亮黃線標出）、速度 0.25×～4×、鏡頭跟隨，並即時顯示速度、離地高度、航向、輸入來源與最近的事件。起飛時重播自動結束。
-* **AprilTag**：物件庫「AprilTag」可放平放的 tag（下鏡頭）或直立看板（前鏡頭，可選「沒有支柱」掛在門上），ID 0～586。飛行時每 0.15 秒輪流偵測下鏡頭與前鏡頭（640×480），鏡頭小畫面上用橘框標出，計時面板顯示「下 ID 0：前 13、右 -21 cm，高 1.08 m，轉 -20°」「前 ID 2（2 號門）：距離 2.03 m，偏左 0.30 m」。降落地標上有平放的 tag 時，降落結算「偏離 tag 中心幾公分」，設定裡可指定「降落偏離 AprilTag 每 10 公分罰幾秒」。內建場景第 13 個「精準降落（AprilTag）」：門上的看板 ID＝門號，降落坪中央是 ID 0，每偏 10 公分罰 1 秒。文字標籤（START、門號等）只顯示在主畫面，鏡頭與偵測看不到，不會擋住地上的 tag。
-* **鏡頭**：右上角前鏡頭＋下鏡頭（十字線＝吸盤位置，顯示離下方幾公分），V 切換；比賽計時中視角鎖定，待命或結束後可用滑鼠拖曳、縮放查看場景與軌跡（查看軌跡時自動框住整條軌跡）。
-* **場景檔**：「💾 匯出」存成 `.fpv.json`，「📂 載入」讀回；目前場景自動存在瀏覽器。「🔗 分享」把場景壓縮成 `FPV1.` 開頭的**分享碼**，也可複製連結（`fpv.html#c=分享碼`，打開就載入）或掃 QR Code（`lib/qrcode`，Kazuhiko Arase，MIT 授權）。內建 10 種競賽場景：入門直線三門、S 型繞桿、8 字繞行、橢圓環形賽道、高低起伏、隧道與窗口、直線競速、無人機足球射門、山谷越野、錦標賽綜合。
-* 程式都在 `fpv.html` 一個檔案裡（未壓縮），與 `index.html` 共用 `lib/three`、`lang/`（英文對照表）；馬達、機身模型、控制板程式與模擬器相同。
-
-## 多腳本同時執行（非同步）
-
-工作區可以放多個「▶ 按下執行程式時」，每個都是獨立的腳本，按下「執行程式」後同時開始、各自執行，不必等另一個腳本的積木做完。例如：腳本 1 讓人物圖片在場景中來回走，腳本 2 同時用 YOLO 偵測人物位置並追蹤（範例 15、16）。
-
-- 變數在各腳本之間共用，可用來傳遞資料。
-- 等待、條件等待、圖片物件移動／旋轉、YOLO／Teachable Machine 辨識：各腳本互不影響。
-- 飛行指令（起飛、移動、旋轉、懸停、搖桿…）同一時間只有一個生效：後下的指令接手，先前那個積木提前結束（記錄區會註明被哪個腳本取代）。
-- 每個腳本各自標示正在執行的積木。按「停止」、撞網失敗或任一腳本出錯時，所有腳本一起停止。
-
-## 清單與函式
-
-- **清單**：建立清單、重複、長度、是否為空、搜尋、取得／設定第幾項、取出子清單、文字拆成清單、排序、反轉，以及「為清單中的每個項目」迴圈。
-- **函式**：可自訂有參數、有回傳值的積木。函式裡可以放任何積木（飛行、等待、YOLO 偵測…），呼叫時會等函式做完再往下；函式裡的積木一樣會標示執行位置，按「停止」也會立即中斷。函式定義積木獨立放在工作區即可，所有腳本都能呼叫。
-- 範例 17 示範兩者：用兩個清單存航點座標，把「報座標、飛過去、停一下」包成「飛到航點 x, y」函式，用計數迴圈依序呼叫。
-
-## 控制板（Web Serial）
-
-畫面上方的「控制板」按鈕可連接用序列埠送出搖桿資料的控制板（例如讀取 PS2 搖桿的 Arduino／ESP32）：
-
-- 選鮑率（預設 115200）後按「連接（選擇 COM 埠）」，只能連接一個 COM 埠；之後開啟網頁會自動連回已授權的埠，USB 重新插上也會自動接回。
-- 資料格式：每行 `左X,左Y,右X,右Y`（X 0～127～255、Y 0～128～255）；完整格式 `LX,LY,RX,RY,R1,R2,L1,L2`，按鈕欄位可省略（`1`／`true`＝按下、`0`／`false`＝放開，從放開變按下時觸發一次）：R1＝起飛、R2＝降落（與鍵盤 T／L 相同）、L1＝磁力吸盤開關、L2 目前不使用。只送 4 個或 6 個欄位也可以；欄位不足、認不得的值、多出來的欄位與行尾 `\r` 都會略過，不會出錯。積木平台與 FPV 穿越闖關都支援。例：`127,128,127,128`、`127,128,127,128,1,0`、`127,128,127,128,0,0,1,0`。
-- 控制板程式：`arduino/WebSerial_PS2_droneSoccer_UNO/`（Arduino UNO）與 `arduino/WebSerial_PS2_droneSoccer_ESP32/`（NodeMCU-32S），每個資料夾有 `.ino` 程式、`.xml` 積木檔與 `.png` 積木圖；`arduino/PS2_手把接線對照表.xlsx` 是各種開發板的接線對照。
-- 左搖桿：上下＝升降、左右＝左轉／右轉；右搖桿：上下＝前進／後退、左右＝左右平移。
-- 不需校正：固定 5% 中央死區＋輕微指數曲線。超過 0.5 秒沒收到資料，搖桿自動歸零（定高懸停）。
-- 與鍵盤同時有效（兩者相加）；執行積木程式時和鍵盤一樣鎖定。
-- 需用桌面版 Chrome 或 Edge，直接開啟網頁檔或用 https／localhost。
-
-## 藍牙／USB 手把（Gamepad）
-
-積木平台與 FPV 穿越闖關上方都有「🎮 手把」按鈕（FPV 是「🕹 手把」），支援用藍牙配對或 USB 接上的手把：Xbox、PS4／PS5、Switch Pro、一般藍牙手把，以及 RC 遙控器的模擬器接收器。
-
-- 和鍵盤、Web Serial 控制板同時有效（三者相加後限制在 ±1）；執行積木程式時一樣鎖定，「手動操控」開放時可以介入。
-- 第一次接上手把時會自動開啟「手把設定與校正」面板：撥動兩支搖桿確認方向，按「完成」就能飛；之後同一台電腦不再自動跳出，按「手把」按鈕可隨時再打開。面板開著時手把不會控制無人機。
-- 面板內容（與無人機足球模擬遊戲相同）：兩個搖桿監看圖（含軌跡）、X／Y 軸號選擇與「反向」、左右對調、上下對調、中央死區（0～20%，預設 3%）、自動校正（把兩支搖桿繞外框轉幾圈再回中按「完成」）、校正範圍表（每一軸的最小值／中位／最大值，可手動輸入或「取目前值」，會檢查最小值 < 中位 − 0.05、最大值 > 中位 + 0.05）、全部通道原始值與按鍵狀態。
-- 搖桿模式：美國手（預設，左搖桿 升降＋偏航、右搖桿 前後＋左右）或日本手（左搖桿 前後＋偏航、右搖桿 升降＋左右）；選日本手時 Web Serial 控制板也一起套用。
-- 按鍵（標準配置）：R1（按鍵 5）起飛、R2（按鍵 7）降落、L1（按鍵 4）磁力吸盤；按下一次觸發一次，R1、R2 同時按視為沒按。
-- 設定自動記在瀏覽器（localStorage：`stickmap4`、`stickcal1`、`stickdz1`、`droneStickMode1`），和同一個網站上的無人機足球模擬遊戲共用；「儲存校正檔／載入校正檔」的 JSON（`drone-soccer-stick-calibration` 第 1 版）兩邊也通用，換電腦時載入即可。
-- 沒有存過軸對應時：標準配置的手把用 軸 0／1（左）、軸 2／3（右），其他裝置用模擬遊戲的預設（軸 4／2、0／1）。
-- 需用支援 Gamepad API 的瀏覽器（Chrome、Edge、Firefox、Safari 都可）；有些瀏覽器要先在頁面上按一下手把按鍵才會偵測到。
-
-## 任務規則與介面
-
-- **撞到護網＝任務失敗**：執行積木程式時，只要撞到四面網牆或頂網，就會立即煞停、終止程式並跳出提示，出問題的積木會保持標示。用鍵盤手動飛行不算失敗。設定在主程式的 `FAIL_ON`（`net` 護網、`obstacle` 場內障礙物、`hardLanding` 重落地）。
-- **距離感測**：「[前／後／左／右／上／下／最近] 方向到 [護網／護網或障礙物] 的距離」。機頭正對網牆時＝球機中心到護網的最短距離減去球機半徑（0 表示已貼著）；斜向時是沿該方向還能移動多遠。搭配「主動煞停距離」可在撞網前停下（見範例 6）。
-- **圖片物件**：「放置圖片物件」積木可貼入 base64 圖片字串（點積木上的縮圖，或選擇圖檔自動轉換），指定位置、離地高度、寬高（填 0 依比例）、厚度（拖出時預設 0.2 公尺；舊程式沒有接厚度時為 1.2 公分薄板）、正面朝向與是否碰撞，系統產生立體物件；背面經鏡像處理，兩側看都是正的圖。去背的透明 PNG 會沿輪廓長出側壁，透明的部分不算碰撞，球機可以穿越（距離感測也依實際輪廓計算）。同名稱再放會取代；勾選「從起飛位置開始」時，每次執行會先清除上次放的圖片物件。適合放真實照片給鏡頭做影像辨識訓練。「移動圖片物件」可在程式執行中讓物件出現在新位置（0 秒＝立即）或平滑移動與轉向（可選擇繼續執行或等到完成，碰撞範圍跟著移動）；「旋轉圖片物件」以物件中心做三軸旋轉（偏航＝正面朝向、俯仰＝上緣往正面倒為正、翻滾＝從正面看順時針為正；可「轉到」指定角度或「再轉」累加），「持續旋轉圖片物件」設定每秒角速度（全 0 停止）；碰撞範圍隨旋轉更新。「圖片物件 的 X／Y／離地高度／偏航／俯仰／翻滾…」可讀取目前狀態做相對移動。
-- **版面**：積木區與 3D 畫面中間的分隔線可拖曳調整比例（窄螢幕為上下），雙擊恢復預設。
-- **鏡頭畫面**：上方「鏡頭」按鈕或鍵盤 V 切換「前＋下／只有前／只有下／隱藏」。隱藏時不繪製，AI 辨識與截圖仍可使用。
-- **主畫面視角**：3D 畫面上方的視角按鈕或鍵盤 C 依序切換「跟隨／全場／自由／FPV」。
-  - **跟隨**：鏡頭在無人機正後上方，跟著機頭方向轉。
-  - **全場**：固定在場地南側上方，俯瞰整個網籠。
-  - **自由**：鏡頭拉進網籠內，從無人機斜後方約 1.5 公尺、接近平視的角度開始；滑鼠拖曳繞著無人機旋轉、滾輪拉近拉遠（0.3～2.5 公尺），鏡頭會跟著無人機移動並保持轉好的角度，不會穿出網籠。
-  - **FPV**：主畫面改成前鏡頭的第一人稱畫面（就像戴 FPV 眼鏡飛行），中央有準星，上方標示「FPV 前鏡頭」；右上原本的前鏡頭小框改顯示跟隨視角（子母畫面互換），下鏡頭不變。
-  - 主畫面中央 4:3 的範圍和前鏡頭畫面（640×480）完全相同，YOLO 方框、姿態骨架會直接畫在主畫面上；寬螢幕時兩側、直式畫面時上下會看到更多範圍。
-  - FPV 主畫面不會拍到自己的保護罩；AI 辨識、截圖一樣是用前鏡頭的畫面。
-
-## 函式庫載入方式
-
-所有函式庫都已附在資料夾內，直接雙擊開啟網頁即可離線執行。每一項都是先讀本機，讀不到才改從網路載入（例如只拿單一 `index.html` 時）：
-
-| 函式庫 | 本機路徑 | 網路備援 |
-|---|---|---|
-| three.js r128（含 OrbitControls、BufferGeometryUtils） | `lib/three/` | cdnjs／jsDelivr |
-| Blockly 12.3.1 | `lib/blockly/`（`blockly_compressed.js`、`blocks_compressed.js`、`javascript_compressed.js`、`msg/zh-hant.js`、`msg/en.js`、`media/`） | jsDelivr |
-| 連續工具箱外掛、目錄圖示、場景 | `plugin/ContinuousToolbox/`、`png/`、`scenes/` | 線上遊戲網址（https://fustyles.github.io/drone_soccer_game/Blockly/） |
-| TensorFlow.js 4.20.0（AI 積木第一次使用時才載入） | `lib/tfjs/tf-4.20.0.min.js` | jsDelivr |
-| COCO-SSD 2.1.0 函式庫與模型（AI SSD 積木第一次使用時才載入，Apache-2.0） | `lib/cocossd/coco-ssd-2.1.0.min.js`、`lib/cocossd/model/cocossd_model.js`（約 24 MB，模型權重內嵌在 js 檔，file:// 也能讀） | https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.1.0 |
-| Teachable Machine 姿態函式庫 tmPose 0.8.6（載入姿態模型時才載入，內含自己的 TensorFlow.js 1.3.1，Apache-2.0） | `lib/tmpose/teachablemachine-pose-0.8.6.min.js` | https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js |
-| qrcode-generator 1.4.4（FPV 分享碼的 QR Code、積木平台的 QR Code 物件，Kazuhiko Arase，MIT） | `lib/qrcode/qrcode.js` | FPV：無（讀不到時只是不顯示 QR Code，分享碼與連結照常可用）；積木平台：https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js |
-| jsQR 1.4.0（QR Code 偵測積木第一次使用時才載入，Apache-2.0） | `lib/jsqr/jsQR.js` | https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js |
-| AprilTag 3（tag36h11，WebAssembly，BSD-2；積木平台第一次使用時才載入，FPV 開頁時載入） | `lib/apriltag/apriltag.js` | 積木平台：https://fustyles.github.io/drone_soccer_game/Blockly/lib/apriltag/apriltag.js ；FPV：無（讀不到時 tag 顯示成灰色方塊、不偵測） |
-
-YOLO 與 Teachable Machine 模型一律從遠端網址載入（姿態模型載入時，tmPose 還會從 Google 下載它需要的 PoseNet 權重），所以 AI 積木載入模型時仍需要網路；其他功能（飛行、感測、碰撞、圖片物件、存檔／開啟）都可完全離線使用。
-
-`lib/blockly/` 必須是 **12.3.1**（連續工具箱外掛依此版本開發）；版本不符時會改從網路載入 12.3.1。
-
-## 內建圖片
-
-「放置內建圖片物件 [人物：男士 ▾]」不用貼 base64，從下拉選單選圖即可放進空間。內建圖片會轉成立體物件，預設厚度 0.2 公尺（沿圖片輪廓長出側壁）；透明的部分不算碰撞，所以球門中間可以讓球機穿越。
-
-| 選單名稱 | 說明 |
-|---|---|
-| 人物：男士 | 男士全身照（內建 YOLO 可辨識為 person），寬、高都填 0＝身高 1.75 m |
-| 人物：女士 | 女士全身照（內建 YOLO 可辨識為 person），寬、高都填 0＝身高 1.65 m |
-| 球門：6040紅／6040藍 | 外徑 0.6 m、內徑 0.4 m 的球門圈 |
-| 球門：7040紅／7040藍 | 外徑 0.7 m、內徑 0.4 m 的球門圈 |
-| 標誌：停機坪紅／停機坪藍 | 直徑 0.5 m 的停機坪（H 字＋N/E/S/W 方位），**平放在地面** |
-| 標誌：禁止降落 | 直徑 0.5 m 的禁止降落標誌（H 字加斜線），**平放在地面** |
-| 標誌：紅色箭頭／藍色箭頭 | 寬 0.5 m 的白邊粗箭頭，**平放在地面**，尖端指向「正面朝向」的方位，可排出飛行路線 |
-
-寬或高填 0 會依圖片比例計算；寬、高都填 0＝實際尺寸（球門用）。停機坪、禁止降落與箭頭是地面標誌：
-- 平放在地面、正面朝上，X、Y 是標誌**中心**；寬、高都填 0＝直徑 0.5 m，正好是一個場地格子的大小。X、Y 填格子中心（格子左下角＋0.25，例如 F11＝(1.25, 2.25)）就會剛好放進該格。
-- 「正面朝向」＝停機坪 N 字／箭頭尖端指向的方位：0＝朝北（和場地方位一致）、90＝朝東、180＝朝南、270＝朝西。
-- 一律不碰撞（下拉選「可碰撞」也一樣），無人機可以直接降落在上面；建議厚度 0.01 公尺。離地高度通常填 0。
-- 可用來練習精準降落：降落後用「圖片物件 [停機坪] 的 X／Y」和無人機位置比較誤差；也可以擺幾個停機坪與禁止降落標誌，讓學生判斷該降在哪裡。
-
-新增圖片：在主網頁 `BUILTIN_IMAGES` 加一筆 `{ name: '分類：名稱', data: 'data:image/png;base64,…', thumb: 縮圖, size: 實際寬度 }`；加上 `flat: true` 就會平放在地面當標誌。
-
-## 3D 圓環與半圓弧環
-
-- **放置 3D 圓環（圓筒）**：外徑（預設 0.6 m）、內徑（預設 0.4 m）、厚度（沿正面方向，預設 0.2 m）、顏色（預設藍色）。離地高度是圓環最下緣。
-- **放置 3D 半圓弧環（圓弧筒）**：橢圓環切一半，像彎起來的粗水管，沒有垂直柱子，切口平貼地面。可設底邊外寬（預設 1 m）、外高（預設＝底寬×5/4＝1.25 m；填底寬的一半就是正半圓）、厚度＝弧環帶寬度（預設 0.2 m）、延伸管長＝沿正面方向的長度（預設 0.5 m）、顏色（預設紅色）。
-- 兩者的中間都可以穿越（球機直徑 0.2 m），碰撞與「到護網或障礙物的距離」都依實際形狀計算。放好後可用圖片物件的移動、旋轉、持續旋轉、資訊、移除積木操作。
-- 範例 18 示範依序穿越圓環、半圓弧環、球門再飛回來。
-
-## 地面區域判斷
-
-- **無人機 [球機中心位置／球機整體位置 ▾] 在地面區域 [A1～F12 ▾] 上方？**（感測分類）：地板每格 0.5 m，A～F 由西到東、1～12 由南到北，任何高度都算。
-- 球機中心位置：只看中心點落在哪一格（中心剛好在線上時兩格都成立）。
-- 球機整體位置：看球機外框（直徑 0.2 m）的投影，壓在格線上時相鄰的兩格都成立，壓在格線交點時四格都成立。
-- **座標 X [ ] Y [ ] 在地面區域 [A1～F12 ▾] 上方？**：任意場地座標落在哪一格（剛好在格線上時相鄰的格子都成立），可用來判斷目標點、圖片物件位置等。
-
-## 3D 實心立方體、圓球與等待物件
-
-- **放置 3D 圓球體（橢圓球）**：設定長（沿正面方向）、寬（左右）、高、顏色、位置（底部中心＋離地高度）、正面朝向、是否碰撞。長寬高一樣＝正圓球（例如都 0.5＝直徑 0.5 m），不一樣＝橢圓球（長 1、寬高 0.45 像橄欖球）。碰撞與距離感測依實際橢球面計算（精確求最近點）。
-- **放置 3D 圓錐體**：設定底圓直徑、高、顏色、位置（底圓中心＋離地高度）、是否碰撞，尖端朝上。碰撞依實際錐面計算；用旋轉物件積木改俯仰 180° 可尖端朝下、90° 橫倒。
-- **放置 3D 圓柱體**：設定底面直徑、高、顏色、位置（底面中心＋離地高度）、是否碰撞，直立。碰撞依實際圓柱面計算（側面與頂面）；矮而寬可當圓形平台，用旋轉物件積木改俯仰 90° 可橫倒。
-- **放置 3D 實心立方體**：設定長（沿正面方向）、寬（左右）、高、顏色與擺放位置（底面中心＋離地高度）、正面朝向、是否碰撞。可當障礙物或平台；碰撞與距離感測依實際方塊計算。
-- **等到物件 … 已放進場景（最多等 … 秒）**：暫停這個腳本，直到指定名稱的 3D 物件出現才繼續往下；0 秒＝一直等，超過時間會在訊息區提示後繼續。適合一個腳本負責放物件、另一個腳本等物件出現再開始飛。
-
-## 計時器
-
-- 「設定」類新增計時器積木；工作區有計時器積木時，3D 畫面左上方會出現計時面板（沒用到時自動隱藏），顯示「分:秒.百分秒」與狀態（待命／計時中／已停止）。
-- **計時器 [開始／停止／繼續]**：開始＝從 00:00.00 開始計時；停止＝停住時間並保留在面板；繼續＝從停止的時間接著計。
-- **計時器的時間（秒）**：到小數第 2 位，例如 12.34。**計時器 [計時中／已停止／待命]？**：判斷狀態。
-- 以模擬時間計算，顯示到 0.01 秒；開始、停止、繼續的時間點取積木真正接著執行的那一刻（等待類積木在物理子步進中結束的時間），所以「開始 → 等待 1.5 秒 → 停止」就是 1.50 秒。電腦很慢時，積木之間偶爾會多一個畫面格的時間。
-- 每次執行程式自動歸零；程式結束時若還在計時，會自動停止並在訊息區顯示最後時間。
-
-## 3D 數字與關卡判定
-
-- **放置 3D 數字**：填入數字（也可以是短文字）做成立體字，可設字高（預設 0.4 m）、厚度（預設 0.1 m）、顏色（預設黃色）、正面朝向與是否碰撞。適合當關卡編號。
-- **穿越偵測**：所有物件（圓環、半圓弧環、球門、3D 數字、圖片）都會記錄無人機從它範圍內穿過的次數，正反方向都算，以物件厚度的中間平面為準。
-  - 「已穿過物件 … ？」：至少穿過一次就是「真」，可搭配「如果」或「等到…」判定是否過關。
-  - 「物件 … 被穿過的次數」
-  - 「重設物件 … 的穿越紀錄」：名稱留空＝全部物件。
-  - 每次穿過，訊息區會顯示「🏁 穿過「名稱」（正面→背面），第 N 次」。
-- 範例 19 示範關卡：三道門加上 3D 數字編號。主腳本依序飛過三道門，最後判斷三道門是否都穿過；第二個腳本同時用「等到已穿過…」依序宣布通過哪一道門。
-
-範例 11 用這張照片示範（圖片物件名稱「男士」）：每次偵測後懸停 1 秒看清楚偵測框、清除後依偏移量（每像素約 0.14°）一次轉到位，人物置中後換到新位置，共換 5 次。
-
-## YOLO 物件名稱
-
-「內建模型物件 [person（人）▾]」積木列出內建 YOLOv8n 的 80 種物件（英文名稱＋中文），可直接放進「偵測到…的數目」「有偵測到…？」「第 N 個…物件的…」的物件名稱空格；實際代入的是模型輸出的英文名稱。把它拖走後，空格會恢復成文字欄位（留空＝全部物件），自訂模型仍可自己填名稱。
-
-## AI SSD 物件偵測（COCO-SSD）
-
-YOLO 在瀏覽器裡推論較慢，所以另外提供一套速度較快的 **AI SSD** 積木（目錄「AI SSD」，橘色），使用 Google 的 COCO-SSD（MobileNet-SSD，@tensorflow-models/coco-ssd 2.1.0），偵測 COCO 80 類物件。積木文字都有「SSD」，鏡頭畫面上的框是橘色、標籤前加「SSD」，和 YOLO（青色）可同時使用、互不影響。
-
-| 積木 | 說明 |
-|---|---|
-| 載入 SSD 物件偵測模型（COCO-SSD 80 類）信心門檻 ＿ % | 先讀本機 `lib/cocossd/model/cocossd_model.js`（用 script 標籤載入，直接雙擊 index.html 的 file:// 也能用），讀不到才從 Google 下載 lite_mobilenet_v2；只載入一次，之後只更新門檻。建議門檻 50% |
-| 載入自訂 SSD 模型　model.json 網址 ＿　物件名稱 ＿　信心門檻 ＿ % | 載入自己訓練的 SSD（TensorFlow Object Detection API 的 SSD MobileNet，用 tensorflowjs_converter 轉成 TF.js 圖模型）。網址可只填資料夾；物件名稱依類別編號順序逗號分隔，留空自動讀同資料夾的 labels.txt／labels.json／metadata.json。支援原始輸出（分數＋框，平台做 NMS）與已後處理輸出（detection_boxes／scores／classes）。再執行「載入 SSD 物件偵測模型」可換回內建 COCO-SSD。file:// 開啟時模型必須是 https 網址 |
-| 用 SSD 偵測 [前鏡頭／下鏡頭] 畫面 | 擷取 640×480 畫面偵測（最多 20 個物件），依信心分數排序 |
-| SSD 物件 [person（人）…] | 80 類下拉選單 |
-| SSD 偵測到 ＿ 的數目／SSD 有偵測到 ＿ ？ | 物件名稱留空＝全部 |
-| SSD 第 N 個 ＿ 物件的 [分類名稱／信心分數／座標／中心偏離畫面中央…] | 與 YOLO 相同的選項，座標以 640×480 為準 |
-| SSD 全部偵測結果（文字）／SSD 上次偵測花費時間（毫秒）／清除 SSD 偵測結果 | |
-
-- 「AI 模型」面板新增「SSD 物件偵測」區：門檻、載入 SSD、SSD 試偵測前鏡頭／下鏡頭。
-- 範例 22「AI SSD：邊轉邊偵測，快速追蹤人物」利用 SSD 速度快，用「持續輸出搖桿」的比例控制邊轉邊偵測（門檻 50%）。
-- 範例 23「YOLO：對準人物並前進，直到人物框高度達畫面 2/3」：無人機從南端 (0, −2.5) 起飛、男士在 (1, 2.5)。先轉向對準，框高度不到 480×2/3 就往前移動（距離＝(目標高度−框高度)×0.005，限制 0.15～0.8 m），達到 2/3 就降落；測試時約停在離人 1.6 m 處。
-
-### 手動操控（程式執行中用鍵盤／控制板介入）
-
-| 積木 | 說明 |
-|---|---|
-| 🎮 手動操控 [開放／鎖定] | 開放後，程式執行中也能用鍵盤或控制板飛。一按就「手動介入」：正在執行的飛行積木結束、之後的飛行積木（含搖桿輸出）等待，非飛行積木照常執行；放開按鍵與搖桿 1.5 秒後自動交還程式，從下一個飛行積木繼續。鎖定＝立刻收回、只由程式控制 |
-| 正在手動介入？ | 布林積木 |
-
-- 撞網照樣算任務失敗；被打斷的飛行積木不會重做，要確保到達目標可用「重複直到到達：飛到 (X, Y)」。
-- 狀態列顯示「● 執行中（可手動介入）」／「● 手動介入中」。
-- 範例 25「自主飛行＋手動介入」：自主飛往停機坪，路上有柱子，按方向鍵介入繞過去，放開後程式接手。
-
-### 起降事件（🛫 當無人機起飛時／🛬 當無人機降落停機後）
-
-| 積木 | 說明 |
-|---|---|
-| 🛫 當無人機起飛時 | 帽子積木。離地超過 0.15 m 時執行（起飛積木、鍵盤、控制板都算），每次起飛執行一次 |
-| 🛬 當無人機降落停機後 | 帽子積木。高度 ≤ 0.13 m、垂直速度幾乎為 0、目標高度最低並持續 0.3 秒時執行；墜落（著地速度 ≥ 0.35 m/s）也會執行 |
-| 無人機狀態是 [飛行中／已正常降落停機／已墜落停機／在地面還沒起飛]？ | 布林積木 |
-| 起降紀錄：[本次飛行時間／停機位置 X／Y／著地速度／起飛次數／停機次數] | 數值積木；還沒停機過時位置與速度為 -1 |
-
-程式結束規則：
-- 有「按下執行程式時」且程式裡有起飛：主程式跑完後，等停機事件的積木也跑完才結束。
-- 有「按下執行程式時」但沒有起飛，或只有事件帽子：進入**手動飛行模式**，鍵盤（移動鍵、T、L）、控制板、起飛／降落按鈕都能用，起降時自動執行事件積木，按「停止」才結束；此模式撞網不算任務失敗。
-- 事件積木也可以下飛行指令；和主程式同時下指令時以後下的為準，訊息區紅字提醒。同一事件上一次還沒跑完時，這次略過。
-- 範例 24「手飛穿越賽道」示範：起飛自動計時並重設關卡紀錄，停機後判定 5 關是否穿過、離 FINISH 中心是否小於 0.25 m，顯示成績。
-
-
-### 偵測框自動隱藏
-
-偵測時會記下機身姿態；之後機身轉動超過 3° 或移動超過 0.12 m，鏡頭畫面上的 YOLO／SSD 方框與 TM 姿態骨架就自動隱藏，不會殘留疊在新畫面上（門檻在 `DET_HIDE`）。偵測結果資料仍保留，積木照樣可讀，直到下一次偵測或執行「清除偵測結果」。內建 YOLO 範例 9、10、11 採用「偵測 → 懸停 1 秒 → 清除 → 旋轉」流程；偵測人物的範例（9、10、11、16、20、22）都在場內放好人物圖片。
-- 程式結束時，SSD 的結果與框會和 YOLO 一起清除。
-
-## QR Code（偵測與任務指引）
-
-「QR Code」分類（排在 AI SSD 之後，石板灰）：用 jsQR 偵測前鏡頭、下鏡頭畫面中的 QR Code，不需要 TensorFlow 與模型，離線也能用；QR 內容可以當作任務指引。
-
-| 積木 | 說明 |
-|---|---|
-| 🔳 放置 QR Code 物件（名稱、內容、位置、離地高度、邊長、正面朝向、直立／平放、碰撞） | 把文字做成 QR（白底黑格含白邊，不受燈光陰影影響，支援中文）。直立＝看板，給前鏡頭讀，離地高度是 QR 下緣；平放＝貼在地面給下鏡頭讀，QR 上方朝「正面朝向」，不碰撞。內容最多 300 字。名稱和圖片物件共用 |
-| 🔳 用 QR 偵測（哪一台的）[前／下鏡頭] 畫面 | 擷取 640×480 畫面，最多找出 8 個，依大小排列（第 1 個＝最大，通常最近）。鏡頭畫面上畫綠框，紅點是 QR 左上角 |
-| 偵測到 QR Code ＿ 的數目／有偵測到 QR Code ＿ ？ | 內容留空＝全部；填文字＝內容完全相同的才算 |
-| 第 N 個 QR Code 的 [內容／中心 X／中心 Y／偏離畫面中央 X／Y／寬度／高度／左上角 X／Y／旋轉角度／面積佔畫面 %] | 座標以 640×480 為準；找不到時 -1、內容空白。下鏡頭看平放的 QR：無人機航向＋旋轉角度＝QR 上方朝向 |
-| QR 內容 ＿ 中 ＿ 的值 | 任務指引格式「鍵=值;鍵=值」（分號或換行分隔，鍵不分大小寫）或 JSON；數字自動轉成數值，找不到是空白 |
-| 地面區域 ＿ 中心的 [X／Y] | A1～F12 格子中心的場地座標（例如 C5＝(-0.25, -0.75)），可接 QR 讀到的格子名稱；名稱不對時 -99 |
-| QR 全部偵測內容（文字）／清除 QR 偵測結果 | |
-
-- 實測可讀範圍（邊長 0.4 公尺）：前鏡頭約 0.5～1.6 公尺、斜看約 55° 以內；下鏡頭在離地約 0.5～1.5 公尺。邊長 0.5 公尺時前鏡頭約 2 公尺。字越少方塊越大、越容易讀（「放置」時記錄區會顯示每格幾公分，太小會提醒）。
-- 同一個畫面有好幾個 QR 時：先整張解，解到一個就把那一塊塗白再解；再把畫面分成 5 個重疊區塊各解一次，避免定位方塊配錯。
-- 「AI 模型」面板有「QR 試偵測前鏡頭／下鏡頭」。場景編輯器也能加入 🔳 QR Code（內容、直立／平放）。程式結束時清除 QR 結果與綠框。
-- 範例 36「QR 尋寶」（下鏡頭讀地面 QR 的 NEXT 格子，一站一站飛到 END）、37「QR 看板」（前鏡頭邊靠近邊讀，依 MOVE／DIST 閃過看板）、38「QR 派單」（派單 QR「A=藍區;B=紅區」決定每件貨物送到哪個目標區）。
-- 函式庫：jsQR 1.4.0（Apache-2.0）`lib/jsqr/jsQR.js`，產生 QR 用 `lib/qrcode/qrcode.js`；讀不到本機檔時改從 jsDelivr 載入。
-
-## AprilTag（相對位置、精準降落、視覺定位）
-
-「AprilTag」分類（排在 QR Code 之後，深青綠）：偵測 tag36h11（ID 0～586），除了畫面位置，還算出 tag 相對無人機的**距離、前／右／上幾公尺與相對航向**。偵測核心是 AprilRobotics 官方的 AprilTag 3 C 函式庫，用 zig cc 編成 WebAssembly 後內嵌在 `lib/apriltag/apriltag.js`，不需要模型，雙擊開檔、離線都能用。
-
-| 積木 | 說明 |
-|---|---|
-| 🏷 放置 AprilTag 物件 ID ＿ 邊長 ＿（位置、離地高度、正面朝向、平放／直立、碰撞） | 邊長＝黑框外緣（整張含白邊是 1.25 倍）。物件名稱「AprilTag ID」，可用圖片物件積木移動、旋轉、移除；同一個 ID 只放一個。平放給下鏡頭、上方朝「正面朝向」，無人機可以停在上面 |
-| 🏷 用 AprilTag 偵測（哪一台的）[下／前鏡頭] 畫面 | 640×480，依距離由近到遠排列；鏡頭畫面上畫橘框，粗邊是 tag 的上方 |
-| 偵測到 AprilTag 的數目／有偵測到 AprilTag ID ＿ ？／第 N 個 AprilTag 的 ID | ID 留空＝任何 tag |
-| AprilTag ID ＿ 的 [距離／在前方／在右方／在上方幾公尺／相對航向／方位角／中心 X／Y／偏離畫面中央 X／Y／寬度／畫面中的旋轉角度] | ID 留空＝最近的。前、右、上以機身方向為準（負數＝後、左、下）。相對航向：平放的 tag＝機頭要轉幾度才和 tag 上方同方向；直立的 tag＝要轉幾度才正對 tag |
-| 依機身方向移動 前方 ＿ 右方 ＿ 公尺 | 直接接「在前方／在右方幾公尺」修正位置 |
-| 🏷 精準降落到 AprilTag ID ＿ 上 [並對齊方向／不對齊方向] | 自動「看 → 修正 → 下降」：1.2、0.6、0.35 公尺各對準一次再降落；看不到時，tag 若在場上會先飛過去 |
-| 用 AprilTag 估算無人機的 [場地 X／Y／高度／航向] | 視覺定位：用放在已知位置的 tag 反推無人機位置；沒有可用的 tag 時 -99 |
-| 設定 AprilTag 實際邊長 ＿ 公尺／清除 AprilTag 偵測結果 | 邊長 0＝用放置時的邊長；不知道邊長的 tag 先當 0.2 m 並在記錄區提醒 |
-
-- 降落完成時，如果停在平放的 tag 上，記錄區顯示「🎯 降落在 AprilTag ID 3 上，偏離中心 1.2 公分」。
-- 實測（邊長 0.2 公尺）：下鏡頭離地 0.35～2.8 公尺都讀得到，位置誤差約 1～3 公分；前鏡頭 0.5～4 公尺讀得到，2 公尺內位置與航向準確，3～4 公尺時角度估算誤差變大（視覺定位誤差約 30～75 公分）。
-- 範例 39「AprilTag 精準降落」（積木一步步寫：看、依前方／右方修正、下降 0.25 公尺，重複 4 次）、40「AprilTag 停靠」（前鏡頭：轉到正對、修正到正前方 1 公尺與同高）、41「AprilTag 視覺定位」（4 個地標，估算位置並和實際比較誤差）。
-- 「AI 模型」面板有「AprilTag 試偵測前鏡頭／下鏡頭」；場景編輯器可加入 🏷 AprilTag（ID、平放／直立）。程式結束時清除結果。
-- 重新編譯 WebAssembly：`tools/apriltag/atwrap.c`（包裝程式）＋官方原始碼 https://github.com/AprilRobotics/apriltag ，以 `python3 -m ziglang cc --target=wasm32-wasi -O2 -mexec-model=reactor` 編譯（單執行緒），再把 .wasm 以 base64 放進 `apriltag.js`。
-
-## Teachable Machine 圖像／姿態模型
-
-「載入 Teachable Machine [圖像 ▾／姿態 ▾] 模型」支援 Teachable Machine 的兩種視覺專案：
-
-- **圖像**：整張鏡頭畫面直接分類（例如紅門、藍門、背景）。
-- **姿態**：採用 Teachable Machine 官方姿態函式庫 tmPose，作法與官方相同：`tmPose.load(model.json, metadata.json)` 載入，辨識時 `estimatePose(畫面)` 取得姿勢與 posenetOutput，再 `predict(posenetOutput)` 得到各姿勢分類（例如站立、舉手、蹲下）的機率。辨識後鏡頭畫面會畫出黃色人體骨架。
-- 實際種類以模型的 `metadata.json` 為準；積木選錯會自動更正並在訊息區提示。「AI 模型」面板的網址與「從檔案載入」也會自動判斷。
-- 分類結果一樣用「辨識結果的…」「分類…的信心度」「辨識結果是…？」等積木讀取。
-- 姿態專用積木：
-  - 「有偵測到人體姿態？」：畫面中有找到人（姿勢信心度 ≥ 30%）。
-  - 「姿態關鍵點 [鼻子 ▾] 的 [X ▾／Y／偏離畫面中央 X／信心度 %]」：座標以 640×480 鏡頭畫面為準（左上角 0,0，和 YOLO 相同）；左、右指畫面中那個人自己的左右。沒有結果時回傳 -1。
-- 範例 20 示範姿態模型：人物照片放在正前方，每次辨識後——「雙手舉高」（信心度 ≥ 80%）就上升 0.3 公尺（最高 2.5 公尺）；「雙手比X」（高舉兩手交叉比 X）就跳出重複、回到起飛位置降落；其他姿勢顯示姿勢名稱，沒看到人就顯示「沒看到人」。請把網址換成你的姿態模型，類別名稱改成模型裡的名稱。
-- Teachable Machine 的音訊專案需要麥克風聲音，模擬器的無人機鏡頭無法提供，所以沒有支援。
-
-## 工具箱
-
-左側為連續工具箱：所有分類的積木排成一條長清單，點分類會捲到該段，捲動時分類也會跟著標示。「自動關閉」勾選時，拖出積木後清單自動收起。
-分類圖示放在 `png/`，檔名就是分類的 `categorystyle`（例如 `drone_fly_category.png`），換圖只要用同名檔案覆蓋。
-
-## 場景
-
-網頁右側「場景」按鈕可切換「場外場景」與「場內布置」，選擇會記在瀏覽器裡。
-場外場景目前有「城市街區（白天）」與「海灘度假（白天）」兩種，場內布置有「基本場地（無布置）」與「穿越賽道（關卡 1～5）」兩種；在 `scenes/` 新增檔案，並在主網頁的場景模組區加一行 `<script>`，就會自動出現在選單。
-
-- **場外場景**：網籠外的城市、天空、霧、光線。只有場地內是粉色系，場外使用寫實多樣的顏色，各方位的建築風格與地標不同，方便影像辨識。
-- **海灘度假（白天）**：球場架在沙灘的木棧平台上，陽光、海浪會輕輕拍岸。各方位景物不同，方便影像辨識分辨方向：
-  - 北（場地 +Y）：大海、浪花、帆船、遠方小島、木棧碼頭、救生員瞭望台、浮球繩
-  - 南（場地 −Y）：海灘酒吧（茅草屋頂、BEACH BAR 霓虹招牌、高腳椅、雞尾酒）、白色度假飯店、綠色山丘
-  - 西（場地 −X）：三排躺椅與條紋遮陽傘、毛巾、冰桶
-  - 東（場地 +X）：沙灘排球場、衝浪板、椰子樹林、遠方岬角上的紅白燈塔
-  - **場外沒有任何人物**：避免 YOLO／SSD／TM 姿態把場外的人當成目標、讓無人機來回擺動。偵測人物的範例（9、10、11、16、20、22）載入時會自動切換到海灘場景與基本場地。要恢復遊客，把 `scenes/outdoor_beach.js` 的 `SHOW_PEOPLE` 改成 `true`。
-  - 範例可以用 `outdoor: '場景id'`、`indoor: '布置id'` 指定載入時要切換的場景。
-- **穿越賽道（關卡 1～5）**（場內布置）：從南邊 START (0, −2.5) 起飛，依序穿過 5 道關卡，降落在北邊 FINISH (0.5, 2.6)。地上有彩色箭頭指引方向，每道關卡上方有數字牌。
-
-  | 關卡 | 造型 | 位置與開口 | 建議飛行高度 |
-  |---|---|---|---|
-  | 1 | 紅色方框門 | 中心 (0, −1.6)，開口寬 0.9 m、離地 0.4～1.2 m | 0.8 m |
-  | 2 | 橘色低空欄杆（上方擋板） | 中心 (−0.85, −0.3)，開口寬 1.0 m、離地 0～0.55 m | 0.3 m |
-  | 3 | 綠色高空圓環 | 中心 (0.8, 0.7)，內徑 0.7 m，圓心離地 1.6 m | 1.6 m |
-  | 4 | 藍色穿牆窗（半透明牆橫越整個場地） | 牆在 Y＝1.5，窗口 X −0.9～−0.1、離地 0.8～1.5 m | 1.15 m |
-  | 5 | 紫色終點拱門（FINISH 橫幅） | 中心 (0.5, 2.1)，開口寬 0.9 m、離地 0～1.3 m | 0.7 m |
-
-  - 每道關卡都有穿越偵測區，名稱「關卡1」～「關卡5」，可直接用「已穿過物件 [關卡1]？」「物件 [關卡1] 的穿越次數」「重設穿越紀錄」積木判斷；穿過時訊息區會顯示「🏁 穿過「關卡1」」。勾選「從起飛位置開始」執行時，穿越紀錄會自動歸零。
-  - 門框、欄杆、擋板、圓環、牆、角錐、油桶、木箱、輪胎、旗桿都有碰撞盒，撞到會反彈並觸發「碰撞」積木（位置名稱如「關卡2 擋板」「油桶」）。
-  - 內建範例 21「穿越賽道：依序飛過關卡 1～5 並降落在終點」就是這套飛法，載入時會自動把場內布置切換成穿越賽道，飛完會判斷 5 關是否全部通過。
-  - 參考飛法（已實測 5 關全過、沒有碰撞）：設定起飛位置 (0, −2.5) → 起飛 0.8 → 飛到 (0, −1.0) → 高度 0.3 → 飛到 (−0.85, −0.85) → (−0.85, 0.25) → 高度 1.6 → 飛到 (0.8, 0.2) → (0.8, 1.1) → 高度 1.15 → 飛到 (−0.5, 1.1) → (−0.5, 1.85) → 高度 0.7 → 飛到 (0.5, 1.75) → (0.5, 2.6) → 降落。
-- **場內布置**：放在 3m × 6m 網籠內的物件組，可以附碰撞盒；無人機撞到會反彈，並觸發「碰撞」積木（撞到的位置＝物件名稱）。
-
-### 新增場外場景
-
-```js
-DroneScenes.registerOutdoor({
-    id: 'night',                    // 唯一代號
-    name: '夜晚城市',               // 選單顯示名稱
-    environment: {                  // 天空、霧、光線（可省略，用預設值）
-        background: 0x0b1020,
-        fog: { color: 0x0b1020, near: 30, far: 160 },
-        sky: { top: 0x020617, mid: 0x0f172a, horizon: 0x1e293b },
-        hemi: { sky: 0x334155, ground: 0x111827, intensity: 0.5 },
-        ambient: 0.15,
-        sun: { color: 0xc7d2fe, intensity: 0.4 }
-    },
-    build(ctx) {
-        // 所有物件加到 ctx.group；切換場景時整組移除並釋放記憶體
-        const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x1f2937 }));
-        ground.rotation.x = -Math.PI / 2; ground.position.y = -0.04;
-        ctx.group.add(ground);
-    }
-});
-```
-
-### 新增場內布置
-
-座標用場地座標：X 西→東（-1.5～1.5）、Y 南→北（-3～3），單位公尺。
-
-```js
-DroneScenes.registerIndoor({
-    id: 'pillars',
-    name: '柱子障礙',
-    build(ctx) {
-        ctx.addBox({ x: 0, y: 1, w: 0.6, d: 0.6, h: 1.2, color: 0x3b82f6, name: '藍色柱子' });
-        ctx.addBox({ x: -0.8, y: -1, w: 0.4, d: 0.4, h: 0.4, z: 1.6, color: 0xf59e0b, name: '懸空方塊' });
-    }
-});
-```
-
-`ctx` 提供：
-
-| 名稱 | 說明 |
-|---|---|
-| `ctx.addBox({ x, y, w, d, h, z, color, name, collide, opacity })` | 放方塊並自動加碰撞盒（`collide: false` 只放外觀） |
-| `ctx.addCollider({ x, y, w, d, h, z, name })` | 只加碰撞盒，搭配自己做的造型 |
-| `ctx.addGate({ name, x, y, z, w, h, heading })` | 關卡門的穿越偵測區（看不見、不碰撞）：開口中心 (x, y)、底部離地 z、寬 w、高 h，heading＝正面朝向。積木可用「已穿過物件 [name]？」等判斷 |
-| `ctx.group` | 自己建立的 three.js 物件加到這裡 |
-| `ctx.toWorld(x, y)` | 場地座標 → three.js 世界座標 `{ x, z }` |
-| `ctx.field` | `{ width: 3, length: 6, height: 3 }` |
-| `ctx.util` | `mulberry32`（可重現亂數）、`tint`（頂點色）、`canvasTex`（canvas 貼圖）、`merge`（合併網格） |
-
-程式中也可以呼叫 `SceneManager.setOutdoor(id)`、`SceneManager.setIndoor(id)` 切換場景，之後若要做成積木可直接使用。
-
-## 場景編輯器（場內布置）
-
-「場景」→「🛠 場景編輯器…」進入內建編輯模式：左邊換成編輯面板，右邊 3D 畫面變成俯視圖（可切換 3D 視角）。一進入是空白布置；修改已有的布置請用「開啟已有的布置…」（目前使用中的會標示）。進入時會清掉程式放的物件，畫面上只看到布置。
-
-- **加入物件**：立方體、圓球、圓錐、圓柱、圓環、半圓弧環、3D 數字、穿越偵測區、內建圖片（人物、球門、停機坪、禁止降落、箭頭）、自訂圖片（選圖檔，存成 base64）。
-- **操作**：點選物件；拖曳移動（貼齊 5／25／50 公分或不貼齊，按住 Alt 暫時不貼齊）；拖綠色三角錐或按住 Shift 拖曳物件＝升降（0～3 m，懸空時有綠色虛線連到地面）；拖橘色圓點旋轉（15° 貼齊）；拖藍色方塊等比例縮放；屬性面板可輸入名稱、位置、離地高度、尺寸、正面朝向、俯仰、翻滾、顏色、碰撞。
-- **鍵盤**：方向鍵微調、PageUp／PageDown 升降、Q／E 旋轉 15°、Delete 刪除、Ctrl+Z／Ctrl+Y 復原重做、Ctrl+D 複製。
-- **儲存並套用**：存進瀏覽器（localStorage `droneScene.user.v1`）並加入場內布置選單。**僅套用**：只套用到場上試飛，不存進瀏覽器（選單名稱標「（未儲存）」，重新整理網頁就消失）。**匯出 js 檔**：下載 `indoor_<id>.js`。
-- **匯入**：「場景」→「📂 匯入場景檔…」或編輯器的「開啟檔案…」。**只接受場景編輯器匯出的資料格式**（`DroneScenes.registerIndoor({...JSON...})`，以 JSON 解析、逐欄檢查，自訂圖片只接受 png／jpeg／gif／webp 的 base64），含程式碼的檔案會被拒絕。
-- 匯出的檔案也可以放進 `scenes/`，在 index.html 加一行 `<script src="scenes/indoor_<id>.js"></script>` 變成內建布置；`scene_registry.js` 的 `registerIndoor` 接受 `build()` 或 `items` 物件清單，同 id 再登錄＝取代。
-- **場景物件與積木**：場景物件是一般的 3D 物件（ImageObjects，標記 scene），積木可用名稱移動、旋轉、移除、判斷穿越；每次執行前自動還原成布置的位置與角度（被移除的放回、穿越次數歸零）；「清除所有圖片物件」只清程式放的物件。穿越偵測區看不見、不碰撞，只在編輯器裡顯示半透明綠框；「開口形狀」可選方形（長方形）或圓形（橢圓），圓形以 (x/a)²+(y/b)² ≤ 1 判定機身中心是否穿過開口。
-- 內附範例布置 `scenes/indoor_slalom.js`「繞樁練習（場景編輯器範例）」：起點停機坪、3 個圓錐、紅色箭頭、兩根圓柱夾一個圓環、終點停機坪，可在編輯器「開啟已有的布置」打開修改。
-
-## 球場畫面全螢幕
-
-- 畫面上方「⛶ 全螢幕」按鈕：3D 球場畫面佔滿螢幕；按 **Esc** 或「🗗 還原」回來。
-- 「設定」類積木「🖥 球場畫面 [全螢幕／還原]」：程式也能切換。瀏覽器只允許使用者剛按下按鈕的幾秒內進入真正全螢幕，所以請放在程式最前面；太晚呼叫時改成鋪滿瀏覽器視窗（`#simPane.pseudo-full`，一樣按 Esc 還原）。
-- 全螢幕時畫面上方多出「▶ 執行」「■ 停止」，下方中央顯示最近 4 則訊息（`#fsLog`）。
-
-## 飛行軌跡記錄與分析
-
-- **自動記錄**：每次「執行程式」一筆；沒有執行程式時，手飛從起飛（離地 0.15 m）到停機（停穩 0.5 秒）一筆。每秒 20 筆，保留最近 12 筆（只在記憶體，重新整理就清空，請匯出保存）。
-- **「〰 軌跡」面板**：紀錄清單（選 A 分析、勾 B 比較）、速度曲線、總計（總時間、距離、最高速度、停頓、手動時間、碰撞）、分段比較（起飛→每次穿越→停機）、自動改進建議（最慢的分段與原因：停頓、繞路、速度、碰撞）。
-- **3D 軌跡**：預設不顯示（仍會記錄），在面板勾選「顯示軌跡」或用積木「〰 3D 軌跡線 顯示／隱藏」（設定類，與勾選同步）切換；顏色＝速度（藍慢→紅快）或控制來源（藍程式／橘手動）；綠點穿越、紅點碰撞、紫點標記；B 畫成紫色。
-- **匯出 CSV**（UTF-8 含 BOM）：逐筆資料 `run_id, run_type, scene, drone_id, t, x, y, alt, heading, vx, vy, vz, speed, pitch, roll, throttle, stick_roll, stick_pitch, stick_yaw, stick_throttle, control, task, event, cam`；分段統計 `segment, name, time_s, path_m, straight_m, avg_speed, max_speed, pause_s, manual_s, collisions`；或全部紀錄合併。狀態＋操作的欄位可直接當模仿學習的訓練資料。`drone_id` 為 `main`（主機）或 `s1`～`s6`（副機）；副機也會記錄在逐筆資料中，但面板的分析、分段與建議只針對主機。`cam` 是當下「目前鏡頭」在哪一台（main、s1～s6）；`event` 欄另外會記錄按鍵事件（`key:J↓`、`key:J↑`）、鏡頭切換（`cam:s1`）、廣播（`broadcast:找到了`）與語音（`voice:起飛`）。
-- 積木「📈 軌跡標記 (文字)」（設定類）：在紀錄中加上標記，CSV 的 event 欄為 `mark:文字`。
-
-## 多機群控
-
-- **一台主機＋最多 6 台副機**。主機可用鍵盤、PS2 控制板、手動介入，也有軌跡分析；副機只能用積木控制。
-- 「▶ 按下執行程式時」有下拉選單：**控制主機**／**控制副機1～6**。那個腳本裡的飛行、搖桿、感測、碰撞積木都作用在選定的無人機。
-- 「群控」分類積木：`🛸 放置 副機N 位置 X Y 機頭朝向 顏色`、`(無人機) 的 位置X／位置Y／高度／航向／速度`、`A 與 B 的距離`、`副機N 已出局？`、`碰撞到其他無人機？`。
-- 每次執行程式前會清空副機；控制副機的腳本會等 3 秒（模擬時間）讓副機被放置，逾時報錯。
-- 只有主機能用：手動操控（鍵盤、控制板、手動操控積木）、設定起飛位置。副機的「回到起飛位置」回到它被放置的位置。AI 與截圖積木任何腳本都能用（見「切換鏡頭」）。
-- **出局**：主機撞網＝任務失敗（所有腳本停止，同以前）；副機撞網＝這台出局，自動降落，之後這台的飛行積木都略過，其他無人機繼續。
-- **機與機碰撞**：護籠互相彈開（不算失敗），雙方都記錄碰撞，「碰撞到其他無人機？」為真。
-- 訊息區中副機的訊息前面加上 `[副機N]`；3D 畫面左下「🛸 群控」面板列出每台的高度、位置與狀態。
-- 範例 26：主機帶隊、副機1 同步航點、副機2 跟隨主機右後方（三角形編隊）。
-
-## 切換鏡頭（主機／副機）
-
-- 每台副機也有前鏡頭與下鏡頭。「目前鏡頭」決定下面這些用哪一台：右上前／下鏡頭小畫面、主畫面的跟隨／自由／FPV 視角、截圖（鍵盤 1、2 與積木），以及 AI 影像辨識（YOLO、SSD、Teachable Machine）。俯瞰全場視角不受影響。
-- 切換方式：積木「📷 鏡頭切換到 主機／副機N」（群控分類）、鍵盤 **N**（依序：主機 → 已放置的副機 → 主機）、點左下群控面板的某一列。「目前鏡頭是 X？」可以判斷。
-- 切換後畫面上的偵測方框、姿態骨架會隱藏（偵測結果資料仍保留）。鏡頭小畫面左上角標出「副機N」，並加上綠色外框；群控面板目前那一列有 📷。
-- 鍵盤與控制板仍只操控主機（看副機鏡頭時會提示）。副機還沒放置時不能切換；副機被移除（每次執行程式、重置）時自動回到主機。
-- AI 積木（YOLO、SSD、Teachable Machine、Gemini 視覺分析）與截圖積木任何腳本都能用，第一個選單選「哪一台的鏡頭」：「目前鏡頭」跟著切換；也可以直接指定主機或副機N，不必切換畫面（偵測方框只畫在目前鏡頭的畫面上）。擷取畫面是在偵測積木開始的那一瞬間，推論途中切換鏡頭不影響這次結果。手動操控積木仍只有主機能用。
-- 範例 27：副機1 用自己的鏡頭以 SSD 邊轉邊找人並對準，再廣播「找到了」通知主機降落。
-
-## 鍵盤事件
-
-- 「鍵盤」分類：
-  - `⌨ 當按鍵 X 剛按下／剛放開／按著不放 時（控制主機／副機N）`：帽子積木。剛按下、剛放開每按一次執行一次；按著不放：按下時一次，之後每 0.1 秒（模擬時間）一次，上一次還沒跑完就略過。
-  - `按鍵 X 按著？`、`按鍵 X 已按住秒數`。
-- 按鍵選單：A～Z、0～9、方向鍵、空白鍵、Enter、Shift。原本有功能的鍵標示「（預設：上升）」等。Esc 與 Ctrl 組合鍵不提供。
-- **原本的功能停用**：程式裡有某個鍵的事件積木，或用到「按鍵 X 按著？／已按住秒數」時，執行期間這個鍵原本的功能（例如 W 上升、L 降落、C 切換視角）停用，只給積木使用；按「停止」後恢復。
-- 不受「按下執行程式時」的鍵盤鎖定影響。主程式跑完後，有按鍵事件就繼續監聽，直到按「停止」。沒有「按下執行程式時」、只有事件積木時，進入手動飛行模式（沒被積木使用的鍵照常飛行）。
-- 視窗失去焦點時，所有按著的鍵都當作放開（會觸發「剛放開」）。游標在文字框裡打字時不觸發。
-- 範例 28：自訂操控（空白鍵起降、按住 I／K 前後、J／L 轉向）。範例 29：雙人操控（玩家一 Q＋WASD 飛主機、玩家二 U＋IJKL 飛副機1）。
-
-## 廣播訊息
-
-- 「廣播」分類：`📣 廣播 X`（不等待）、`📣 廣播 X 並等待`（等所有收到的腳本跑完）、帽子積木 `📣 當收到廣播 X 時（控制主機／副機N）`、`最後一次廣播的訊息`。
-- 訊息文字要完全相同（前後空白不算）。收到時那個腳本還在跑：跑完後再執行一次（不遺失、不堆積）。主程式跑完後，會等收到廣播的腳本跑完才結束。
-
-## 語音辨識
-
-- 「語音」分類：`🎤 語音辨識語言`（中文、English、日本語）、`🎤 聆聽一句話 最多 N 秒`、`語音辨識結果`、`語音辨識結果包含 X？`、帽子積木 `🎤 當聽到 X 時`（執行期間持續聆聽，聽到的話包含 X 就執行）。
-- 使用瀏覽器內建 Web Speech API：Chrome／Edge、麥克風權限、網路；網頁需用 https 或本機伺服器開啟。測試時可在主控台呼叫 `SPEECH.heard('起飛')` 模擬聽到。
-- 範例 31：語音指令（起飛、前進、左轉、右轉、降落）。
-
-## 視角與看軌跡
-
-- 執行程式時視角跟著無人機、不能用滑鼠轉；沒有執行程式、無人機停著或懸停時，跟隨與全場視角也能用滑鼠拖曳、滾輪縮放、右鍵平移（自由視角照舊）。
-- 軌跡面板選 A／B 或勾選「顯示軌跡」時，鏡頭自動框住整條軌跡，再用滑鼠仔細看。FPV 網頁同樣：比賽計時中鎖定，待命或結束後可拖曳，「查看這次軌跡」會自動框住軌跡。
-
-## 載物任務（磁力吸盤）
-
-- 「載物」分類（排在圖片物件之後）：`📦 放置貨物`（名稱、位置、離地高度、邊長公分、重量公克、顏色、目標區、一般／易碎）、`🎯 放置目標區`、`🧲 下降吸取貨物`、`🧲 自動對準並吸取貨物`、`🧲 下降放下貨物：離下方 N 公分時釋放`、`🧲 磁力吸盤 開啟／關閉`、`🧲 立即釋放貨物`，以及貨物資訊、貨物狀態、目標區資訊、載重／總重量／吸力上限／最大升力、吸盤距離、貨物名稱清單、貨物數量、任務分數、`🧲 載物設定`（吸力上限、載重效果倍率、易碎最大落差）、`📦 任務面板`、`📦 清除…`。
-- 吸住條件：吸盤離貨物頂面 3 公分內、對準中心（邊長 40%，2～5 公分）、速度 < 0.3 m/s、不超過吸力上限（預設 300 g）；吸不起來會在記錄區說明原因。
-- 吸住後總重量＝機身 300 g＋貨物：懸停油門變大、爬升變慢、煞車距離變長、轉向變慢、耗電變快；偏離中心吸住時機身會往那一邊偏。有刷馬達總重約 480 g 就撐不住，無刷約 1380 g。
-- 釋放：貨物從目前位置落下（保留無人機的速度），停在地面、立方體平台或其他貨物上，沒對準超過一半會滑下去；易碎貨物從太高掉下來會摔壞；吸著貨物撞擊超過 0.8 m/s 會被撞掉。無人機也可以降落在立方體平台或貨物上。
-- 任務分數：每送達一件 10 分＋每 100 g 2 分；摔壞 −10、撞掉 −3。畫面左側有任務面板。
-- 場景編輯器可布置 📦 貨物、🎯 目標區；手動飛行按 **K** 開關吸盤，控制板可加第 7 個值 L1。每台副機都有自己的吸盤。
-- 範例 33（吸取送達）、34（依重量分類）、35（疊塔）。
-- FPV 穿越闖關也有載物任務：物件庫「載物任務」（貨物、易碎貨物、目標區），飛行時按 K（或 L1）開關吸盤；停在貨物上不算降落；有貨物的場景要全部送達才算完賽，摔壞 +5 秒、撞掉 +2 秒；內建「物流快遞」「高台疊貨」兩個場景。
-
-## Gemini
-
-- 「AI Gemini」分類（排在 AI TM 之後）：`✨ Gemini 設定`（金鑰、模型、最大輸出字數、溫度、助手行為）、`✨ 問 Gemini`（對話，會記住上下文）、`✨ Gemini 視覺分析 （哪一台）的（前／下鏡頭）（即時畫面／暫存畫面） 提示`（暫存畫面＝沿用上一次視覺分析的截圖，可對同一張畫面追問；沒有暫存時直接取即時畫面）、`Gemini 回應`、`✨ 清除 Gemini 對話紀錄`。
-- 參考原本的 Gemini 積木改寫：改成「等回覆後才往下」，回覆放在「Gemini 回應」，不需要回呼帽子積木。直接從瀏覽器呼叫 `generativelanguage.googleapis.com`。
-- 金鑰等同密碼；存檔分享時預設移除。出錯時「Gemini 回應」以「（錯誤）」開頭，訊息區有原因。
-- 範例 32：場上一男一女；視覺分析數人數，再用「暫存畫面」對同一張截圖做一次視覺分析，問「他們站在哪裡？」，顯示回覆後懸停 8 秒再降落。
-- 「顯示訊息」支援換行（文字裡打 `\n`）與 Markdown（粗體、斜體、標題、清單、程式碼、表格、引言），AI 回覆會照格式顯示；多行訊息在球場上方以卡片顯示 4～15 秒（依字數）。
-
-## 鬼影重播
-
-- 把一筆軌跡紀錄重播成半透明紫色無人機（👻），和這次飛行同一個時間軸（從執行程式或手飛起飛算起）；這次紀錄結束時比較總時間。
-- 面板：「〰 軌跡」選 A →「👻 鬼影（A）」，下次執行或起飛時同時出發；「停止鬼影」。
-- 積木（設定類）：`👻 鬼影重播 最快的紀錄／上一次紀錄／選取的紀錄（A）`、`👻 停止鬼影`。「最快」「上一次」只找從同一個起飛位置出發的紀錄；沒有紀錄時只提示。鬼影只陪一次紀錄飛。
-- 範例 30：鬼影競速。
-
-## 專案打包分享
-
-- 「存檔」打開「存檔／分享專案」：專案名稱、包含場景設定（場外、場內布置；自訂布置整個帶走）、包含鬼影紀錄（軌跡面板的 A）、移除 Gemini 金鑰（預設勾選）。
-- `⬇ 下載專案檔`：`.json`，格式 `{"format":"drone-soccer-project","version":1,"workspace":…,"scene":…,"ghost":[…]}`。
-- `🔗 複製分享連結`：專案以 deflate 壓縮、base64url 放在網址 `#project=…`，不經伺服器；開啟時會詢問。連結過長（自訂圖片多）建議用檔案。
-- 「開啟」讀專案檔，也相容舊版只有積木的 `.json`。
+圖示為自製 SVG，字型使用作業系統內建字型。
