@@ -7,6 +7,12 @@ A single-drone mission simulator (three.js) controlled with Blockly block progra
 * Online: open https://fustyles.github.io/drone_soccer_game/Blockly/index.html (English: add `?lang=en`)
 * Offline: download the whole folder and open `index.html` in a browser. Each version folder ships with `lib/three` (the 3D engine), so it works without internet; if you only take the single html file, the 3D engine is loaded from the internet instead.
 
+## Related links
+
+* [Drone Soccer simulation games](https://fustyles.github.io/drone_soccer_game/): 20 games, each in keyboard, gamepad, Bluetooth and Web Serial versions (also opened by the "⚽ Soccer game" button on the block platform and FPV pages)
+* [Drone Soccer Host Android App](https://github.com/fustyles/drone_soccer_game/releases/tag/android-latest): latest download
+* [All releases](https://github.com/fustyles/drone_soccer_game/releases/): every version and its downloads
+
 ## Languages (Traditional Chinese / English)
 
 * The language menu at the top-left of the page switches between **繁體中文** and **English**. The workspace is saved first and the page reloads in the new language.
@@ -452,6 +458,21 @@ Programs can also call `SceneManager.setOutdoor(id)` and `SceneManager.setIndoor
 - **Drone-to-drone collisions**: the cages bounce off each other (not a failure), both drones record a collision, and "hit another drone?" becomes true.
 - Follower messages in the log start with `[Follower N]`; the "🛸 Fleet" panel at the bottom-left of the 3D view lists each drone's altitude, position and state.
 - Example 26: the leader leads, follower 1 flies the same waypoints, follower 2 follows the leader's right rear (triangle formation).
+
+## Light show (tail light color, brightness, effects, glow)
+
+- The leader and every follower have a **tail light**; the light blocks in the "Fleet" category change its color, brightness and effect. A lit tail light has a large **glow** (additive sprites, no point lights, so 7 drones stay smooth), the arm lights change color with it, and the cage can follow too.
+- Blocks:
+  - `💡 (target) tail light color (color) brightness (0–100) %`
+  - `💡 (target) tail light brightness (0–100) %`: changes only the brightness and keeps the color; 0 turns it off
+  - `💡 (target) light effect steady / blink / breathe / rainbow / off, N per second, delay N s between drones`: a group starts one after another in the order leader → follower 1 → follower 2…, for chasers and waves
+  - `💡 (target) glow small 0.3 / medium 0.5 / large 0.8 (default) / extra large 1.2 m, cage keep its color / follow the light`
+  - `💡 (target) lights back to normal`
+  - The color block (9 colors) and `color red R green G blue B` (0–255 each; use variables for gradients); a color can also be written as `#ff8800`
+  - `🌙 scene lighting night / dusk / day`: dims the ambient light and exposure (the glow is not affected) and is reapplied after a scene change
+- Targets: this drone (the one this script controls), all, all followers, leader, follower 1–6 (followers must be placed first).
+- Each run or reset restores the original light colors and returns the scene to day.
+- Example 42: swarm light show (night, V formation, color changes, blinking, breathing wave, chaser, rainbow wave, RGB gradient).
 
 ## Camera switching (leader / followers)
 

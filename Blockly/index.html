@@ -2232,6 +2232,7 @@ function applyEnvironment(env) {
     hemiLight.color.set(e.hemi.sky); hemiLight.groundColor.set(e.hemi.ground); hemiLight.intensity = e.hemi.intensity;
     ambientLight.intensity = e.ambient;
     sunLight.color.set(e.sun.color); sunLight.intensity = e.sun.intensity;
+    if (typeof skyModeOnEnv === 'function') skyModeOnEnv();   // 燈光秀的黃昏／夜晚：換場景後重新套用
 }
 function disposeGroup(g) {
     if (!g) return;
@@ -3636,7 +3637,7 @@ function buildDrone() {
         innerGroup.add(rotorGroup); drone.rotors.push(rotorGroup);
         const led = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), new THREE.MeshBasicMaterial({ color: pos.color }));
         led.position.set(pos.x, -0.02, pos.z);
-        innerGroup.add(led); led.userData.perfMerge = 'led';
+        innerGroup.add(led);   // 不合併：燈光秀要個別改顏色
         drone.lights.push({ mesh: led, originalColor: pos.color });
     });
     innerGroup.scale.setScalar(INNER_SCALE);
@@ -4051,10 +4052,12 @@ function buildSlaveMesh(u) {
         const rg = new THREE.Group(); rg.position.set(x, 0.05, z);
         rg.add(new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.003, 0.22), new THREE.MeshStandardMaterial({ color: 0xfdf2f8, transparent: true, opacity: 0.85 })));
         inner.add(rg); d.rotors.push(rg);
-        const led = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), new THREE.MeshBasicMaterial({ color: lc })); led.position.set(x, -0.02, z); inner.add(led);
+        const led = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), new THREE.MeshBasicMaterial({ color: lc })); led.position.set(x, -0.02, z); inner.add(led); d.lights.push({ mesh: led, originalColor: lc });
     });
     inner.scale.setScalar(0.23); g.add(inner);
-    const { group: cage } = createDroneCage(DRONE_CAGE_RADIUS, u.color); g.add(cage);
+    const { group: cage, material: cageMat } = createDroneCage(DRONE_CAGE_RADIUS, u.color); g.add(cage); u.cageMat = cageMat;
+    // 尾燈（和主機相同，但不帶點光源：場上燈光數量不變，不必重新編譯著色器）
+    const tb = createTailBeacon(); tb.group.remove(tb.beaconLight); tb.group.position.set(0, 0, -0.045); g.add(tb.group); d.tailBeaconMat = tb.beaconMat;
     // 號碼牌（一直面向鏡頭）
     const cv = document.createElement('canvas'); cv.width = cv.height = 128;
     const x = cv.getContext('2d');
@@ -4201,6 +4204,153 @@ function collideUnits() {
         });
     }
 }
+// ============================================================
+// 燈光秀：主機與副機的尾燈、機臂燈、大光暈與護籠變色，加上場景亮度（白天／黃昏／夜晚）
+//   · 每台無人機都有一盞尾燈（機尾後方），燈光秀時再加上一大一小兩層光暈（加成混合的平面貼圖，不用點光源，7 台也很流暢）
+//   · 效果：恆亮、閃爍、呼吸、彩虹、關閉；可設定每秒次數與「依序延遲」（一組無人機輪流變化＝跑馬燈、波浪）
+//   · 每次執行程式前恢復原本的燈色、場景回到白天
+// ============================================================
+const LIGHT_SIZES = { S: 0.3, M: 0.5, L: 0.8, XL: 1.2 };   // 外層光暈直徑（公尺）；護籠直徑 0.2 公尺
+let LIGHT_TEX = null;
+function lightHaloTexture() {
+    if (LIGHT_TEX) return LIGHT_TEX;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    const x = cv.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,0.8)');
+    g.addColorStop(0.6, 'rgba(255,255,255,0.38)'); g.addColorStop(0.85, 'rgba(255,255,255,0.1)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    LIGHT_TEX = new THREE.CanvasTexture(cv);
+    return LIGHT_TEX;
+}
+const LIGHTS = {
+    TAIL_POS: new THREE.Vector3(0, 0.02, -0.115),   // 尾燈在機身座標的位置（與 createTailBeacon 相同）
+    // 取得（第一次時建立）這台的燈光物件，並記下原本的顏色，恢復時用
+    lv(u) {
+        if (u.lv) return u.lv;
+        const d = u.d, root = d.mesh; if (!root) return null;
+        const mk = (size, op) => {
+            const m = new THREE.SpriteMaterial({ map: lightHaloTexture(), color: 0xffffff, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });   // 不受色調對應影響：夜晚調暗曝光時燈光仍然亮
+            const s = new THREE.Sprite(m); s.scale.set(size, size, 1); s.renderOrder = 20; return s;
+        };
+        const halo = new THREE.Group(); halo.position.copy(this.TAIL_POS);
+        const outer = mk(0.8, 0), core = mk(0.28, 0); halo.add(outer); halo.add(core);   // 透明度 0＝沒亮（可見與否由機上鏡頭的隱藏機制控制）
+        root.add(halo);
+        d.visualParts = (d.visualParts || []).concat([halo]);   // 機上鏡頭不要拍到自己的光暈
+        const bm = d.tailBeaconMat, cm = u.master ? d.cageMatRef : u.cageMat;
+        u.lv = {
+            halo, outer, core,
+            leds: (d.lights || []).map(l => ({ mat: l.mesh.material, orig: l.originalColor })),
+            beacon: bm, beaconLight: d.tailBeaconLight || null,
+            origBeacon: bm ? bm.userData.baseColor.getHex() : 0xff1a1a,
+            origBoost: d.tailBeaconLight ? (d.tailBeaconLight.userData.boost || 1) : 1,
+            cage: cm || null,
+            origCage: cm ? { c: cm.color.getHex(), e: cm.emissive.getHex(), i: cm.emissiveIntensity } : null,
+            col: new THREE.Color(), tmp: new THREE.Color()
+        };
+        return u.lv;
+    },
+    state(u) {
+        if (!u.light) {
+            const lv = this.lv(u);
+            u.light = { color: new THREE.Color(lv ? lv.origBeacon : 0xffffff), bright: 1, effect: 'steady', speed: 1, phase: 0, size: 'L', cage: false };
+        }
+        return u.light;
+    },
+    // 積木選的對象 → 無人機清單（照 主機、副機1～6 的順序，用來算「依序延遲」）
+    targets(t) {
+        if (t === 'self' || !t) return [curUnit()];
+        if (t === 'main') return [MASTER_UNIT];
+        if (/^s[1-6]$/.test(t)) {
+            const u = Units.byId(t);
+            if (!u) throw new UserError(LT`${Units.label(t)} 還沒放置，無法設定燈光：請先用「放置副機」積木把它放到場上`);
+            return [u];
+        }
+        const sl = Units.list.slice().sort((a, b) => a.id.localeCompare(b.id));
+        return t === 'slaves' ? sl : [MASTER_UNIT].concat(sl);
+    },
+    set(t, color, bright) {
+        const us = this.targets(t);
+        us.forEach(u => { const s = this.state(u); s.color.copy(color); s.bright = bright; if (s.effect === 'off' || s.effect === 'rainbow') s.effect = 'steady'; });
+        return us;
+    },
+    effect(t, eff, speed, delay) {
+        const us = this.targets(t), now = Prog.simTime;
+        us.forEach((u, i) => { const s = this.state(u); s.effect = eff; s.speed = speed; s.phase = delay * i; s.t0 = now; });
+        return us;
+    },
+    style(t, size, cage) {
+        const us = this.targets(t);
+        us.forEach(u => { const s = this.state(u); s.size = size; s.cage = cage; if (!cage) this.restoreCage(u); });
+        return us;
+    },
+    restoreCage(u) {
+        const lv = u.lv; if (!lv || !lv.cage || !lv.origCage) return;
+        lv.cage.color.setHex(lv.origCage.c); lv.cage.emissive.setHex(lv.origCage.e); lv.cage.emissiveIntensity = lv.origCage.i;
+    },
+    restore(u) {
+        const lv = u.lv;
+        u.light = null;
+        if (!lv) return;
+        lv.leds.forEach(l => l.mat.color.setHex(l.orig));
+        if (lv.beacon) { setTailBeaconColor(lv.beacon, lv.beaconLight, lv.origBeacon, lv.origBoost); updateTailBeacon(lv.beacon, lv.beaconLight); }
+        lv.outer.material.opacity = 0; lv.core.material.opacity = 0;
+        this.restoreCage(u);
+    },
+    resetAll() { Units.all().forEach(u => this.restore(u)); },
+    // 每格：依效果算出亮度與顏色，更新尾燈、光暈、機臂燈與護籠
+    update() {
+        const now = Prog.simTime;
+        for (const u of Units.all()) {
+            const s = u.light; if (!s) continue;
+            const lv = this.lv(u); if (!lv) continue;
+            const tau = Math.max(0, now - (s.t0 || 0) - s.phase), f = s.speed * tau;
+            let k = 1;
+            const col = lv.col.copy(s.color);
+            if (s.effect === 'blink') k = (f % 1) < 0.5 ? 1 : 0;
+            else if (s.effect === 'breathe') k = 0.06 + 0.94 * (0.5 - 0.5 * Math.cos(2 * Math.PI * f));
+            else if (s.effect === 'rainbow') col.setHSL(((f % 1) + 1) % 1, 1, 0.5);
+            else if (s.effect === 'off') k = 0;
+            if (now < (s.t0 || 0) + s.phase && s.effect !== 'off') k = s.effect === 'blink' ? 1 : k;   // 還沒輪到的無人機先維持亮著
+            k *= s.bright;
+            const size = LIGHT_SIZES[s.size] || LIGHT_SIZES.L;
+            lv.outer.material.color.copy(col); lv.outer.material.opacity = Math.min(1, 0.85 * k); lv.outer.scale.set(size, size, 1);
+            lv.core.material.color.copy(col); lv.core.material.opacity = Math.min(1, k); lv.core.scale.set(size * 0.4, size * 0.4, 1);
+            if (lv.beacon) {
+                const bc = lv.tmp.copy(col).multiplyScalar(0.12 + 0.88 * k);
+                lv.beacon.color.copy(bc); lv.beacon.userData.baseColor = bc.clone();
+                (lv.beacon.userData.haloMats || []).forEach(h => { h.color.copy(col); h.opacity = Math.min(1, (h.userData.baseOpacity || 0.2) * 1.6 * k); });
+                if (lv.beaconLight) { lv.beaconLight.color.copy(col); lv.beaconLight.intensity = 2.6 * k; }
+            }
+            lv.leds.forEach(l => l.mat.color.copy(col).multiplyScalar(0.15 + 0.85 * k));
+            if (s.cage && lv.cage) { lv.cage.color.copy(col); lv.cage.emissive.copy(col); lv.cage.emissiveIntensity = 0.1 + 0.7 * k; }
+        }
+    }
+};
+// 場景亮度：白天（場景原本的燈光）／黃昏／夜晚；換場景時自動重新套用
+var SKY_STATE = { mode: 'day', base: null };
+function skyCapture() {
+    SKY_STATE.base = {
+        bg: scene.background.clone(), fog: scene.fog.color.clone(),
+        sky: (typeof skyMat !== 'undefined' && skyMat) ? ['top', 'mid', 'horizon'].map(k => skyMat.uniforms[k].value.clone()) : null,
+        hemi: hemiLight.intensity, amb: ambientLight.intensity, sun: sunLight.intensity, exp: renderer.toneMappingExposure
+    };
+}
+function skyApply(mode) {
+    if (!SKY_STATE.base) skyCapture();
+    const b = SKY_STATE.base;
+    scene.background.copy(b.bg); scene.fog.color.copy(b.fog);
+    if (b.sky && skyMat) ['top', 'mid', 'horizon'].forEach((k, i) => skyMat.uniforms[k].value.copy(b.sky[i]));
+    hemiLight.intensity = b.hemi; ambientLight.intensity = b.amb; sunLight.intensity = b.sun; renderer.toneMappingExposure = b.exp;
+    SKY_STATE.mode = mode;
+    if (mode === 'day') { SKY_STATE.base = null; return; }
+    // 曝光也一起調低：不受光照影響的物件（地面格線、圖片等）也會變暗；燈光秀的光暈不受曝光影響
+    const f = mode === 'dusk' ? { h: 0.6, a: 0.7, s: 0.4, e: 0.7, tint: 0x3a2b4f, mix: 0.6 } : { h: 0.35, a: 0.5, s: 0.12, e: 0.32, tint: 0x050915, mix: 0.9 };
+    hemiLight.intensity = b.hemi * f.h; ambientLight.intensity = b.amb * f.a; sunLight.intensity = b.sun * f.s; renderer.toneMappingExposure = b.exp * f.e;
+    const T = new THREE.Color(f.tint);
+    scene.background.lerp(T, f.mix); scene.fog.color.lerp(T, f.mix);
+    if (b.sky && skyMat) ['top', 'mid', 'horizon'].forEach(k => skyMat.uniforms[k].value.lerp(T, f.mix));
+}
+function skyModeOnEnv() { if (!SKY_STATE) return; if (SKY_STATE.mode === 'day') { SKY_STATE.base = null; return; } SKY_STATE.base = null; skyApply(SKY_STATE.mode); }
 // 副機撞網出局：自動降落，之後這台的飛行積木都略過
 function unitOut(u, why) {
     if (u.out) return;
@@ -4295,6 +4445,7 @@ function simStep(delta) {
         if (Units.list.length) Units.step(h);
     }
     Units.syncMeshes(delta);
+    LIGHTS.update();
     if (drone.mesh) {
         drone.mesh.position.copy(drone.position);
         drone.mesh.rotation.set(drone.currentPitch, drone.rotation.y, drone.currentRoll, 'YXZ');
@@ -4979,6 +5130,50 @@ const api = {
     },
     fleetOut(id) { const u = Units.byId(id); return !!(u && u.out); },
     fleetHit() { return !!COLL.droneHit; },
+    // 燈光秀
+    lightColor(c) {
+        if (c && typeof c === 'object' && c.isColor) return c;
+        const s = String(c == null ? '' : c).trim();
+        if (/^#?[0-9a-f]{6}$/i.test(s)) return new THREE.Color('#' + s.replace('#', ''));
+        if (/^#?[0-9a-f]{3}$/i.test(s)) { const h = s.replace('#', ''); return new THREE.Color('#' + h[0] + h[0] + h[1] + h[1] + h[2] + h[2]); }
+        throw new UserError(LT`燈光顏色「${s}」看不懂：請用顏色積木、RGB 積木，或寫成 #ff8800 這種格式`);
+    },
+    rgb(r, g, b) {
+        const h = v => Math.round(clamp(num(v, 0), 0, 255)).toString(16).padStart(2, '0');
+        return '#' + h(r) + h(g) + h(b);
+    },
+    lightSet(t, color, bright) {
+        if (Prog.abort) throw new StopSignal();
+        const c = api.lightColor(color), b = clamp(num(bright, 100), 0, 100) / 100;
+        const us = LIGHTS.set(t, c, b);
+        if (us.length) log(LT`💡 ${us.map(u => u.name).join('、')} 尾燈 #${c.getHexString()}，亮度 ${Math.round(b * 100)}%`, 'dim');
+    },
+    lightBright(t, bright) {
+        if (Prog.abort) throw new StopSignal();
+        const b = clamp(num(bright, 100), 0, 100) / 100;
+        LIGHTS.targets(t).forEach(u => { LIGHTS.state(u).bright = b; });
+    },
+    lightEffect(t, eff, speed, delay) {
+        if (Prog.abort) throw new StopSignal();
+        const sp = clamp(num(speed, 1), 0.05, 20), dl = clamp(num(delay, 0), 0, 10);
+        const us = LIGHTS.effect(t, eff, sp, dl);
+        const NM = { steady: L('恆亮'), blink: L('閃爍'), breathe: L('呼吸'), rainbow: L('彩虹'), off: L('關閉') };
+        if (us.length) log(LT`💡 ${us.map(u => u.name).join('、')} 燈光效果：${NM[eff] || eff}` + (eff === 'steady' || eff === 'off' ? '' : LT`，每秒 ${sp} 次`) + (dl > 0 && us.length > 1 ? LT`，依序延遲 ${dl} 秒` : ''), 'dim');
+    },
+    lightStyle(t, size, cage) {
+        if (Prog.abort) throw new StopSignal();
+        LIGHTS.style(t, LIGHT_SIZES[size] ? size : 'L', cage === 'on');
+    },
+    lightReset(t) {
+        if (Prog.abort) throw new StopSignal();
+        LIGHTS.targets(t).forEach(u => LIGHTS.restore(u));
+    },
+    sceneLight(mode) {
+        if (Prog.abort) throw new StopSignal();
+        const m = ['day', 'dusk', 'night'].includes(mode) ? mode : 'day';
+        skyApply(m);
+        log({ day: L('☀️ 場景亮度：白天'), dusk: L('🌇 場景亮度：黃昏'), night: L('🌙 場景亮度：夜晚') }[m], 'dim');
+    },
     camView(id) { if (Prog.abort) throw new StopSignal(); if (VIEW.set(id, { quiet: true })) log(L('📷 鏡頭切換到 ') + VIEW.label(), 'info'); },
     camViewIs(id) { return VIEW.id === id; },
     keyDown(k) { return KEYEVT.isDown(k); },
@@ -5700,6 +5895,14 @@ function defineBlocks() {
         { type: 'fleet_out', message0: L('%1 已出局？'), args0: [{ type: 'field_dropdown', name: 'UNIT', options: Array.from({ length: 6 }, (_, i) => [L('副機') + (i + 1), 's' + (i + 1)]) }], output: 'Boolean', colour: C_FLEET, tooltip: L('副機撞到網子就出局（自動降落，之後的飛行積木都略過）') },
         { type: 'cam_view', message0: L('📷 鏡頭切換到 %1'), args0: [{ type: 'field_dropdown', name: 'UNIT', options: [[L('主機'), 'main']].concat(Array.from({ length: 6 }, (_, i) => [L('副機') + (i + 1), 's' + (i + 1)])) }], previousStatement: null, nextStatement: null, colour: C_FLEET, tooltip: L('切換「目前鏡頭」：前／下鏡頭小畫面、FPV／跟隨／自由視角、截圖，以及 AI 影像辨識（YOLO、SSD、Teachable Machine）都改用這一台的機上鏡頭。鍵盤與控制板仍只操控主機。也可以按鍵盤 N 或點群控面板切換。副機要先放置才能切換') },
         { type: 'cam_view_is', message0: L('目前鏡頭是 %1 ？'), args0: [{ type: 'field_dropdown', name: 'UNIT', options: [[L('主機'), 'main']].concat(Array.from({ length: 6 }, (_, i) => [L('副機') + (i + 1), 's' + (i + 1)])) }], output: 'Boolean', colour: C_FLEET, tooltip: L('目前鏡頭（影像辨識用的畫面）是不是這一台') },
+        { type: 'light_set', message0: L('💡 %1 尾燈顏色 %2 亮度 %3 %%'), args0: [{ type: 'field_dropdown', name: 'T', options: [[L('這台無人機'), 'self'], [L('全部'), 'all'], [L('全部副機'), 'slaves'], [L('主機'), 'main']].concat(Array.from({ length: 6 }, (_, i) => [L('副機') + (i + 1), 's' + (i + 1)])) }, { type: 'input_value', name: 'COLOR' }, { type: 'input_value', name: 'BRIGHT', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_FLEET, tooltip: L('燈光秀：設定尾燈顏色與亮度（0～100%）。尾燈亮起時會有大片光暈，機臂燈也跟著變色。對象可選這個腳本控制的無人機、全部、全部副機或指定的一台（副機要先放置）。顏色接顏色積木、RGB 積木，或寫成 #ff8800。每次執行程式前會恢復原本的燈色') },
+        { type: 'light_bright', message0: L('💡 %1 尾燈亮度 %2 %%'), args0: [{ type: 'field_dropdown', name: 'T', options: [[L('這台無人機'), 'self'], [L('全部'), 'all'], [L('全部副機'), 'slaves'], [L('主機'), 'main']].concat(Array.from({ length: 6 }, (_, i) => [L('副機') + (i + 1), 's' + (i + 1)])) }, { type: 'input_value', name: 'BRIGHT', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_FLEET, tooltip: L('燈光秀：只改尾燈亮度（0～100%），顏色不變；0＝熄滅。光暈、機臂燈與護籠（跟著變色時）一起變亮變暗。可以放變數、用迴圈做漸亮漸暗') },
+        { type: 'light_effect', message0: L('💡 %1 燈光效果 %2 每秒 %3 次 依序延遲 %4 秒'), args0: [{ type: 'field_dropdown', name: 'T', options: [[L('這台無人機'), 'self'], [L('全部'), 'all'], [L('全部副機'), 'slaves'], [L('主機'), 'main']].concat(Array.from({ length: 6 }, (_, i) => [L('副機') + (i + 1), 's' + (i + 1)])) }, { type: 'field_dropdown', name: 'EFF', options: [[L('恆亮'), 'steady'], [L('閃爍'), 'blink'], [L('呼吸'), 'breathe'], [L('彩虹'), 'rainbow'], [L('關閉'), 'off']] }, { type: 'input_value', name: 'SPEED', check: 'Number' }, { type: 'input_value', name: 'DELAY', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_FLEET, tooltip: L('燈光秀：恆亮、閃爍、呼吸（漸亮漸暗）、彩虹（顏色輪流變化）或關閉。「每秒次數」是閃爍、呼吸或彩虹一輪的快慢。對象是一組無人機時，「依序延遲」讓主機、副機1、副機2…一台比一台晚開始，做出跑馬燈、波浪的效果（0＝同時）') },
+        { type: 'light_style', message0: L('💡 %1 光暈 %2 護籠 %3'), args0: [{ type: 'field_dropdown', name: 'T', options: [[L('這台無人機'), 'self'], [L('全部'), 'all'], [L('全部副機'), 'slaves'], [L('主機'), 'main']].concat(Array.from({ length: 6 }, (_, i) => [L('副機') + (i + 1), 's' + (i + 1)])) }, { type: 'field_dropdown', name: 'SIZE', options: [[L('大（直徑 0.8 公尺）'), 'L'], [L('特大（1.2 公尺）'), 'XL'], [L('中（0.5 公尺）'), 'M'], [L('小（0.3 公尺）'), 'S']] }, { type: 'field_dropdown', name: 'CAGE', options: [[L('保持原色'), 'off'], [L('跟著燈光變色'), 'on']] }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_FLEET, tooltip: L('燈光秀：尾燈光暈的大小（預設「大」，直徑 0.8 公尺，護籠直徑 0.2 公尺），以及護籠要不要跟著燈光一起變色、一起閃（從遠處看最明顯）') },
+        { type: 'light_reset', message0: L('💡 %1 燈光恢復原狀'), args0: [{ type: 'field_dropdown', name: 'T', options: [[L('這台無人機'), 'self'], [L('全部'), 'all'], [L('全部副機'), 'slaves'], [L('主機'), 'main']].concat(Array.from({ length: 6 }, (_, i) => [L('副機') + (i + 1), 's' + (i + 1)])) }], previousStatement: null, nextStatement: null, colour: C_FLEET, tooltip: L('關掉燈光秀：尾燈、機臂燈與護籠回到原本的顏色，光暈消失') },
+        { type: 'light_color', message0: '%1', args0: [{ type: 'field_dropdown', name: 'C', options: [[L('🔴 紅'), '#ff2020'], [L('🟠 橘'), '#ff8a00'], [L('🟡 黃'), '#ffe000'], [L('🟢 綠'), '#20ff40'], [L('🩵 青'), '#00e5ff'], [L('🔵 藍'), '#2060ff'], [L('🟣 紫'), '#b030ff'], [L('🩷 粉紅'), '#ff40b0'], [L('⚪ 白'), '#ffffff']] }], output: 'String', colour: C_FLEET, tooltip: L('燈光顏色（傳回 #rrggbb 格式的文字）') },
+        { type: 'light_rgb', message0: L('顏色 紅 %1 綠 %2 藍 %3'), args0: [{ type: 'input_value', name: 'R', check: 'Number' }, { type: 'input_value', name: 'G', check: 'Number' }, { type: 'input_value', name: 'B', check: 'Number' }], inputsInline: true, output: 'String', colour: C_FLEET, tooltip: L('用紅、綠、藍三個數字（各 0～255）調出顏色，例如 紅 255 綠 128 藍 0＝橘色。可以放變數，用迴圈做漸層') },
+        { type: 'scene_light', message0: L('🌙 場景亮度 %1'), args0: [{ type: 'field_dropdown', name: 'MODE', options: [[L('夜晚'), 'night'], [L('黃昏'), 'dusk'], [L('白天'), 'day']] }], previousStatement: null, nextStatement: null, colour: C_FLEET, tooltip: L('把場景調暗，燈光秀更明顯：夜晚、黃昏或白天（場景原本的亮度）。每次執行程式前會回到白天') },
         { type: 'fleet_hit', message0: L('碰撞到其他無人機？'), output: 'Boolean', colour: C_FLEET, tooltip: L('這個腳本控制的無人機，有沒有和其他無人機相撞（「清除碰撞紀錄」會重設）') },
         { type: 'program_start', message0: L('▶ 按下「執行程式」時 %1'), args0: [{ type: 'field_dropdown', name: 'UNIT', options: [[L('控制主機'), 'main']].concat(Array.from({ length: 6 }, (_, i) => [L('控制副機') + (i + 1), 's' + (i + 1)])) }], nextStatement: null, colour: '#e11d74', extensions: ['hat_cap'], tooltip: L('程式從這裡開始往下執行。可以放好幾個，每個都是一個獨立的腳本，按下執行後同時開始（例如一個讓人物移動、一個讓無人機追蹤）。變數各腳本共用；兩個腳本都下飛行指令時，以後下的為準') },
         // 起降
@@ -6088,6 +6291,14 @@ function defineGenerators() {
     F.fleet_out = b => [`api.fleetOut('${b.getFieldValue('UNIT')}')`, O.FUNCTION_CALL];
     F.fleet_hit = () => ['api.fleetHit()', O.FUNCTION_CALL];
     F.cam_view = b => `api.camView(${JSON.stringify(b.getFieldValue('UNIT'))});\n`;
+    F.light_set = b => `api.lightSet('${b.getFieldValue('T')}', ${v(b, 'COLOR', "'#ffffff'")}, ${v(b, 'BRIGHT', 100)});\n`;
+    F.light_bright = b => `api.lightBright('${b.getFieldValue('T')}', ${v(b, 'BRIGHT', 100)});\n`;
+    F.light_effect = b => `api.lightEffect('${b.getFieldValue('T')}', '${b.getFieldValue('EFF')}', ${v(b, 'SPEED', 1)}, ${v(b, 'DELAY', 0)});\n`;
+    F.light_style = b => `api.lightStyle('${b.getFieldValue('T')}', '${b.getFieldValue('SIZE')}', '${b.getFieldValue('CAGE')}');\n`;
+    F.light_reset = b => `api.lightReset('${b.getFieldValue('T')}');\n`;
+    F.light_color = b => [q(b.getFieldValue('C')), O.ATOMIC];
+    F.light_rgb = b => [`api.rgb(${v(b, 'R', 0)}, ${v(b, 'G', 0)}, ${v(b, 'B', 0)})`, O.FUNCTION_CALL];
+    F.scene_light = b => `api.sceneLight('${b.getFieldValue('MODE')}');\n`;
     F.cam_view_is = b => [`api.camViewIs(${JSON.stringify(b.getFieldValue('UNIT'))})`, O.FUNCTION_CALL];
     F.event_takeoff = () => '';
     F.event_landed = () => '';
@@ -6492,7 +6703,15 @@ const TOOLBOX = {
             { kind: 'block', type: 'fleet_out', fields: { UNIT: 's1' } },
             { kind: 'block', type: 'fleet_hit' },
             { kind: 'block', type: 'cam_view', fields: { UNIT: 's1' } },
-            { kind: 'block', type: 'cam_view_is', fields: { UNIT: 'main' } }
+            { kind: 'block', type: 'cam_view_is', fields: { UNIT: 'main' } },
+            { kind: 'block', type: 'scene_light', fields: { MODE: 'night' } },
+            { kind: 'block', type: 'light_set', fields: { T: 'all' }, inputs: { COLOR: { block: { type: 'light_color', fields: { C: '#00e5ff' } } }, BRIGHT: NUM(100) } },
+            { kind: 'block', type: 'light_bright', fields: { T: 'all' }, inputs: { BRIGHT: NUM(50) } },
+            { kind: 'block', type: 'light_effect', fields: { T: 'all', EFF: 'rainbow' }, inputs: { SPEED: NUM(0.5), DELAY: NUM(0.15) } },
+            { kind: 'block', type: 'light_style', fields: { T: 'all', SIZE: 'L', CAGE: 'on' } },
+            { kind: 'block', type: 'light_reset', fields: { T: 'all' } },
+            { kind: 'block', type: 'light_color', fields: { C: '#ff2020' } },
+            { kind: 'block', type: 'light_rgb', inputs: { R: NUM(255), G: NUM(128), B: NUM(0) } }
         ] },
         { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_KEY}', categorystyle: 'drone_key_category', contents: [
             { kind: 'block', type: 'event_key', fields: { KEY: 'space', MODE: 'down', UNIT: 'main' } },
@@ -7753,6 +7972,55 @@ const EXAMPLES = {
         p.blocks.blocks.push(fn);
         p.variables = [['px', 'x'], ['py', 'y'], ['ex', L('估算X')], ['ey', L('估算Y')], ['err', L('誤差')]].map(([k, name]) => ({ name, id: V[k] }));
         return p;
+    } },
+    lightShow: { name: L('42. 群飛燈光秀：夜晚場景，7 台無人機換色、閃爍、呼吸、跑馬燈與彩虹波浪'), indoor: 'basic', prog: () => {
+        const FV = (u, k) => B('fleet_value', { UNIT: u, K: k });
+        const top = (unit, list, x, y) => { const f = chain([B('program_start', { UNIT: unit })].concat(list)); f.x = x; f.y = y; return f; };
+        const COL = c => B('light_color', { C: c });
+        const SET = (c, br) => B('light_set', { T: 'all' }, { COLOR: COL(c), BRIGHT: br });
+        const EFF = (e, sp, dl) => B('light_effect', { T: 'all', EFF: e }, { SPEED: sp, DELAY: dl });
+        const V = { i: 'v_i' }, get = () => B('variables_get', { VAR: { id: V.i } });
+        const SUB = (a, b) => B('math_arithmetic', { OP: 'MINUS' }, { A: a, B: b });
+        // V 字隊形：主機在最前面，副機兩兩一排往後
+        const POS = [['s1', -0.4, 0.4], ['s2', 0.4, 0.4], ['s3', -0.8, -0.2], ['s4', 0.8, -0.2], ['s5', -1.2, -0.8], ['s6', 1.2, -0.8]];
+        const HGT = { s1: 1.4, s2: 1.4, s3: 1.2, s4: 1.2, s5: 1.0, s6: 1.0 };
+        const COLORS = ['red', 'orange', 'yellow', 'green', 'cyan', 'purple'];
+        const main = top('main', [
+            B('set_start', {}, { X: 0, Y: 1.0, H: 0 }),
+            B('scene_light', { MODE: 'night' }),
+            ...POS.map(([u, x, y], i) => B('fleet_place', { UNIT: u, COLOR: COLORS[i] }, { X: x, Y: y, HDG: 0 })),
+            B('light_style', { T: 'all', SIZE: 'L', CAGE: 'on' }),
+            SET('#ffffff', 40),
+            B('drone_takeoff', {}, { H: 1.6 }),
+            B('wait_sec', {}, { SEC: 2 }),
+            // 1. 青色一起閃
+            SET('#00e5ff', 100), EFF('blink', 2, 0), B('wait_sec', {}, { SEC: 2.5 }),
+            // 2. 粉紅呼吸，一台比一台晚 0.2 秒＝波浪
+            SET('#ff40b0', 100), EFF('breathe', 0.6, 0.2), B('wait_sec', {}, { SEC: 3.5 }),
+            // 3. 黃色跑馬燈
+            SET('#ffe000', 100), EFF('blink', 1.5, 0.1), B('wait_sec', {}, { SEC: 3 }),
+            // 4. 彩虹波浪
+            EFF('rainbow', 0.4, 0.12), B('wait_sec', {}, { SEC: 5 }),
+            // 5. 用 RGB 積木和迴圈做漸層：藍紫 → 青綠
+            EFF('steady', 1, 0),
+            B('controls_for', { VAR: { id: V.i } }, { FROM: 0, TO: 255, BY: 15, DO: [
+                B('light_set', { T: 'all' }, { COLOR: B('light_rgb', {}, { R: SUB(255, get()), G: get(), B: 255 }), BRIGHT: 100 }),
+                B('wait_sec', {}, { SEC: 0.12 })
+            ] }),
+            // 6. 白色快閃收尾，降落
+            SET('#ffffff', 100), EFF('blink', 4, 0), B('wait_sec', {}, { SEC: 1.5 }),
+            EFF('steady', 1, 0),
+            B('drone_land'),
+            B('drone_say', {}, { TEXT: L('燈光秀結束！') })
+        ], 24, 24);
+        // 每台副機：起飛到自己的高度，等主機開始降落時一起降落
+        const slaves = POS.map(([u], i) => top(u, [
+            B('drone_takeoff', {}, { H: HGT[u] }),
+            B('wait_sec', {}, { SEC: 3 }),
+            B('wait_until', {}, { COND: CMP('LT', FV('main', 'ALT'), 1.2) }),
+            B('drone_land')
+        ], 620, 24 + i * 190));
+        return { blocks: { languageVersion: 0, blocks: [main].concat(slaves) }, variables: [{ name: 'i', id: V.i }] };
     } }
 };
 // text_join 的輸入數量要寫在 extraState（依 ADD0、ADD1… 的個數）
@@ -8476,6 +8744,7 @@ async function runProgram() {
     try {
         const AsyncFunction = Object.getPrototypeOf(async function () { }).constructor;
         Units.clear();   // 副機由程式放置：每次執行前清空
+        LIGHTS.resetAll(); if (SKY_STATE.mode !== 'day') skyApply('day');   // 燈光秀：恢復原本燈色、場景回到白天
         const built = await new AsyncFunction('api', code)(api);
         const scripts = built.scripts.map(s => s.fn);
         const scriptUnits = built.scripts.map(s => s.unit);
@@ -10239,6 +10508,7 @@ function placeDrone(fx, fy, hdg) {
 function resetGame() {
     stopProgram();
     Units.clear();
+    LIGHTS.resetAll(); if (SKY_STATE.mode !== 'day') skyApply('day');
     placeDrone(HOME_DEFAULT.x, HOME_DEFAULT.y, HOME_DEFAULT.h);
     showSystemNotification(L('已重置：無人機停在場地中央，機頭朝北'));
     log(L('↺ 重置無人機'), 'dim');
