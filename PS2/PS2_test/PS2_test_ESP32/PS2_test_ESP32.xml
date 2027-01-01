@@ -1,0 +1,602 @@
+<xml xmlns="https://developers.google.com/blockly/xml">
+  <block type="board_initializes_setup" id="0" x="100" y="50">
+    <field name="BOARD_TYPE">ESP32</field>
+    <statement name="CONTENT">
+      <block type="fu_serial_begin_select" id="Wlljsls]zb_o-Ou8p]OB">
+        <field name="serial">Serial</field>
+        <field name="baudrate">115200</field>
+        <next>
+          <block type="ps2_initial" id="o(-^GarX`Kc$pgf[3;d3">
+            <field name="pressures">false</field>
+            <field name="rumble">false</field>
+            <value name="CLK">
+              <block type="math_number" id="Q}tjN!hzl@8o8(7U1tC_">
+                <field name="NUM">18</field>
+              </block>
+            </value>
+            <value name="CMD">
+              <block type="math_number" id="*wHBuPfn:J$|:XNP;9{x">
+                <field name="NUM">23</field>
+              </block>
+            </value>
+            <value name="CS">
+              <block type="math_number" id="*cmbT5wQ#M//n*iZdjal">
+                <field name="NUM">5</field>
+              </block>
+            </value>
+            <value name="DAT">
+              <block type="math_number" id="GuPTB~Qk0kut!cgYx!B4">
+                <field name="NUM">19</field>
+              </block>
+            </value>
+            <next>
+              <block type="controls_if" id="E,VB,ixUiD4e~?.k`{(L">
+                <mutation else="1"></mutation>
+                <value name="IF0">
+                  <block type="ps2_state" id="2WKq{chKZxie!Caqfu1S"></block>
+                </value>
+                <statement name="DO0">
+                  <block type="fu_serial_println" id="C8czz+_^cBj;Ioon#jbr">
+                    <field name="serial">Serial</field>
+                    <value name="data">
+                      <shadow type="text">
+                        <field name="TEXT"></field>
+                      </shadow>
+                      <block type="text" id="pVWI^+4z8o8T@6dH/4GA">
+                        <field name="TEXT">連接成功</field>
+                      </block>
+                    </value>
+                  </block>
+                </statement>
+                <statement name="ELSE">
+                  <block type="fu_serial_println" id="+]p}5[l;:tla5Us{B=E0">
+                    <field name="serial">Serial</field>
+                    <value name="data">
+                      <shadow type="text" id="8!h^c]L$OXDy2F(K{i^F">
+                        <field name="TEXT"></field>
+                      </shadow>
+                      <block type="text" id="}2_eCw+c-J]Z_{LR|d**">
+                        <field name="TEXT">重啟開發板</field>
+                      </block>
+                    </value>
+                    <next>
+                      <block type="delay_custom" id="LOJVm$8mI6vSr|u:IVZ@">
+                        <value name="DELAY_TIME">
+                          <block type="math_number" id="op,.Gk8XEI/-1-@o?!(1">
+                            <field name="NUM">3000</field>
+                          </block>
+                        </value>
+                        <next>
+                          <block type="board_restart" id="Gh==4RJhFA_kN.TlyYyg">
+                            <field name="board">esp</field>
+                          </block>
+                        </next>
+                      </block>
+                    </next>
+                  </block>
+                </statement>
+              </block>
+            </next>
+          </block>
+        </next>
+      </block>
+    </statement>
+    <next>
+      <block type="initializes_loop" id="1">
+        <statement name="CONTENT">
+          <block type="ps2_read" id="7RlI_;6oE!4JK=s3[89I">
+            <field name="vibrate">false</field>
+            <value name="val">
+              <block type="math_number" id="v9sl*a{?7v,}C1-F|a9L">
+                <field name="NUM">40</field>
+              </block>
+            </value>
+            <next>
+              <block type="controls_if" id="L4a3:HQ,L5u[n--C2}+T">
+                <mutation elseif="1"></mutation>
+                <value name="IF0">
+                  <block type="ps2_button_event" id="s5b*/Kdji7Lr6N7An@E5">
+                    <field name="button">PSB_START</field>
+                    <field name="event">press_just</field>
+                  </block>
+                </value>
+                <statement name="DO0">
+                  <block type="fu_serial_println" id="X4a@s9R6t6.Z]EZ1h{-3">
+                    <field name="serial">Serial</field>
+                    <value name="data">
+                      <shadow type="text">
+                        <field name="TEXT"></field>
+                      </shadow>
+                      <block type="text" id="$)^l,+TZTA`fpDd/Y_|R">
+                        <field name="TEXT">START</field>
+                      </block>
+                    </value>
+                  </block>
+                </statement>
+                <value name="IF1">
+                  <block type="ps2_button_event" id="J#5h:`{T:iigz)`EJR4t">
+                    <field name="button">PSB_SELECT</field>
+                    <field name="event">press_just</field>
+                  </block>
+                </value>
+                <statement name="DO1">
+                  <block type="fu_serial_println" id="!Yvo5LnR,QX(+id9,ze|">
+                    <field name="serial">Serial</field>
+                    <value name="data">
+                      <shadow type="text">
+                        <field name="TEXT"></field>
+                      </shadow>
+                      <block type="text" id="{uE~r13QDyEP8XolE{l.">
+                        <field name="TEXT">SELECT</field>
+                      </block>
+                    </value>
+                  </block>
+                </statement>
+                <next>
+                  <block type="controls_if" id="6%0Veyk49``Hxm22v*KJ">
+                    <mutation elseif="3"></mutation>
+                    <value name="IF0">
+                      <block type="ps2_button_event" id="S5wvs)R}HxSK~~!EOyOF">
+                        <field name="button">PSB_PAD_UP</field>
+                        <field name="event">press_just</field>
+                      </block>
+                    </value>
+                    <statement name="DO0">
+                      <block type="fu_serial_println" id="WOX@SXa}K0HvSq{6q=%m">
+                        <field name="serial">Serial</field>
+                        <value name="data">
+                          <shadow type="text">
+                            <field name="TEXT"></field>
+                          </shadow>
+                          <block type="text" id="q=WfA/Yk8}D.8V~DGTSG">
+                            <field name="TEXT">上</field>
+                          </block>
+                        </value>
+                      </block>
+                    </statement>
+                    <value name="IF1">
+                      <block type="ps2_button_event" id="AU6ncqE}Fgu_t+:`:qxZ">
+                        <field name="button">PSB_PAD_RIGHT</field>
+                        <field name="event">press_just</field>
+                      </block>
+                    </value>
+                    <statement name="DO1">
+                      <block type="fu_serial_println" id="TySAhP5#jnP,f/W|7++d">
+                        <field name="serial">Serial</field>
+                        <value name="data">
+                          <shadow type="text">
+                            <field name="TEXT"></field>
+                          </shadow>
+                          <block type="text" id="+wrk5U6_[$`2Jb??c3M(">
+                            <field name="TEXT">右</field>
+                          </block>
+                        </value>
+                      </block>
+                    </statement>
+                    <value name="IF2">
+                      <block type="ps2_button_event" id="?cd@`iaV)c*gmbIc-Jr0">
+                        <field name="button">PSB_PAD_DOWN</field>
+                        <field name="event">press_just</field>
+                      </block>
+                    </value>
+                    <statement name="DO2">
+                      <block type="fu_serial_println" id="a_c)v1zw)Dd66$Lc^HE8">
+                        <field name="serial">Serial</field>
+                        <value name="data">
+                          <shadow type="text" id="x7pN$+=WhVD{n$,VjS}z">
+                            <field name="TEXT"></field>
+                          </shadow>
+                          <block type="text" id="%Pdamj7afVWoRS#5u8B~">
+                            <field name="TEXT">下</field>
+                          </block>
+                        </value>
+                      </block>
+                    </statement>
+                    <value name="IF3">
+                      <block type="ps2_button_event" id="q=?uJ)(du$gRh];WMdhE">
+                        <field name="button">PSB_PAD_LEFT</field>
+                        <field name="event">press_just</field>
+                      </block>
+                    </value>
+                    <statement name="DO3">
+                      <block type="fu_serial_println" id="gKWZh@f:ebnL5GHe8i)3">
+                        <field name="serial">Serial</field>
+                        <value name="data">
+                          <shadow type="text" id="BDKqz({tnMAPD~n%Lw)#">
+                            <field name="TEXT"></field>
+                          </shadow>
+                          <block type="text" id="JG]L)Vm)6v0n:{r667bd">
+                            <field name="TEXT">左</field>
+                          </block>
+                        </value>
+                      </block>
+                    </statement>
+                    <next>
+                      <block type="controls_if" id=",P1Q2{+Yu6i!,[nd.Nd0">
+                        <mutation elseif="3"></mutation>
+                        <value name="IF0">
+                          <block type="ps2_button_event" id="iA+i+P#1E6=Xj4Oz,ZHf">
+                            <field name="button">PSB_TRIANGLE</field>
+                            <field name="event">press_just</field>
+                          </block>
+                        </value>
+                        <statement name="DO0">
+                          <block type="fu_serial_println" id="Q-!2nMz{9~IrAfG29M@d">
+                            <field name="serial">Serial</field>
+                            <value name="data">
+                              <shadow type="text">
+                                <field name="TEXT"></field>
+                              </shadow>
+                              <block type="text" id="?SN?3{J.#.,~f,4x{5#/">
+                                <field name="TEXT">綠</field>
+                              </block>
+                            </value>
+                          </block>
+                        </statement>
+                        <value name="IF1">
+                          <block type="ps2_button_event" id="bNfK,azrY4J`Uwmo@}5G">
+                            <field name="button">PSB_CIRCLE</field>
+                            <field name="event">press_just</field>
+                          </block>
+                        </value>
+                        <statement name="DO1">
+                          <block type="fu_serial_println" id="*o9_**E8x#8RwBF^-=Hz">
+                            <field name="serial">Serial</field>
+                            <value name="data">
+                              <shadow type="text">
+                                <field name="TEXT"></field>
+                              </shadow>
+                              <block type="text" id="Tit9py`fw`[D+9uxhGCY">
+                                <field name="TEXT">紅</field>
+                              </block>
+                            </value>
+                          </block>
+                        </statement>
+                        <value name="IF2">
+                          <block type="ps2_button_event" id="rvPRnq$`CYeBtwX20@|x">
+                            <field name="button">PSB_CROSS</field>
+                            <field name="event">press_just</field>
+                          </block>
+                        </value>
+                        <statement name="DO2">
+                          <block type="fu_serial_println" id="-#WXbTT;D~R:3T(*@vvh">
+                            <field name="serial">Serial</field>
+                            <value name="data">
+                              <shadow type="text">
+                                <field name="TEXT"></field>
+                              </shadow>
+                              <block type="text" id="Q|e=XL40fBJcPtF~r~3m">
+                                <field name="TEXT">藍</field>
+                              </block>
+                            </value>
+                          </block>
+                        </statement>
+                        <value name="IF3">
+                          <block type="ps2_button_event" id="3Oi2n?UN5C+8D^59hF=T">
+                            <field name="button">PSB_SQUARE</field>
+                            <field name="event">press_just</field>
+                          </block>
+                        </value>
+                        <statement name="DO3">
+                          <block type="fu_serial_println" id="0%[@p|-yq1_[MBU~na0k">
+                            <field name="serial">Serial</field>
+                            <value name="data">
+                              <shadow type="text">
+                                <field name="TEXT"></field>
+                              </shadow>
+                              <block type="text" id="mmI;Ay+0M`uX~/FM/*`n">
+                                <field name="TEXT">粉紅</field>
+                              </block>
+                            </value>
+                          </block>
+                        </statement>
+                        <next>
+                          <block type="controls_if" id="Ca-LFPjG3Pb!,%KhpQ=_">
+                            <mutation elseif="5"></mutation>
+                            <value name="IF0">
+                              <block type="ps2_button_event" id="w3{*IZjqvzDD[E8zs;-N">
+                                <field name="button">PSB_L1</field>
+                                <field name="event">press_just</field>
+                              </block>
+                            </value>
+                            <statement name="DO0">
+                              <block type="fu_serial_println" id="VE:B+}z/:i17Z;c3;.bg">
+                                <field name="serial">Serial</field>
+                                <value name="data">
+                                  <shadow type="text">
+                                    <field name="TEXT"></field>
+                                  </shadow>
+                                  <block type="text" id="?`*n58[|]rl`=Z!JGlc#">
+                                    <field name="TEXT">L1</field>
+                                  </block>
+                                </value>
+                              </block>
+                            </statement>
+                            <value name="IF1">
+                              <block type="ps2_button_event" id="MQk1.!;MrH`R.lYFN8yT">
+                                <field name="button">PSB_L2</field>
+                                <field name="event">press_just</field>
+                              </block>
+                            </value>
+                            <statement name="DO1">
+                              <block type="fu_serial_println" id="#zz{Tx{sYWT25*Vhv:70">
+                                <field name="serial">Serial</field>
+                                <value name="data">
+                                  <shadow type="text">
+                                    <field name="TEXT"></field>
+                                  </shadow>
+                                  <block type="text" id="h|!6cb_a[%wjUIOUt[8J">
+                                    <field name="TEXT">L2</field>
+                                  </block>
+                                </value>
+                              </block>
+                            </statement>
+                            <value name="IF2">
+                              <block type="ps2_button_event" id="f{.?)Rh7Nm82f=qk~`Uo">
+                                <field name="button">PSB_L3</field>
+                                <field name="event">press_just</field>
+                              </block>
+                            </value>
+                            <statement name="DO2">
+                              <block type="fu_serial_println" id="#a)gaz2~+:6O5C#u4g%@">
+                                <field name="serial">Serial</field>
+                                <value name="data">
+                                  <shadow type="text">
+                                    <field name="TEXT"></field>
+                                  </shadow>
+                                  <block type="text" id="#T,n$yEVmn^#P$y_cU,S">
+                                    <field name="TEXT">L3</field>
+                                  </block>
+                                </value>
+                              </block>
+                            </statement>
+                            <value name="IF3">
+                              <block type="ps2_button_event" id="}!{7a345l%J!668N-Ym7">
+                                <field name="button">PSB_R1</field>
+                                <field name="event">press_just</field>
+                              </block>
+                            </value>
+                            <statement name="DO3">
+                              <block type="fu_serial_println" id="cl#4vW|fc#qZqc(*NQpG">
+                                <field name="serial">Serial</field>
+                                <value name="data">
+                                  <shadow type="text">
+                                    <field name="TEXT"></field>
+                                  </shadow>
+                                  <block type="text" id="Hl4xO|(LGR.pY`{]Vt^~">
+                                    <field name="TEXT">R1</field>
+                                  </block>
+                                </value>
+                              </block>
+                            </statement>
+                            <value name="IF4">
+                              <block type="ps2_button_event" id=":8?67Adn)%sw3|)Xjju(">
+                                <field name="button">PSB_R2</field>
+                                <field name="event">press_just</field>
+                              </block>
+                            </value>
+                            <statement name="DO4">
+                              <block type="fu_serial_println" id="~zd-}65JCJa:;.[N=GIu">
+                                <field name="serial">Serial</field>
+                                <value name="data">
+                                  <shadow type="text">
+                                    <field name="TEXT"></field>
+                                  </shadow>
+                                  <block type="text" id="hJdu|d$TO7E:Z8]gtv=N">
+                                    <field name="TEXT">R2</field>
+                                  </block>
+                                </value>
+                              </block>
+                            </statement>
+                            <value name="IF5">
+                              <block type="ps2_button_event" id="3Hj`kwM|TN~?G{trcg-=">
+                                <field name="button">PSB_R3</field>
+                                <field name="event">press_just</field>
+                              </block>
+                            </value>
+                            <statement name="DO5">
+                              <block type="fu_serial_println" id="iKCDq`CW~zB}*Ms#^mji">
+                                <field name="serial">Serial</field>
+                                <value name="data">
+                                  <shadow type="text">
+                                    <field name="TEXT"></field>
+                                  </shadow>
+                                  <block type="text" id="vLgKJ_.-jar@lm]Cr!E1">
+                                    <field name="TEXT">R3</field>
+                                  </block>
+                                </value>
+                              </block>
+                            </statement>
+                            <next>
+                              <block type="controls_if" id="V*rC.d2},R[!E_-)w2VC">
+                                <mutation elseif="3"></mutation>
+                                <value name="IF0">
+                                  <block type="ps2_stick_direction" id="tY)BO6Ku0}9]d!_5!pRR">
+                                    <field name="position">true</field>
+                                    <field name="type">4</field>
+                                    <field name="direction">u</field>
+                                  </block>
+                                </value>
+                                <statement name="DO0">
+                                  <block type="fu_serial_println" id="UV!(=19JFGJ~;iTN!r2@">
+                                    <field name="serial">Serial</field>
+                                    <value name="data">
+                                      <shadow type="text">
+                                        <field name="TEXT"></field>
+                                      </shadow>
+                                      <block type="text" id="|YHG:Ran{B=)CxnFjz7Z">
+                                        <field name="TEXT">L上</field>
+                                      </block>
+                                    </value>
+                                  </block>
+                                </statement>
+                                <value name="IF1">
+                                  <block type="ps2_stick_direction" id="=j3EpaPclcIBLd;2O@B`">
+                                    <field name="position">true</field>
+                                    <field name="type">4</field>
+                                    <field name="direction">r</field>
+                                  </block>
+                                </value>
+                                <statement name="DO1">
+                                  <block type="fu_serial_println" id="gA(#C}F+5uL*Po7c/::D">
+                                    <field name="serial">Serial</field>
+                                    <value name="data">
+                                      <shadow type="text">
+                                        <field name="TEXT"></field>
+                                      </shadow>
+                                      <block type="text" id="RLqo=ZVa%2_C1jsl5+er">
+                                        <field name="TEXT">L右</field>
+                                      </block>
+                                    </value>
+                                  </block>
+                                </statement>
+                                <value name="IF2">
+                                  <block type="ps2_stick_direction" id="O(}L.PiO;NIdyzw}NXJU">
+                                    <field name="position">true</field>
+                                    <field name="type">4</field>
+                                    <field name="direction">d</field>
+                                  </block>
+                                </value>
+                                <statement name="DO2">
+                                  <block type="fu_serial_println" id="+C3kx$}Ysd@W8k%dX4c%">
+                                    <field name="serial">Serial</field>
+                                    <value name="data">
+                                      <shadow type="text">
+                                        <field name="TEXT"></field>
+                                      </shadow>
+                                      <block type="text" id="s.0OHh4w,s[p_M2nDzoL">
+                                        <field name="TEXT">L下</field>
+                                      </block>
+                                    </value>
+                                  </block>
+                                </statement>
+                                <value name="IF3">
+                                  <block type="ps2_stick_direction" id="gG-},6wQ-a-sP1W:#.Sr">
+                                    <field name="position">true</field>
+                                    <field name="type">4</field>
+                                    <field name="direction">l</field>
+                                  </block>
+                                </value>
+                                <statement name="DO3">
+                                  <block type="fu_serial_println" id="X?SAz=skQ:U`]2zzsg()">
+                                    <field name="serial">Serial</field>
+                                    <value name="data">
+                                      <shadow type="text">
+                                        <field name="TEXT"></field>
+                                      </shadow>
+                                      <block type="text" id="HxbO7;aMI*xvQlMmRt5I">
+                                        <field name="TEXT">L左</field>
+                                      </block>
+                                    </value>
+                                  </block>
+                                </statement>
+                                <next>
+                                  <block type="controls_if" id="96AhM!R|-linSM3H/0%0">
+                                    <mutation elseif="3"></mutation>
+                                    <value name="IF0">
+                                      <block type="ps2_stick_direction" id="kTHFyl5pe?i/!ua|mEpc">
+                                        <field name="position">false</field>
+                                        <field name="type">4</field>
+                                        <field name="direction">u</field>
+                                      </block>
+                                    </value>
+                                    <statement name="DO0">
+                                      <block type="fu_serial_println" id="B(+v$o2,;Y{W!j,~R6M2">
+                                        <field name="serial">Serial</field>
+                                        <value name="data">
+                                          <shadow type="text">
+                                            <field name="TEXT"></field>
+                                          </shadow>
+                                          <block type="text" id="CWApR0ON@EtOfqd#i22M">
+                                            <field name="TEXT">R上</field>
+                                          </block>
+                                        </value>
+                                      </block>
+                                    </statement>
+                                    <value name="IF1">
+                                      <block type="ps2_stick_direction" id="8njc!U^6;2zMqn9+O~Fo">
+                                        <field name="position">false</field>
+                                        <field name="type">4</field>
+                                        <field name="direction">r</field>
+                                      </block>
+                                    </value>
+                                    <statement name="DO1">
+                                      <block type="fu_serial_println" id="j4145A;sLSZYd^AeQ,o=">
+                                        <field name="serial">Serial</field>
+                                        <value name="data">
+                                          <shadow type="text">
+                                            <field name="TEXT"></field>
+                                          </shadow>
+                                          <block type="text" id="{`Z5.2L8WNu0%p?SiabE">
+                                            <field name="TEXT">R右</field>
+                                          </block>
+                                        </value>
+                                      </block>
+                                    </statement>
+                                    <value name="IF2">
+                                      <block type="ps2_stick_direction" id="B{*~/=3W9e]X(P/oR)PM">
+                                        <field name="position">false</field>
+                                        <field name="type">4</field>
+                                        <field name="direction">d</field>
+                                      </block>
+                                    </value>
+                                    <statement name="DO2">
+                                      <block type="fu_serial_println" id="ERMDCtqCJn8%BxTkll6O">
+                                        <field name="serial">Serial</field>
+                                        <value name="data">
+                                          <shadow type="text">
+                                            <field name="TEXT"></field>
+                                          </shadow>
+                                          <block type="text" id="gg:x-)Lxs;.U^_`bp*N6">
+                                            <field name="TEXT">R下</field>
+                                          </block>
+                                        </value>
+                                      </block>
+                                    </statement>
+                                    <value name="IF3">
+                                      <block type="ps2_stick_direction" id="h-zdFRZ2ADA4sN~~K!`-">
+                                        <field name="position">false</field>
+                                        <field name="type">4</field>
+                                        <field name="direction">l</field>
+                                      </block>
+                                    </value>
+                                    <statement name="DO3">
+                                      <block type="fu_serial_println" id="AbVs0c$y(9*m:*82%Ons">
+                                        <field name="serial">Serial</field>
+                                        <value name="data">
+                                          <shadow type="text">
+                                            <field name="TEXT"></field>
+                                          </shadow>
+                                          <block type="text" id="O_W4vfan*Q*AUDC6ui$n">
+                                            <field name="TEXT">R左</field>
+                                          </block>
+                                        </value>
+                                      </block>
+                                    </statement>
+                                    <next>
+                                      <block type="delay_custom" id="jA@!E$TrJgW6|_F|QZBC">
+                                        <value name="DELAY_TIME">
+                                          <block type="math_number" id=".vIq8}zE=fR8b^_H|6DD">
+                                            <field name="NUM">50</field>
+                                          </block>
+                                        </value>
+                                      </block>
+                                    </next>
+                                  </block>
+                                </next>
+                              </block>
+                            </next>
+                          </block>
+                        </next>
+                      </block>
+                    </next>
+                  </block>
+                </next>
+              </block>
+            </next>
+          </block>
+        </statement>
+      </block>
+    </next>
+  </block>
+</xml>

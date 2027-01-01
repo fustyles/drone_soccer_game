@@ -462,11 +462,21 @@ def build_readme(count):
          f'作者：{AUTHOR}　', f'網站：{SITE}', '',
          '在瀏覽器裡練習無人機足球的 3D 模擬遊戲：自由飛行、AI 對戰、多人同機對戰、FAI 正式賽制、競速關卡與區網連線對戰。'
          '支援鍵盤、平板／手機觸控、USB 或藍牙連線的遊戲手把，以及接 PS2 手把的藍牙／序列埠控制板。',
-         '', f'共 {count} 個遊戲網頁，每個都是獨立的單一 html 檔，不需要安裝。另附「無人機積木飛控（Blockly）」，用積木寫程式讓無人機完成任務（見下方說明）。', '',
+         '', f'共 {count} 個遊戲網頁，每個都是獨立的單一 html 檔，不需要安裝。另附「無人機積木飛控（Blockly）」與「FPV 穿越闖關」（見下方說明）。', '',
          '## 開始玩', '',
          f'- **線上**：開啟遊戲選單 {BASE}',
          '- **離線**：下載整個資料夾，用瀏覽器開啟 `index.html`。每個版本資料夾內附 `lib/three`（3D 引擎），沒有網路也能玩；'
          '只拿單一 html 檔時會自動改從網路載入 3D 引擎', '',
+         '## 無人機積木飛控（Blockly）', '',
+          '拖拉積木寫程式，讓無人機在 3D 場地照著飛。檔案放在本專案的 `Blockly/` 資料夾，跟對戰遊戲在同一個專案裡。', '',
+          '### 開始玩', '',
+          f'- **線上**：開啟 {BASE}Blockly/index.html',
+          '- **離線**：下載整個資料夾，用瀏覽器開啟 `Blockly/index.html`。資料夾內附 `lib/three`（3D 引擎），沒有網路也能玩；'
+          '只拿單一 html 檔時會自動改從網路載入 3D 引擎', '',
+         '## FPV 穿越闖關', '',
+         '獨立網頁：自己設計 FPV 穿越賽道，再用鍵盤、PS2 控制板或遊戲手把（USB 或藍牙）飛行計時。'
+         '可從積木飛控模擬器上方的「🏁 FPV 闖關」按鈕開啟。', '',
+         f'- **線上**：開啟 {BASE}Blockly/fpv.html', '',
          '## 操控方式（資料夾）', '',
          '| 資料夾 | 版本 | 需要 | 瀏覽器 |', '|---|---|---|---|']
     browsers = {'Keyboard': '任何新版瀏覽器', 'GamePad': 'Chrome／Edge（建議）', 'WebBluetooth': 'Chrome／Edge（電腦、Android）', 'WebSerial': '電腦版 Chrome／Edge'}
@@ -487,12 +497,6 @@ def build_readme(count):
         if gid == 'lan':
             L += [''] + [f'- {x}' for x in LAN_NOTES]
         L.append('')
-    L += ['## 無人機積木飛控（Blockly）', '',
-          '拖拉積木寫程式，讓無人機在 3D 場地照著飛。檔案放在本專案的 `Blockly/` 資料夾，跟對戰遊戲在同一個專案裡。', '',
-          '### 開始玩', '',
-          f'- **線上**：開啟 {BASE}Blockly/index.html',
-          '- **離線**：下載整個資料夾，用瀏覽器開啟 `Blockly/index.html`。資料夾內附 `lib/three`（3D 引擎），沒有網路也能玩；'
-          '只拿單一 html 檔時會自動改從網路載入 3D 引擎', '']
     L += ['## 教練機模式', '', '「前鋒機挑戰」與「防守機挑戰」兩個遊戲（四種操控版本都有）可以開啟教練機模式：', ''] + [f'- {x}' for x in COACH_NOTES] + [
           '', '| 版本 | 教練用什麼操控 |', '|---|---|'] + [f'| {k} | {v} |' for k, v in COACH_DEVICES] + ['']
     L += ['## PS2 控制板範例程式（PS2 資料夾）', '',
@@ -555,7 +559,7 @@ def build_readme(count):
           'WebBluetooth/    藍牙控制板版',
           'WebSerial/       序列埠控制板版',
           '  └ lib/three/   每個版本資料夾各一份 three.js r128',
-          'Blockly/         無人機積木飛控（用瀏覽器開啟 Blockly/index.html）',
+          'Blockly/         無人機積木飛控（Blockly/index.html）與 FPV 穿越闖關（Blockly/fpv.html）',
           'PS2/             PS2 手把控制板範例程式（藍牙 ESP32；序列埠 ESP32、Arduino UNO）、接線對照表與 Claude 改寫遊戲提示詞',
           'android/         區網主機 Android App（手機開熱點當連線伺服器；建置與使用見 android/App使用說明.md）',
           '.github/         GitHub 自動建置 Android App（APK）的設定',
