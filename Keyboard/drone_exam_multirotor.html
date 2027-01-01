@@ -3727,40 +3727,71 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
     // ---------------- 風 ----------------
     const WIND = { none: { v: 0, label: '無風' }, light: { v: 2, label: '微風（約 2 m/s）' }, moderate: { v: 4, label: '中等風（約 4 m/s）' }, strong: { v: 7.5, label: '強風（平均 7.5 m/s，陣風 10 m/s）' } };
     EX.WIND = WIND;
-    const wind = { level: 'light', from: 1, ang: 0, speed: 0, gust: 0, gustT: 0, t: 0, vec: new THREE.Vector3() };
+    const wind = { level: 'light', from: 1, ang: 0, speed: 0, gust: 0, gustT: 0, gustAng: 0, t: 0, vec: new THREE.Vector3(),
+        lull: 1, lullT: 20, lullDur: 0, shift: 0, shiftTo: 0, shiftT: 20 };
+    // 各風況的細節：陣風偏角上限（度）、風停時剩下的比例
+    const WIND_FX = { none: { gustDeg: 0, lullMin: 1, cap: 0, shiftDeg: 0 }, light: { gustDeg: 30, lullMin: 0.3, cap: 5, shiftDeg: 25 }, moderate: { gustDeg: 45, lullMin: 0.12, cap: 8, shiftDeg: 35 }, strong: { gustDeg: 55, lullMin: 0.1, cap: 10, shiftDeg: 40 } };   // cap：瞬間風速上限（強風＝規範安全宣告的陣風 20 節）
     EX.wind = wind;
     EX.setWind = function (level) {
         wind.level = level;
         wind.from = Math.random() < 0.5 ? 1 : -1;              // 風從 +X（右方）或 -X（左方）吹來，大致沿跑道方向
         wind.ang = (Math.random() - 0.5) * 0.6;
-        wind.gust = 0; wind.gustT = 2 + Math.random() * 6;
+        wind.gust = 0; wind.gustT = 2 + Math.random() * 6; wind.gustAng = 0;
+        wind.lull = 1; wind.lullT = 15 + Math.random() * 25; wind.lullDur = 0;
+        wind.shift = wind.shiftTo = 0; wind.shiftT = 20 + Math.random() * 25;
     };
     EX.windFromText = () => wind.from > 0 ? '右方（東）' : '左方（西）';
+    // 擬自然風：平均風＋緩慢起伏＋陣風（方向會偏）＋偶爾風停；高度越高風越強（見 EX.windAt）
     function updateWind(dt) {
-        const base = WIND[wind.level].v;
+        const base = WIND[wind.level].v, fx = WIND_FX[wind.level] || WIND_FX.light;
         wind.t += dt;
+        // 陣風：每隔 4～12 秒一次，持續 1～3 秒，方向隨機偏離平均風向
         wind.gustT -= dt;
-        if (wind.gustT <= 0) {   // 陣風：每隔數秒一次，持續 1～3 秒
+        if (wind.gustT <= 0) {
             wind.gust = base > 0 ? (wind.level === 'strong' ? 2.5 : base * 0.45) * (0.6 + Math.random() * 0.8) : 0;
+            wind.gustAng = (Math.random() * 2 - 1) * fx.gustDeg * D2R;
             wind.gustT = 4 + Math.random() * 8;
             wind.gustDur = 1 + Math.random() * 2;
         }
         if (wind.gustDur > 0) wind.gustDur -= dt; else wind.gust *= Math.exp(-dt * 1.5);
-        const sp = base > 0 ? Math.max(0, base * (1 + 0.12 * Math.sin(wind.t * 0.7) + 0.08 * Math.sin(wind.t * 1.9 + 1)) + wind.gust) : 0;
-        wind.speed = sp;
-        const a = (wind.from > 0 ? Math.PI : 0) + wind.ang + 0.15 * Math.sin(wind.t * 0.23);   // 風「吹向」的方向
-        wind.vec.set(Math.cos(a) * sp, 0, Math.sin(a) * sp);
+        // 風停：每 15～40 秒可能一次，持續 2～6 秒；約 1.5 秒內減弱，結束時約 0.5 秒內突然恢復
+        wind.lullT -= dt;
+        if (wind.lullT <= 0 && base > 0) { wind.lullDur = 2 + Math.random() * 4; wind.lullT = wind.lullDur + 15 + Math.random() * 25; }
+        if (wind.lullDur > 0) {
+            wind.lullDur -= dt;
+            wind.lull += (fx.lullMin - wind.lull) * (1 - Math.exp(-dt * 2));
+            if (wind.lullDur > 0) wind.gust *= Math.exp(-dt * 3);   // 風停時陣風也停
+        } else wind.lull += (1 - wind.lull) * (1 - Math.exp(-dt * 6));
+        // 風向轉變：每 20～45 秒，平均風向在約 5 秒內轉到新角度（仍維持從左方或右方吹來）
+        wind.shiftT -= dt;
+        if (wind.shiftT <= 0) { wind.shiftTo = (Math.random() * 2 - 1) * fx.shiftDeg * D2R; wind.shiftT = 20 + Math.random() * 25; }
+        wind.shift += (wind.shiftTo - wind.shift) * (1 - Math.exp(-dt * 0.6));
+        // 平均風（風向緩慢擺動）＋陣風（帶偏角）
+        const meanSp = base > 0 ? Math.max(0, base * (1 + 0.12 * Math.sin(wind.t * 0.7) + 0.08 * Math.sin(wind.t * 1.9 + 1))) * wind.lull : 0;
+        const a = (wind.from > 0 ? Math.PI : 0) + wind.ang + wind.shift + 0.1 * Math.sin(wind.t * 0.23);   // 風「吹向」的方向
+        const ga = a + wind.gustAng, gs = wind.gust * wind.lull;
+        wind.vec.set(Math.cos(a) * meanSp + Math.cos(ga) * gs, 0, Math.sin(a) * meanSp + Math.sin(ga) * gs);
+        if (fx.cap && wind.vec.length() > fx.cap) wind.vec.setLength(fx.cap);
+        wind.speed = wind.vec.length();
+        const sp = wind.speed;
         if (windsock) {
             const sock = windsock.userData.sock;
             sock.rotation.y = -Math.atan2(wind.vec.z, wind.vec.x);
             sock.rotation.z = -Math.max(0, 1.2 - sp * 0.16) + 0.05 * Math.sin(wind.t * 6);
         }
     }
+    // 某高度（離地公尺）的風：貼地較弱（約 1 公尺內從 35% 增加到全風），2 公尺以上依指數律變強（20 公尺約 1.4 倍）
+    const _wv = new THREE.Vector3();
+    EX.windShear = function (h) {
+        if (h < 2) return Math.min(1, h / 1.5 + 0.35);
+        return Math.min(1.6, Math.pow(h / 2, 0.14));
+    };
+    EX.windAt = function (h) { return _wv.copy(wind.vec).multiplyScalar(EX.windShear(Math.max(0, h))); };
     EX.drag = function (d) {
         const C = EX.craft();
         const onGround = d.position.y <= 0.115 && (d.input.throttle || 0) < 0.3;
         const rel = d.velocity.clone();
-        if (!onGround) rel.sub(wind.vec.clone().multiplyScalar(Math.min(1, (d.position.y - 0.1) / 1.5 + 0.35)));   // 貼地時風較弱
+        if (!onGround) rel.sub(EX.windAt(d.position.y - 0.1));
         return rel.multiplyScalar(-(C.lin + C.quad * rel.length()));
     };
 
