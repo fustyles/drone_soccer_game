@@ -4732,23 +4732,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             drone.tailBeaconMat = tailBeaconMat;
             drone.tailBeaconLight = tailBeaconLight;
 
-            // 底部雷射測距定高光束 (置於球體底部)
-            const glowY = -DRONE_CAGE_RADIUS * 0.9;
-            const bottomLight = new THREE.SpotLight(0x00ffcc, 5.0, 4, Math.PI / 6, 0.4, 0.9);
-            bottomLight.position.set(0, glowY, 0);
-            bottomLight.castShadow = true;
-            const lightTarget = new THREE.Object3D();
-            lightTarget.position.set(0, -3, 0);
-            bottomLight.add(lightTarget);
-            bottomLight.target = lightTarget;
-            droneGroup.add(bottomLight);
 
-            const bottomGlowGeo = new THREE.SphereGeometry(0.015, 8, 8);
-            const bottomGlowMat = new THREE.MeshBasicMaterial({ color: 0x00ffcc });
-            const bottomGlow = new THREE.Mesh(bottomGlowGeo, bottomGlowMat);
-            bottomGlow.position.set(0, glowY, 0);
-            droneGroup.add(bottomGlow);
-            drone.glowRef = bottomGlow;
 
 
             droneGroup.position.copy(drone.position);
@@ -4764,7 +4748,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
                 droneObj.canopyRef.material.emissive.setHex(colorHex);
             }
             if (droneObj.glowRef) {
-                droneObj.glowRef.material.color.setHex(colorHex);
+                if (droneObj.glowRef) droneObj.glowRef.material.color.setHex(colorHex);
             }
             // 護籠依隊伍上色；尾燈：防守機用本隊顏色、前鋒機用對手顏色
             if (droneObj.cageMatRef) {
@@ -4850,13 +4834,6 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
                 aiState.tailBeaconLight = tailBeaconLight;
             }
 
-            const glowY = -DRONE_CAGE_RADIUS * 0.9;
-            const bottomGlowGeo = new THREE.SphereGeometry(0.015, 8, 8);
-            const bottomGlowMat = new THREE.MeshBasicMaterial({ color: 0x3b82f6 });
-            const bottomGlow = new THREE.Mesh(bottomGlowGeo, bottomGlowMat);
-            bottomGlow.position.set(0, glowY, 0);
-            group.add(bottomGlow);
-            aiState.glowRef = bottomGlow;
 
             group.position.copy(aiState.position);
             scene.add(group);
