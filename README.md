@@ -5,7 +5,7 @@
 
 在瀏覽器裡練習無人機足球的 3D 模擬遊戲：自由飛行、AI 對戰、多人同機對戰、FAI 正式賽制、競速關卡與區網連線對戰。支援鍵盤、平板／手機觸控、USB 或藍牙連線的遊戲手把，以及接 PS2 手把的藍牙／序列埠控制板。
 
-共 80 個遊戲網頁，每個都是獨立的單一 html 檔，不需要安裝。另附「無人機積木飛控（Blockly）」，用積木寫程式讓無人機完成任務（見下方說明）。
+共 80 個遊戲網頁，每個都是獨立的單一 html 檔，不需要安裝。另附「無人機積木飛控（Blockly）」與「FPV 穿越闖關」（見下方說明）。
 
 ## 開始玩
 
@@ -20,6 +20,12 @@
 
 - **線上**：開啟 https://fustyles.github.io/drone_soccer_game/Blockly/index.html
 - **離線**：下載整個資料夾，用瀏覽器開啟 `Blockly/index.html`。資料夾內附 `lib/three`（3D 引擎），沒有網路也能玩；只拿單一 html 檔時會自動改從網路載入 3D 引擎
+
+## FPV 穿越闖關
+
+獨立網頁：自己設計 FPV 穿越賽道，再用鍵盤、PS2 控制板或遊戲手把（USB 或藍牙）飛行計時。可從積木飛控模擬器上方的「🏁 FPV 闖關」按鈕開啟。
+
+- **線上**：開啟 https://fustyles.github.io/drone_soccer_game/Blockly/fpv.html
 
 ## 操控方式（資料夾）
 
@@ -288,7 +294,7 @@ GamePad/         遊戲手把版（另含「手把橋接」程式、UsbTreeView�
 WebBluetooth/    藍牙控制板版
 WebSerial/       序列埠控制板版
   └ lib/three/   每個版本資料夾各一份 three.js r128
-Blockly/         無人機積木飛控（用瀏覽器開啟 Blockly/index.html）
+Blockly/         無人機積木飛控（Blockly/index.html）與 FPV 穿越闖關（Blockly/fpv.html）
 PS2/             PS2 手把控制板範例程式（藍牙 ESP32；序列埠 ESP32、Arduino UNO）、接線對照表與 Claude 改寫遊戲提示詞
 android/         區網主機 Android App（手機開熱點當連線伺服器；建置與使用見 android/App使用說明.md）
 .github/         GitHub 自動建置 Android App（APK）的設定
