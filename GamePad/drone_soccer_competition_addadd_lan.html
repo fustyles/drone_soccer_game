@@ -2231,22 +2231,7 @@ function buildAttackerDrone(rig) {
     rig.tailBeaconMat = tailBeaconMat;
     rig.tailBeaconLight = tailBeaconLight;
 
-    const glowY = -DRONE_CAGE_RADIUS * 0.9;
-    const bottomLight = new THREE.SpotLight(0x00ffcc, 5.0, 4, Math.PI / 6, 0.4, 0.9);
-    bottomLight.position.set(0, glowY, 0);
-    bottomLight.castShadow = true;
-    const lightTarget = new THREE.Object3D();
-    lightTarget.position.set(0, -3, 0);
-    bottomLight.add(lightTarget);
-    bottomLight.target = lightTarget;
-    droneGroup.add(bottomLight);
 
-    const bottomGlowGeo = new THREE.SphereGeometry(0.015, 8, 8);
-    const bottomGlowMat = new THREE.MeshBasicMaterial({ color: 0x00ffcc });
-    const bottomGlow = new THREE.Mesh(bottomGlowGeo, bottomGlowMat);
-    bottomGlow.position.set(0, glowY, 0);
-    droneGroup.add(bottomGlow);
-    rig.glowRef = bottomGlow;
 
     droneGroup.position.copy(rig.position);
     scene.add(droneGroup);
@@ -2322,13 +2307,6 @@ function buildDefenderDrone(rig) {
         rig.tailBeaconLight = tailBeaconLight;
     }
 
-    const glowY = -DRONE_CAGE_RADIUS * 0.9;
-    const bottomGlowGeo = new THREE.SphereGeometry(0.015, 8, 8);
-    const bottomGlowMat = new THREE.MeshBasicMaterial({ color: 0x3b82f6 });
-    const bottomGlow = new THREE.Mesh(bottomGlowGeo, bottomGlowMat);
-    bottomGlow.position.set(0, glowY, 0);
-    group.add(bottomGlow);
-    rig.glowRef = bottomGlow;
 
     group.position.copy(rig.position);
     scene.add(group);
