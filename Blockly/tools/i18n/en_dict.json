@@ -2616,5 +2616,14 @@
  "42. 群飛燈光秀：夜晚場景，7 台無人機換色、閃爍、呼吸、跑馬燈與彩虹波浪": "42. Swarm light show: 7 drones at night change color, blink, breathe, chase and ripple a rainbow wave",
  "燈光秀結束！": "Light show over!",
  "💡 %1 尾燈亮度 %2 %%": "💡 %1 tail light brightness %2 %%",
- "燈光秀：只改尾燈亮度（0～100%），顏色不變；0＝熄滅。光暈、機臂燈與護籠（跟著變色時）一起變亮變暗。可以放變數、用迴圈做漸亮漸暗": "Light show: change only the tail light brightness (0–100%) and keep its color; 0 turns it off. The glow, arm lights and cage (when it follows the light) brighten and dim with it. Use variables and loops to fade in and out"
+ "燈光秀：只改尾燈亮度（0～100%），顏色不變；0＝熄滅。光暈、機臂燈與護籠（跟著變色時）一起變亮變暗。可以放變數、用迴圈做漸亮漸暗": "Light show: change only the tail light brightness (0–100%) and keep its color; 0 turns it off. The glow, arm lights and cage (when it follows the light) brighten and dim with it. Use variables and loops to fade in and out",
+ "✨ Gemini 視覺分析 %1 的 %2 %3 %4 提示 %5": "✨ Gemini vision %1 %2 %3 %4 prompt %5",
+ "🎯 放置目標區 名稱 %1 %2 位置 X %3 Y %4 %5 邊長 %6 公尺 顏色 %7": "🎯 Place drop zone name %1 %2 position X %3 Y %4 %5 side %6 m color %7",
+ "主畫面視角只能是：跟隨、全場、自由、FPV": "Main view must be one of: Chase, Overview, Free, FPV",
+ "🎥 主畫面視角 %1": "🎥 Main view %1",
+ "切換主畫面的視角（和畫面上「視角」按鈕相同）。放在程式最前面，就能設定按下執行時的起始視角；例如場地上有多個物件要看全貌時用「全場」。執行中也可以再切換。": "Switches the main view (same as the on-screen View button). Put it at the top of the program to set the starting view when Run is pressed — e.g. use Overview to see the whole scene when there are several objects. It can also be switched while running.",
+ "🥅 場地網框：顯示": "🥅 Arena cage: shown",
+ "🥅 場地網框：隱藏（畫面暫時不顯示，碰撞邊界仍然存在）": "🥅 Arena cage: hidden (not drawn for now; the boundary and collisions still apply)",
+ "🥅 場地網框 %1": "🥅 Arena cage %1",
+ "暫時隱藏或顯示場地的充氣柱框架與防護網，例如燈光秀時不讓框遮住燈光。只影響畫面，場地邊界與碰撞不變；按「重設」或重新執行時自動恢復顯示。": "Temporarily hides or shows the arena's inflatable frame and safety net, e.g. so the frame does not block a light show. Only the picture changes; the field boundary and collisions stay the same. It comes back automatically on Reset or the next Run."
 }

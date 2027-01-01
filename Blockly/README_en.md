@@ -470,9 +470,15 @@ Programs can also call `SceneManager.setOutdoor(id)` and `SceneManager.setIndoor
   - `💡 (target) lights back to normal`
   - The color block (9 colors) and `color red R green G blue B` (0–255 each; use variables for gradients); a color can also be written as `#ff8800`
   - `🌙 scene lighting night / dusk / day`: dims the ambient light and exposure (the glow is not affected) and is reapplied after a scene change
+  - `🥅 arena cage hide / show`: temporarily hides the inflatable frame and safety net so they don't block the lights (picture only; the boundary and collisions are unchanged)
 - Targets: this drone (the one this script controls), all, all followers, leader, follower 1–6 (followers must be placed first).
-- Each run or reset restores the original light colors and returns the scene to day.
-- Example 42: swarm light show (night, V formation, color changes, blinking, breathing wave, chaser, rainbow wave, RGB gradient).
+- Each run or reset restores the original light colors, returns the scene to day and shows the arena cage again.
+- Example 42: swarm light show (night, cage hidden, Overview view, V formation, color changes, blinking, breathing wave, chaser, rainbow wave, RGB gradient).
+
+## Starting view
+
+- `🎥 main view Chase / Overview / Free / FPV` (bottom of the "Takeoff & attitude" category): the same as the on-screen View button or the C key. Put it at the start of the program to switch to that view when Run is pressed; use Overview to see everything when there are many objects, a moving person, a formation flight or a light show. It can also be switched while running.
+- Example 22 (AI SSD person tracking) and Example 42 (light show) now start in Overview.
 
 ## Camera switching (leader / followers)
 

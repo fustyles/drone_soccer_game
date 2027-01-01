@@ -3584,6 +3584,12 @@ function buildInflatableCage() {
     });
     tubes.forEach(o => { o.userData.perfMerge = 'tube'; });   // 效能：依顏色合併
     scene.add(cageGroup);
+    ARENA_CAGE = cageGroup;
+}
+// 場地網框（充氣柱＋防護網）可暫時隱藏，例如燈光秀時不被框擋住；重設或重新執行時恢復顯示
+let ARENA_CAGE = null;
+function setArenaCage(show) {
+    if (ARENA_CAGE) ARENA_CAGE.visible = !!show;
 }
 
 // ============================================================
@@ -4670,6 +4676,12 @@ const api = {
     },
 
     // ---------- 起飛位置 ----------
+    setView(mode) {
+        if (Prog.abort) throw new StopSignal();
+        const m = { follow: 0, field: 1, free: 2, fpv: 3 }[mode];
+        if (m === undefined) throw new UserError(L('主畫面視角只能是：跟隨、全場、自由、FPV'));
+        if (m !== cameraMode) setCameraMode(m);
+    },
     setStart(x, y, h) {
         if (Prog.abort) throw new StopSignal();
         if (!isMasterCtx()) throw new UserError(L('副機的位置請用「放置副機」積木設定（「設定起飛位置」只用在主機）'));
@@ -5171,6 +5183,12 @@ const api = {
     lightReset(t) {
         if (Prog.abort) throw new StopSignal();
         LIGHTS.targets(t).forEach(u => LIGHTS.restore(u));
+    },
+    arenaCage(mode) {
+        if (Prog.abort) throw new StopSignal();
+        const show = mode !== 'hide';
+        setArenaCage(show);
+        log(show ? L('🥅 場地網框：顯示') : L('🥅 場地網框：隱藏（畫面暫時不顯示，碰撞邊界仍然存在）'), 'dim');
     },
     sceneLight(mode) {
         if (Prog.abort) throw new StopSignal();
@@ -5885,7 +5903,7 @@ function defineBlocks() {
         { type: 'event_voice', message0: L('🎤 當聽到 %1 時 %2'), args0: [{ type: 'field_input', name: 'TEXT', text: L('起飛') }, { type: 'field_dropdown', name: 'UNIT', options: [[L('控制主機'), 'main']].concat(Array.from({ length: 6 }, (_, i) => [L('控制副機') + (i + 1), 's' + (i + 1)])) }], nextStatement: null, colour: C_VOICE, extensions: ['hat_cap'], tooltip: L('執行程式期間持續聆聽，聽到的話包含這些字就執行下面的積木（上一次還沒跑完就略過）。主程式跑完後仍繼續聆聽，直到按「停止」。需要麥克風權限與網路（Chrome、Edge）') },
         { type: 'gemini_setup', message0: L('✨ Gemini 設定 %1 金鑰 %2 模型 %3 %4 最大輸出字數 %5 溫度 %6 %7 助手行為 %8'), args0: [{ type: 'input_dummy' }, { type: 'input_value', name: 'KEY', check: 'String', align: 'RIGHT' }, { type: 'field_dropdown', name: 'MODEL', options: GEMINI_MODELS.map(m => [m, m]) }, { type: 'input_dummy', align: 'RIGHT' }, { type: 'input_value', name: 'TOKENS', check: 'Number', align: 'RIGHT' }, { type: 'field_dropdown', name: 'TEMP', options: ['2.0', '1.8', '1.6', '1.4', '1.2', '1.0', '0.8', '0.6', '0.4', '0.2', '0'].map(v => [v, v]) }, { type: 'input_dummy', align: 'RIGHT' }, { type: 'input_value', name: 'ROLE', check: 'String', align: 'RIGHT' }], inputsInline: false, previousStatement: null, nextStatement: null, colour: C_GEM, tooltip: L('設定 Gemini：API 金鑰（到 Google AI Studio 免費申請）、模型、回覆最多幾個字、溫度（越高越有創意）與助手行為（例如「你是無人機教練，請用一句話回答」）。設定後會清除對話紀錄。⚠ 金鑰不要分享給別人：存檔分享時預設會移除金鑰') },
         { type: 'gemini_chat', message0: L('✨ 問 Gemini %1'), args0: [{ type: 'input_value', name: 'TEXT' }], previousStatement: null, nextStatement: null, colour: C_GEM, tooltip: L('把文字傳給 Gemini，等回覆後才往下（需要網路，通常 1～5 秒），回覆放在「Gemini 回應」。會記住先前的對話內容') },
-        { type: 'gemini_vision', message0: L('✨ Gemini 視覺分析 %1 的 %2 %3 %4'), args0: [{ type: 'field_dropdown', name: 'UNIT', options: CAM_UNIT_OPTS }, { type: 'field_dropdown', name: 'CAM', options: [[L('前鏡頭'), 'front'], [L('下鏡頭'), 'down']] }, { type: 'field_dropdown', name: 'SRC', options: [[L('即時畫面'), 'live'], [L('暫存畫面（上次分析的截圖）'), 'cached']] }, { type: 'input_value', name: 'TEXT' }], previousStatement: null, nextStatement: null, colour: C_GEM, tooltip: L('把鏡頭畫面（640×480）連同提示文字傳給 Gemini 分析，等回覆後才往下，回覆放在「Gemini 回應」。「即時畫面」現在拍一張新的；「暫存畫面」沿用上一次視覺分析的截圖（不管選哪台、哪個鏡頭），適合對同一張畫面追問。例如「畫面中有幾個人？只回答數字」') },
+        { type: 'gemini_vision', message0: L('✨ Gemini 視覺分析 %1 的 %2 %3 %4 提示 %5'), inputsInline: true, args0: [{ type: 'field_dropdown', name: 'UNIT', options: CAM_UNIT_OPTS }, { type: 'field_dropdown', name: 'CAM', options: [[L('前鏡頭'), 'front'], [L('下鏡頭'), 'down']] }, { type: 'field_dropdown', name: 'SRC', options: [[L('即時畫面'), 'live'], [L('暫存畫面（上次分析的截圖）'), 'cached']] }, { type: 'input_end_row' }, { type: 'input_value', name: 'TEXT' }], previousStatement: null, nextStatement: null, colour: C_GEM, tooltip: L('把鏡頭畫面（640×480）連同提示文字傳給 Gemini 分析，等回覆後才往下，回覆放在「Gemini 回應」。「即時畫面」現在拍一張新的；「暫存畫面」沿用上一次視覺分析的截圖（不管選哪台、哪個鏡頭），適合對同一張畫面追問。例如「畫面中有幾個人？只回答數字」') },
         { type: 'gemini_reply', message0: L('Gemini 回應'), output: 'String', colour: C_GEM, tooltip: L('最近一次 Gemini 的回覆；出錯時以「（錯誤）」開頭') },
         { type: 'gemini_clear', message0: L('✨ 清除 Gemini 對話紀錄'), previousStatement: null, nextStatement: null, colour: C_GEM, tooltip: L('忘記先前的對話（助手行為也會清除，需要時再用「Gemini 設定」）') },
         { type: 'trace_show', message0: L('〰 3D 軌跡線 %1'), args0: [{ type: 'field_dropdown', name: 'MODE', options: [[L('顯示'), 'on'], [L('隱藏'), 'off']] }], previousStatement: null, nextStatement: null, colour: '#64748b', tooltip: L('在 3D 球場中顯示或隱藏飛行軌跡線（預設隱藏）。只影響畫面，軌跡紀錄、分析與匯出 CSV 照常進行；和「〰 軌跡」面板的「顯示軌跡」勾選是同一個設定') },
@@ -5906,10 +5924,12 @@ function defineBlocks() {
         { type: 'light_reset', message0: L('💡 %1 燈光恢復原狀'), args0: [{ type: 'field_dropdown', name: 'T', options: [[L('這台無人機'), 'self'], [L('全部'), 'all'], [L('全部副機'), 'slaves'], [L('主機'), 'main']].concat(Array.from({ length: 6 }, (_, i) => [L('副機') + (i + 1), 's' + (i + 1)])) }], previousStatement: null, nextStatement: null, colour: C_FLEET, tooltip: L('關掉燈光秀：尾燈、機臂燈與護籠回到原本的顏色，光暈消失') },
         { type: 'light_color', message0: '%1', args0: [{ type: 'field_dropdown', name: 'C', options: [[L('🔴 紅'), '#ff2020'], [L('🟠 橘'), '#ff8a00'], [L('🟡 黃'), '#ffe000'], [L('🟢 綠'), '#20ff40'], [L('🩵 青'), '#00e5ff'], [L('🔵 藍'), '#2060ff'], [L('🟣 紫'), '#b030ff'], [L('🩷 粉紅'), '#ff40b0'], [L('⚪ 白'), '#ffffff']] }], output: 'String', colour: C_FLEET, tooltip: L('燈光顏色（傳回 #rrggbb 格式的文字）') },
         { type: 'light_rgb', message0: L('顏色 紅 %1 綠 %2 藍 %3'), args0: [{ type: 'input_value', name: 'R', check: 'Number' }, { type: 'input_value', name: 'G', check: 'Number' }, { type: 'input_value', name: 'B', check: 'Number' }], inputsInline: true, output: 'String', colour: C_FLEET, tooltip: L('用紅、綠、藍三個數字（各 0～255）調出顏色，例如 紅 255 綠 128 藍 0＝橘色。可以放變數，用迴圈做漸層') },
+        { type: 'arena_cage', message0: L('🥅 場地網框 %1'), args0: [{ type: 'field_dropdown', name: 'MODE', options: [[L('隱藏'), 'hide'], [L('顯示'), 'show']] }], previousStatement: null, nextStatement: null, colour: C_FLEET, tooltip: L('暫時隱藏或顯示場地的充氣柱框架與防護網，例如燈光秀時不讓框遮住燈光。只影響畫面，場地邊界與碰撞不變；按「重設」或重新執行時自動恢復顯示。') },
         { type: 'scene_light', message0: L('🌙 場景亮度 %1'), args0: [{ type: 'field_dropdown', name: 'MODE', options: [[L('夜晚'), 'night'], [L('黃昏'), 'dusk'], [L('白天'), 'day']] }], previousStatement: null, nextStatement: null, colour: C_FLEET, tooltip: L('把場景調暗，燈光秀更明顯：夜晚、黃昏或白天（場景原本的亮度）。每次執行程式前會回到白天') },
         { type: 'fleet_hit', message0: L('碰撞到其他無人機？'), output: 'Boolean', colour: C_FLEET, tooltip: L('這個腳本控制的無人機，有沒有和其他無人機相撞（「清除碰撞紀錄」會重設）') },
         { type: 'program_start', message0: L('▶ 按下「執行程式」時 %1'), args0: [{ type: 'field_dropdown', name: 'UNIT', options: [[L('控制主機'), 'main']].concat(Array.from({ length: 6 }, (_, i) => [L('控制副機') + (i + 1), 's' + (i + 1)])) }], nextStatement: null, colour: '#e11d74', extensions: ['hat_cap'], tooltip: L('程式從這裡開始往下執行。可以放好幾個，每個都是一個獨立的腳本，按下執行後同時開始（例如一個讓人物移動、一個讓無人機追蹤）。變數各腳本共用；兩個腳本都下飛行指令時，以後下的為準') },
         // 起降
+        { type: 'view_mode', message0: L('🎥 主畫面視角 %1'), args0: [{ type: 'field_dropdown', name: 'MODE', options: [[L('跟隨'), 'follow'], [L('全場'), 'field'], [L('自由'), 'free'], ['FPV', 'fpv']] }], previousStatement: null, nextStatement: null, colour: C_FLY, tooltip: L('切換主畫面的視角（和畫面上「視角」按鈕相同）。放在程式最前面，就能設定按下執行時的起始視角；例如場地上有多個物件要看全貌時用「全場」。執行中也可以再切換。') },
         { type: 'set_start', message0: L('設定起飛位置 X %1 Y %2 機頭航向 %3 度'), args0: [{ type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'H', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_FLY, tooltip: L('放在程式最前面：按下執行時無人機會放到這個位置的地面上。沒有這個積木時，預設從場地中央 (0, 0)、機頭朝北開始。這裡也是「回到起飛位置」的目的地。場地 X：-1.5（西）～1.5（東），Y：-3（南）～3（北）') },
         { type: 'go_home', message0: L('回到起飛位置 速度 %1 m/s 然後 %2'), args0: [{ type: 'input_value', name: 'SPEED', check: 'Number' }, { type: 'field_dropdown', name: 'MODE', options: [[L('降落'), 'land'], [L('懸停'), 'hover']] }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_FLY, tooltip: L('直線飛回起飛位置上空（預判慣性煞停），轉回起飛時的機頭方向，再降落或懸停') },
         { type: 'drone_takeoff', message0: L('起飛 到 %1 公尺'), args0: [{ type: 'input_value', name: 'H', check: 'Number' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C_FLY, tooltip: L('自動起飛並以氣壓定高停在指定高度（0.3～2.6 m）') },
@@ -6187,8 +6207,8 @@ function defineCargoBlocks() {
                 { type: 'input_value', name: 'SIZE', check: 'Number' }, { type: 'input_value', name: 'MASS', check: 'Number' }, { type: 'field_dropdown', name: 'COLOR', options: COLORS }, { type: 'input_end_row' },
                 { type: 'input_value', name: 'TARGET' }, { type: 'field_dropdown', name: 'FRAGILE', options: [[L('一般貨物'), 'no'], [L('易碎貨物'), 'yes']] }],
             inputsInline: true, tooltip: L('放置一個方形貨物（紙箱），頂面中央有鐵片讓磁力吸盤吸住。邊長 3～40 公分、重量 1～5000 公克。位置是底面中心；離地高度大於 0 而下面沒有東西時，貨物會掉到地上（可以放在立方體平台上）。目標區空白＝送到任何一個目標區都算；填名稱＝一定要送到那個目標區。易碎貨物從太高的地方掉下來會摔壞。名稱和圖片物件共用，也能用「物件資訊」「移除物件」等積木') }, S),
-        Object.assign({ type: 'cargo_zone', message0: L('🎯 放置目標區 名稱 %1 位置 X %2 Y %3 邊長 %4 公尺 顏色 %5'),
-            args0: [{ type: 'input_value', name: 'NAME' }, { type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_value', name: 'SIZE', check: 'Number' }, { type: 'field_dropdown', name: 'COLOR', options: ZCOLORS }],
+        Object.assign({ type: 'cargo_zone', message0: L('🎯 放置目標區 名稱 %1 %2 位置 X %3 Y %4 %5 邊長 %6 公尺 顏色 %7'),
+            args0: [{ type: 'input_value', name: 'NAME' }, { type: 'input_end_row' }, { type: 'input_value', name: 'X', check: 'Number' }, { type: 'input_value', name: 'Y', check: 'Number' }, { type: 'input_end_row' }, { type: 'input_value', name: 'SIZE', check: 'Number' }, { type: 'field_dropdown', name: 'COLOR', options: ZCOLORS }],
             inputsInline: true, tooltip: L('在地上畫一個方形目標區（不會碰撞）。貨物停下來時中心落在目標區裡、沒有摔壞、而且目標區符合貨物指定的名稱，就算「送達」') }, S),
         Object.assign({ type: 'cargo_magnet', message0: L('🧲 磁力吸盤 %1'), args0: [{ type: 'field_dropdown', name: 'ON', options: [[L('開啟'), 'on'], [L('關閉（釋放貨物）'), 'off']] }],
             tooltip: L('開啟：吸盤貼近貨物頂面（3 公分內）、對準中心（依貨物大小 2～5 公分內）、速度小於 0.3 m/s、貨物不超過吸力上限時，就會吸住。關閉：吸著的貨物從目前位置落下（會保留當時的速度，記得先停穩）') }, S),
@@ -6302,6 +6322,7 @@ function defineGenerators() {
     F.light_reset = b => `api.lightReset('${b.getFieldValue('T')}');\n`;
     F.light_color = b => [q(b.getFieldValue('C')), O.ATOMIC];
     F.light_rgb = b => [`api.rgb(${v(b, 'R', 0)}, ${v(b, 'G', 0)}, ${v(b, 'B', 0)})`, O.FUNCTION_CALL];
+    F.arena_cage = b => `api.arenaCage('${b.getFieldValue('MODE')}');\n`;
     F.scene_light = b => `api.sceneLight('${b.getFieldValue('MODE')}');\n`;
     F.cam_view_is = b => [`api.camViewIs(${JSON.stringify(b.getFieldValue('UNIT'))})`, O.FUNCTION_CALL];
     F.event_takeoff = () => '';
@@ -6332,6 +6353,7 @@ function defineGenerators() {
     F.manual_is = () => ['api.manualActive()', O.FUNCTION_CALL];
     F.flight_state_is = b => [`api.flightStateIs('${b.getFieldValue('S')}')`, O.FUNCTION_CALL];
     F.flight_info = b => [`api.flightInfo('${b.getFieldValue('K')}')`, O.FUNCTION_CALL];
+    F.view_mode = b => `api.setView('${b.getFieldValue('MODE')}');\n`;
     F.set_start = b => `api.setStart(${v(b, 'X', 0)}, ${v(b, 'Y', 0)}, ${v(b, 'H', 0)});\n`;
     F.go_home = b => `await api.goHome(${v(b, 'SPEED', 0.6)}, ${q(b.getFieldValue('MODE'))});\n`;
     F.drone_takeoff = b => `await api.takeoff(${v(b, 'H', 1.5)});\n`;
@@ -6502,7 +6524,8 @@ const TOOLBOX = {
             { kind: 'block', type: 'flight_state_is', fields: { S: 'crashed' } },
             { kind: 'block', type: 'flight_info', fields: { K: 'TIME' } },
             { kind: 'block', type: 'manual_ctrl', fields: { MODE: 'open' } },
-            { kind: 'block', type: 'manual_is' }
+            { kind: 'block', type: 'manual_is' },
+            { kind: 'block', type: 'view_mode', fields: { MODE: 'field' } }
         ] },
         { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_MOVE}', categorystyle: 'drone_move_category', contents: [
             { kind: 'block', type: 'move_dir_dist', inputs: { DIST: NUM(1), SPEED: NUM(0.6) } },
@@ -6715,7 +6738,8 @@ const TOOLBOX = {
             { kind: 'block', type: 'light_style', fields: { T: 'all', SIZE: 'L', CAGE: 'on' } },
             { kind: 'block', type: 'light_reset', fields: { T: 'all' } },
             { kind: 'block', type: 'light_color', fields: { C: '#ff2020' } },
-            { kind: 'block', type: 'light_rgb', inputs: { R: NUM(255), G: NUM(128), B: NUM(0) } }
+            { kind: 'block', type: 'light_rgb', inputs: { R: NUM(255), G: NUM(128), B: NUM(0) } },
+            { kind: 'block', type: 'arena_cage', fields: { MODE: 'hide' } }
         ] },
         { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_KEY}', categorystyle: 'drone_key_category', contents: [
             { kind: 'block', type: 'event_key', fields: { KEY: 'space', MODE: 'down', UNIT: 'main' } },
@@ -7336,7 +7360,13 @@ const EXAMPLES = {
             }
             return o;
         };
-        return conv(franTrackContinuous());
+        const p = conv(franTrackContinuous());
+        // 範例 22 的人物會換位置，起始改用「全場」視角才看得到全貌
+        const first = p.blocks.blocks[0];
+        const vm = B('view_mode', { MODE: 'field' });
+        if (first.next) vm.next = first.next;
+        first.next = { block: vm };
+        return p;
     } },
     yoloApproach: { name: L('23. YOLO：對準人物並前進，直到人物框高度達畫面 2/3'), outdoor: 'beach', indoor: 'basic', prog: () => {
         // 範例 10 的延伸：無人機先拉遠（從南端起飛），對準人物後，依人物框的高度判斷距離，
@@ -7992,6 +8022,8 @@ const EXAMPLES = {
         const main = top('main', [
             B('set_start', {}, { X: 0, Y: 1.0, H: 0 }),
             B('scene_light', { MODE: 'night' }),
+            B('arena_cage', { MODE: 'hide' }),
+            B('view_mode', { MODE: 'field' }),
             ...POS.map(([u, x, y], i) => B('fleet_place', { UNIT: u, COLOR: COLORS[i] }, { X: x, Y: y, HDG: 0 })),
             B('light_style', { T: 'all', SIZE: 'L', CAGE: 'on' }),
             SET('#ffffff', 40),
@@ -8748,7 +8780,7 @@ async function runProgram() {
     try {
         const AsyncFunction = Object.getPrototypeOf(async function () { }).constructor;
         Units.clear();   // 副機由程式放置：每次執行前清空
-        LIGHTS.resetAll(); if (SKY_STATE.mode !== 'day') skyApply('day');   // 燈光秀：恢復原本燈色、場景回到白天
+        LIGHTS.resetAll(); setArenaCage(true); if (SKY_STATE.mode !== 'day') skyApply('day');   // 燈光秀：恢復原本燈色、場景回到白天
         const built = await new AsyncFunction('api', code)(api);
         const scripts = built.scripts.map(s => s.fn);
         const scriptUnits = built.scripts.map(s => s.unit);
@@ -8955,9 +8987,14 @@ function log(msg, kind, opts) {
 // 9. 攝影機、鏡頭輔助畫面、HUD
 // ============================================================
 function cycleCameraMode() {
+    if (SceneEditor.active) return;
+    setCameraMode((cameraMode + 1) % CAMERA_MODES.length);
+}
+// 直接指定主畫面視角（0 跟隨、1 全場、2 自由、3 FPV）；積木「主畫面視角」也用這個
+function setCameraMode(m) {
     userView = false;
     if (SceneEditor.active) return;
-    cameraMode = (cameraMode + 1) % CAMERA_MODES.length;
+    cameraMode = ((m | 0) % CAMERA_MODES.length + CAMERA_MODES.length) % CAMERA_MODES.length;
     orbitControls.enabled = cameraMode === 2;
     if (cameraMode === 2) enterFreeCam();
     document.getElementById('camText').innerText = CAMERA_MODES[cameraMode];
@@ -10512,7 +10549,7 @@ function placeDrone(fx, fy, hdg) {
 function resetGame() {
     stopProgram();
     Units.clear();
-    LIGHTS.resetAll(); if (SKY_STATE.mode !== 'day') skyApply('day');
+    LIGHTS.resetAll(); setArenaCage(true); if (SKY_STATE.mode !== 'day') skyApply('day');
     placeDrone(HOME_DEFAULT.x, HOME_DEFAULT.y, HOME_DEFAULT.h);
     showSystemNotification(L('已重置：無人機停在場地中央，機頭朝北'));
     log(L('↺ 重置無人機'), 'dim');
