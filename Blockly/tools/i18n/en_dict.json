@@ -2627,5 +2627,9 @@
  "🥅 場地網框 %1": "🥅 Arena cage %1",
  "暫時隱藏或顯示場地的充氣柱框架與防護網，例如燈光秀時不讓框遮住燈光。只影響畫面，場地邊界與碰撞不變；按「重設」或重新執行時自動恢復顯示。": "Temporarily hides or shows the arena's inflatable frame and safety net, e.g. so the frame does not block a light show. Only the picture changes; the field boundary and collisions stay the same. It comes back automatically on Reset or the next Run.",
  "主畫面視角：全場（執行中也能用滑鼠拖曳旋轉、滾輪縮放、右鍵平移；雙擊畫面回到預設位置）": "Main view: Overview (drag to rotate, scroll to zoom, right-drag to pan — even while running; double-click the view to reset)",
- "主畫面視角：回到預設位置": "Main view: back to the default position"
+ "主畫面視角：回到預設位置": "Main view: back to the default position",
+ "🔢 副機編號：顯示": "🔢 Follower numbers: shown",
+ "🔢 副機編號：隱藏": "🔢 Follower numbers: hidden",
+ "🔢 副機編號 %1": "🔢 Follower numbers %1",
+ "暫時隱藏或顯示副機頭上的編號標籤，例如燈光秀時讓畫面只有燈光。群控面板與程式照常使用編號；按「重設」或重新執行時自動恢復顯示。": "Temporarily hides or shows the number labels above the Followers, e.g. so a light show shows only the lights. The fleet panel and programs still use the numbers. They come back automatically on Reset or the next Run."
 }

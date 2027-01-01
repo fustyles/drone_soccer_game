@@ -471,9 +471,10 @@ Programs can also call `SceneManager.setOutdoor(id)` and `SceneManager.setIndoor
   - The color block (9 colors) and `color red R green G blue B` (0–255 each; use variables for gradients); a color can also be written as `#ff8800`
   - `🌙 scene lighting night / dusk / day`: dims the ambient light and exposure (the glow is not affected) and is reapplied after a scene change
   - `🥅 arena cage hide / show`: temporarily hides the inflatable frame and safety net so they don't block the lights (picture only; the boundary and collisions are unchanged)
+  - `🔢 follower numbers hide / show`: temporarily hides the number labels above the followers so only the lights show (the fleet panel and programs still use the numbers)
 - Targets: this drone (the one this script controls), all, all followers, leader, follower 1–6 (followers must be placed first).
-- Each run or reset restores the original light colors, returns the scene to day and shows the arena cage again.
-- Example 42: swarm light show (night, cage hidden, Overview view, V formation, color changes, blinking, breathing wave, chaser, rainbow wave, RGB gradient).
+- Each run or reset restores the original light colors, returns the scene to day and shows the arena cage and follower numbers again.
+- Example 42: swarm light show (night, cage and follower numbers hidden, Overview view, V formation, color changes, blinking, breathing wave, chaser, rainbow wave, RGB gradient).
 
 ## Starting view
 

@@ -3593,6 +3593,9 @@ function buildInflatableCage() {
 }
 // 場地網框（充氣柱＋防護網）可暫時隱藏，例如燈光秀時不被框擋住；重設或重新執行時恢復顯示
 let ARENA_CAGE = null;
+// 副機頭上的編號標籤可暫時隱藏（燈光秀時比較好看）；重設或重新執行時恢復顯示
+let BADGES_HIDDEN = false;
+function setFleetBadges(show) { BADGES_HIDDEN = !show; }
 function setArenaCage(show) {
     if (ARENA_CAGE) ARENA_CAGE.visible = !!show;
 }
@@ -4137,7 +4140,7 @@ const Units = {
             d.mesh.rotation.set(d.currentPitch, d.rotation.y, d.currentRoll, 'YXZ');
             const spin = d.input.throttle > 0.02 ? 8 + d.input.throttle * 90 : 0;
             d.rotors.forEach((r, idx) => { r.rotation.y += ((idx === 0 || idx === 3) ? 1 : -1) * spin * delta; });
-            if (u.badge) { u.badge.position.set(d.position.x, d.position.y + 0.2, d.position.z); u.badge.material.opacity = u.out ? 0.45 : 1; }
+            if (u.badge) { u.badge.position.set(d.position.x, d.position.y + 0.2, d.position.z); u.badge.material.opacity = BADGES_HIDDEN ? 0 : (u.out ? 0.45 : 1); }
         }
     },
     // 程式停止：每台副機原地懸停（在地面的不動）
@@ -5189,6 +5192,12 @@ const api = {
         if (Prog.abort) throw new StopSignal();
         LIGHTS.targets(t).forEach(u => LIGHTS.restore(u));
     },
+    fleetBadges(mode) {
+        if (Prog.abort) throw new StopSignal();
+        const show = mode !== 'hide';
+        setFleetBadges(show);
+        log(show ? L('🔢 副機編號：顯示') : L('🔢 副機編號：隱藏'), 'dim');
+    },
     arenaCage(mode) {
         if (Prog.abort) throw new StopSignal();
         const show = mode !== 'hide';
@@ -5929,6 +5938,7 @@ function defineBlocks() {
         { type: 'light_reset', message0: L('💡 %1 燈光恢復原狀'), args0: [{ type: 'field_dropdown', name: 'T', options: [[L('這台無人機'), 'self'], [L('全部'), 'all'], [L('全部副機'), 'slaves'], [L('主機'), 'main']].concat(Array.from({ length: 6 }, (_, i) => [L('副機') + (i + 1), 's' + (i + 1)])) }], previousStatement: null, nextStatement: null, colour: C_FLEET, tooltip: L('關掉燈光秀：尾燈、機臂燈與護籠回到原本的顏色，光暈消失') },
         { type: 'light_color', message0: '%1', args0: [{ type: 'field_dropdown', name: 'C', options: [[L('🔴 紅'), '#ff2020'], [L('🟠 橘'), '#ff8a00'], [L('🟡 黃'), '#ffe000'], [L('🟢 綠'), '#20ff40'], [L('🩵 青'), '#00e5ff'], [L('🔵 藍'), '#2060ff'], [L('🟣 紫'), '#b030ff'], [L('🩷 粉紅'), '#ff40b0'], [L('⚪ 白'), '#ffffff']] }], output: 'String', colour: C_FLEET, tooltip: L('燈光顏色（傳回 #rrggbb 格式的文字）') },
         { type: 'light_rgb', message0: L('顏色 紅 %1 綠 %2 藍 %3'), args0: [{ type: 'input_value', name: 'R', check: 'Number' }, { type: 'input_value', name: 'G', check: 'Number' }, { type: 'input_value', name: 'B', check: 'Number' }], inputsInline: true, output: 'String', colour: C_FLEET, tooltip: L('用紅、綠、藍三個數字（各 0～255）調出顏色，例如 紅 255 綠 128 藍 0＝橘色。可以放變數，用迴圈做漸層') },
+        { type: 'fleet_badges', message0: L('🔢 副機編號 %1'), args0: [{ type: 'field_dropdown', name: 'MODE', options: [[L('隱藏'), 'hide'], [L('顯示'), 'show']] }], previousStatement: null, nextStatement: null, colour: C_FLEET, tooltip: L('暫時隱藏或顯示副機頭上的編號標籤，例如燈光秀時讓畫面只有燈光。群控面板與程式照常使用編號；按「重設」或重新執行時自動恢復顯示。') },
         { type: 'arena_cage', message0: L('🥅 場地網框 %1'), args0: [{ type: 'field_dropdown', name: 'MODE', options: [[L('隱藏'), 'hide'], [L('顯示'), 'show']] }], previousStatement: null, nextStatement: null, colour: C_FLEET, tooltip: L('暫時隱藏或顯示場地的充氣柱框架與防護網，例如燈光秀時不讓框遮住燈光。只影響畫面，場地邊界與碰撞不變；按「重設」或重新執行時自動恢復顯示。') },
         { type: 'scene_light', message0: L('🌙 場景亮度 %1'), args0: [{ type: 'field_dropdown', name: 'MODE', options: [[L('夜晚'), 'night'], [L('黃昏'), 'dusk'], [L('白天'), 'day']] }], previousStatement: null, nextStatement: null, colour: C_FLEET, tooltip: L('把場景調暗，燈光秀更明顯：夜晚、黃昏或白天（場景原本的亮度）。每次執行程式前會回到白天') },
         { type: 'fleet_hit', message0: L('碰撞到其他無人機？'), output: 'Boolean', colour: C_FLEET, tooltip: L('這個腳本控制的無人機，有沒有和其他無人機相撞（「清除碰撞紀錄」會重設）') },
@@ -6327,6 +6337,7 @@ function defineGenerators() {
     F.light_reset = b => `api.lightReset('${b.getFieldValue('T')}');\n`;
     F.light_color = b => [q(b.getFieldValue('C')), O.ATOMIC];
     F.light_rgb = b => [`api.rgb(${v(b, 'R', 0)}, ${v(b, 'G', 0)}, ${v(b, 'B', 0)})`, O.FUNCTION_CALL];
+    F.fleet_badges = b => `api.fleetBadges('${b.getFieldValue('MODE')}');\n`;
     F.arena_cage = b => `api.arenaCage('${b.getFieldValue('MODE')}');\n`;
     F.scene_light = b => `api.sceneLight('${b.getFieldValue('MODE')}');\n`;
     F.cam_view_is = b => [`api.camViewIs(${JSON.stringify(b.getFieldValue('UNIT'))})`, O.FUNCTION_CALL];
@@ -6744,7 +6755,8 @@ const TOOLBOX = {
             { kind: 'block', type: 'light_reset', fields: { T: 'all' } },
             { kind: 'block', type: 'light_color', fields: { C: '#ff2020' } },
             { kind: 'block', type: 'light_rgb', inputs: { R: NUM(255), G: NUM(128), B: NUM(0) } },
-            { kind: 'block', type: 'arena_cage', fields: { MODE: 'hide' } }
+            { kind: 'block', type: 'arena_cage', fields: { MODE: 'hide' } },
+            { kind: 'block', type: 'fleet_badges', fields: { MODE: 'hide' } }
         ] },
         { kind: 'CATEGORY', name: '%{BKY_CAT_DRONE_KEY}', categorystyle: 'drone_key_category', contents: [
             { kind: 'block', type: 'event_key', fields: { KEY: 'space', MODE: 'down', UNIT: 'main' } },
@@ -8028,6 +8040,7 @@ const EXAMPLES = {
             B('set_start', {}, { X: 0, Y: 1.0, H: 0 }),
             B('scene_light', { MODE: 'night' }),
             B('arena_cage', { MODE: 'hide' }),
+            B('fleet_badges', { MODE: 'hide' }),
             B('view_mode', { MODE: 'field' }),
             ...POS.map(([u, x, y], i) => B('fleet_place', { UNIT: u, COLOR: COLORS[i] }, { X: x, Y: y, HDG: 0 })),
             B('light_style', { T: 'all', SIZE: 'L', CAGE: 'on' }),
@@ -8785,7 +8798,7 @@ async function runProgram() {
     try {
         const AsyncFunction = Object.getPrototypeOf(async function () { }).constructor;
         Units.clear();   // 副機由程式放置：每次執行前清空
-        LIGHTS.resetAll(); setArenaCage(true); if (SKY_STATE.mode !== 'day') skyApply('day');   // 燈光秀：恢復原本燈色、場景回到白天
+        LIGHTS.resetAll(); setArenaCage(true); setFleetBadges(true); if (SKY_STATE.mode !== 'day') skyApply('day');   // 燈光秀：恢復原本燈色、場景回到白天
         const built = await new AsyncFunction('api', code)(api);
         const scripts = built.scripts.map(s => s.fn);
         const scriptUnits = built.scripts.map(s => s.unit);
@@ -10567,7 +10580,7 @@ function placeDrone(fx, fy, hdg) {
 function resetGame() {
     stopProgram();
     Units.clear();
-    LIGHTS.resetAll(); setArenaCage(true); if (SKY_STATE.mode !== 'day') skyApply('day');
+    LIGHTS.resetAll(); setArenaCage(true); setFleetBadges(true); if (SKY_STATE.mode !== 'day') skyApply('day');
     placeDrone(HOME_DEFAULT.x, HOME_DEFAULT.y, HOME_DEFAULT.h);
     showSystemNotification(L('已重置：無人機停在場地中央，機頭朝北'));
     log(L('↺ 重置無人機'), 'dim');
