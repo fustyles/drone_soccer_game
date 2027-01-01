@@ -3,9 +3,9 @@
 作者：法蘭斯 (台灣高雄)　
 網站：https://github.com/fustyles
 
-在瀏覽器裡練習無人機足球的 3D 模擬遊戲：自由飛行、AI 對戰、多人同機對戰、FAI 正式賽制、競速關卡與區網連線對戰。支援鍵盤、平板／手機觸控、USB 遊戲手把，以及接 PS2 手把的藍牙／序列埠控制板。
+在瀏覽器裡練習無人機足球的 3D 模擬遊戲：自由飛行、AI 對戰、多人同機對戰、FAI 正式賽制、競速關卡與區網連線對戰。支援鍵盤、平板／手機觸控、USB 或藍牙連線的遊戲手把，以及接 PS2 手把的藍牙／序列埠控制板。
 
-共 80 個遊戲網頁，每個都是獨立的單一 html 檔，不需要安裝。
+共 80 個遊戲網頁，每個都是獨立的單一 html 檔，不需要安裝。另附「無人機積木飛控（Blockly）」，用積木寫程式讓無人機完成任務（見下方說明）。
 
 ## 開始玩
 
@@ -17,16 +17,16 @@
 | 資料夾 | 版本 | 需要 | 瀏覽器 |
 |---|---|---|---|
 | [Keyboard/](Keyboard/) | 鍵盤／觸控版 | 電腦鍵盤，或平板／手機觸控 | 任何新版瀏覽器 |
-| [GamePad/](GamePad/) | USB 手把版 | USB 或藍牙遊戲手把，每位玩家一支 | Chrome／Edge（建議） |
+| [GamePad/](GamePad/) | 遊戲手把版 | USB 或藍牙遊戲手把，每位玩家一支 | Chrome／Edge（建議） |
 | [WebBluetooth/](WebBluetooth/) | 藍牙控制板版 | 控制板（ESP32、HM-10、JDY 等 BLE 透傳模組）＋ PS2 手把 | Chrome／Edge（電腦、Android） |
 | [WebSerial/](WebSerial/) | 序列埠控制板版 | 控制板（Arduino、ESP32 等，USB 連接電腦）＋ PS2 手把 | 電腦版 Chrome／Edge |
 
 各版本的注意事項：
 
 - **鍵盤／觸控版（Keyboard）**：任何新版瀏覽器都能玩（Chrome、Edge、Safari、Firefox）；虛擬搖桿的出現時機：用手機、平板（含 iPad）開啟時自動出現在畫面最底部左右兩角（左搖桿：上推上升、下拉下降、左右偏航旋轉；右搖桿：前後左右移動），同時隱藏底部的飛行數據面板，避免擋住球機；用電腦開啟時（含以滑鼠操作的觸控筆電）不顯示，改用鍵盤操控；虛擬搖桿可在遊戲中切換美國手／日本手：點兩個搖桿中間的「美國手」按鈕即可切換（日本手：左搖桿前後＋偏航、右搖桿升降＋左右），所有遊戲共用；多人同機對戰時，所有玩家共用同一個鍵盤，各用一組按鍵；區網連線版可用手機 App 當伺服器直接開啟，或下載整個資料夾到電腦執行（見下方說明）
-- **USB 手把版（GamePad）**：建議使用 Chrome 或 Edge；瀏覽器最多同時讀 4 支手把；超過 4 位玩家時執行資料夾內「手把橋接／啟動手把橋接.bat」（需要 Python）；從網路開啟本頁時，瀏覽器可能詢問是否允許存取本機網路（手把橋接用），請按允許；手把 R1（RB）起飛、R2（RT）降落，按一下觸發一次，同時按視為沒按；美國手（預設：左搖桿升降＋偏航、右搖桿前後＋左右）／日本手（左搖桿前後＋偏航、右搖桿升降＋左右）在「搖桿設定」（校正）面板切換，所有遊戲共用
-- **藍牙控制板版（WebBluetooth）**：需使用 Chrome 或 Edge（電腦或 Android）；iPhone／iPad 不支援 Web Bluetooth；控制板經藍牙 UART（BLE 透傳，例如 ESP32 的 Nordic UART 服務、HM-10／JDY 模組的 FFE0／FFE1）送出「左X,左Y,右X,右Y」（0～255）；每筆可用換行結尾，也可以一次通知送一筆不加換行；可再加送按鍵「,R1,R2,L1,L2」（只認 1 為按下，可不送）：R1 起飛、R2 降落、L1 教練接管，L2 目前沒有用到；只支援 BLE 低功耗藍牙，HC-05／HC-06 這類傳統藍牙模組無法使用；進入遊戲後點「手把」→「連接控制板」選擇裝置；PS2 手把需開啟 ANALOG 類比模式（紅燈亮）；美國手／日本手在「搖桿設定」面板切換：切成日本手時，收到的「左X,左Y,右X,右Y」自動對調成「左X,右Y,右X,左Y」，控制板程式不用改
-- **序列埠控制板版（WebSerial）**：需使用電腦版 Chrome 或 Edge；控制板每行送出「左X,左Y,右X,右Y」（0～255），傳輸速率 115200；可再加送按鍵「,R1,R2,L1,L2」（只認 1 為按下，可不送）：R1 起飛、R2 降落、L1 教練接管，L2 目前沒有用到；PS2 手把需開啟 ANALOG 類比模式（紅燈亮）；美國手／日本手在「搖桿設定」面板切換：切成日本手時，收到的「左X,左Y,右X,右Y」自動對調成「左X,右Y,右X,左Y」，控制板程式不用改
+- **遊戲手把版（GamePad）**：建議使用 Chrome 或 Edge；瀏覽器最多同時讀 4 支手把；超過 4 位玩家時執行資料夾內「手把橋接／啟動手把橋接.bat」（需要 Python）；從網路開啟本頁時，瀏覽器可能詢問是否允許存取本機網路（手把橋接用），請按允許；手把 R1（RB）起飛、R2（RT）降落，按一下觸發一次，同時按視為沒按；美國手（預設：左搖桿升降＋偏航、右搖桿前後＋左右）／日本手（左搖桿前後＋偏航、右搖桿升降＋左右）在「搖桿設定」（校正）面板切換，所有遊戲共用
+- **藍牙控制板版（WebBluetooth）**：需使用 Chrome 或 Edge（電腦或 Android）；iPhone／iPad 不支援 Web Bluetooth；控制板經藍牙 UART（BLE 透傳，例如 ESP32 的 Nordic UART 服務、HM-10／JDY 模組的 FFE0／FFE1）送出「左X,左Y,右X,右Y」（0～255）；每筆可用換行結尾，也可以一次通知送一筆不加換行；可再加送按鍵「,R1,R2,L1,L2」（只認 1 為按下，可不送）：R1 起飛、R2 降落、L1 教練接管，L2 在「多旋翼機術科測驗」當作口誦；只支援 BLE 低功耗藍牙，HC-05／HC-06 這類傳統藍牙模組無法使用；進入遊戲後點「手把」→「連接控制板」選擇裝置；PS2 手把需開啟 ANALOG 類比模式（紅燈亮）；美國手／日本手在「搖桿設定」面板切換：切成日本手時，收到的「左X,左Y,右X,右Y」自動對調成「左X,右Y,右X,左Y」，控制板程式不用改
+- **序列埠控制板版（WebSerial）**：需使用電腦版 Chrome 或 Edge；控制板每行送出「左X,左Y,右X,右Y」（0～255），傳輸速率 115200；可再加送按鍵「,R1,R2,L1,L2」（只認 1 為按下，可不送）：R1 起飛、R2 降落、L1 教練接管，L2 在「多旋翼機術科測驗」當作口誦；PS2 手把需開啟 ANALOG 類比模式（紅燈亮）；美國手／日本手在「搖桿設定」面板切換：切成日本手時，收到的「左X,左Y,右X,右Y」自動對調成「左X,右Y,右X,左Y」，控制板程式不用改
 
 ## 遊戲列表
 
@@ -36,7 +36,7 @@
 
 先熟悉起飛、定高、轉向與移動
 
-| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |
+| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | 遊戲手把 | 藍牙控制板 | 序列埠控制板 |
 |---|---|---|---|---|---|---|
 | 自由練習 | 可選前鋒機或防守機，在正式球場自由飛行、熟悉操控。 | 1 人 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_practise.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_practise.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_practise.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_practise.html) |
 | 無人機競技場 | 基本飛行場地，附姿態儀與遙測數據，練習油門、定高與各方向移動。 | 1 人 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_racing_base.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_racing_base.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_racing_base.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_racing_base.html) |
@@ -45,7 +45,7 @@
 
 一位玩家對抗電腦控制的無人機
 
-| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |
+| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | 遊戲手把 | 藍牙控制板 | 序列埠控制板 |
 |---|---|---|---|---|---|---|
 | 前鋒機挑戰 | 操控前鋒機穿越對方球門得分，對手是 2 台分工的 AI 防守機（保守機守門、積極機盯人並伺機衝撞）；可選難度與隊伍。可開教練機模式。 | 1 人、AI 對手、教練機 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition.html) |
 | 防守機挑戰 | 操控防守機和 AI 隊友一起守門（AI 隊友在門口守門，你上前盯防），攔截並彈開來襲的 AI 前鋒機。可開教練機模式。 | 1 人、AI 對手、教練機 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_defense.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_defense.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_defense.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_defense.html) |
@@ -54,7 +54,7 @@
 
 同一台電腦分割畫面，多位玩家一起玩
 
-| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |
+| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | 遊戲手把 | 藍牙控制板 | 序列埠控制板 |
 |---|---|---|---|---|---|---|
 | 雙人對戰：前鋒 vs 防守 | 玩家 1 操控紅隊前鋒機進攻，玩家 2 操控藍隊防守機攔截。 | 2 人 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_ad.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_ad.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_ad.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_ad.html) |
 | 雙人合作防守 | 兩位玩家各操控一台防守機，合力阻擋 AI 前鋒機；可選 AI 難度。 | 2 人、合作、AI 對手 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_dd.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_dd.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_dd.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_dd.html) |
@@ -66,7 +66,7 @@
 
 依 FAI 無人機足球規則：三局兩勝、局間休息、罰球與點球大戰
 
-| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |
+| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | 遊戲手把 | 藍牙控制板 | 序列埠控制板 |
 |---|---|---|---|---|---|---|
 | FAI 賽制：玩家隊 vs AI 隊 | 三位玩家組成藍隊對戰 AI 紅隊，完整正式賽流程。 | 3 人、AI 對手、FAI | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_add_ai_realgame.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_add_ai_realgame.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_add_ai_realgame.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_add_ai_realgame.html) |
 | FAI 賽制：六人對戰 | 紅藍兩隊各 3 位玩家，依正式規則三局兩勝。 | 6 人、FAI | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_addadd_realgame.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_addadd_realgame.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_addadd_realgame.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_addadd_realgame.html) |
@@ -75,7 +75,7 @@
 
 穿越障礙計時挑戰
 
-| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |
+| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | 遊戲手把 | 藍牙控制板 | 序列埠控制板 |
 |---|---|---|---|---|---|---|
 | 高低環競速 | 3 個關卡（新手到高手），依序穿越高低不同的環圈，通過最後一環即完賽；中途降落可再起飛繼續。 | 1 人、計時 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_racing_1.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_racing_1.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_racing_1.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_racing_1.html) |
 | 立體迷宮競速 | 3m 立方的水管晶格迷宮，易／中／難三種格數，從入口穿到對角出口；可選撞網回彈或碰壁即失敗。 | 1 人、計時 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_racing_2.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_racing_2.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_racing_2.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_racing_2.html) |
@@ -86,7 +86,7 @@
 
 依民航局 AC 107-005D 練習遙控無人機專業操作證（多旋翼機）術科測驗
 
-| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |
+| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | 遊戲手把 | 藍牙控制板 | 序列埠控制板 |
 |---|---|---|---|---|---|---|
 | 多旋翼機術科測驗 | 基本級（未達 2 公斤、級別 I）與高級第一～三組：真實比例考場、考試機與風，飛行前後檢查、設定飛行任務、四面停懸、8 字、矩形航線、側飛、五邊、緊急返航與口頭問答，自動評分並產生術科測驗報告表；可選模擬考或單項練習。 | 1 人、測驗 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_exam_multirotor.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_exam_multirotor.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_exam_multirotor.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_exam_multirotor.html) |
 
@@ -94,7 +94,7 @@
 
 每位玩家一台電腦（或平板、手機），另一台電腦當主機觀戰
 
-| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | USB 手把 | 藍牙控制板 | 序列埠控制板 |
+| 遊戲 | 說明 | 人數 | 鍵盤／觸控 | 遊戲手把 | 藍牙控制板 | 序列埠控制板 |
 |---|---|---|---|---|---|---|
 | 連線：玩家隊 vs AI 隊 | 藍隊 3 位玩家各用一台裝置，對戰 AI 紅隊。 | 3 人、AI 對手、連線 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_add_ai_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_add_ai_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_add_ai_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_add_ai_lan.html) |
 | 連線：FAI 賽制 vs AI 隊 | FAI 正式賽流程，藍隊 3 位玩家連線對戰 AI 紅隊。 | 3 人、AI 對手、FAI、連線 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_soccer_competition_add_ai_realgame_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_soccer_competition_add_ai_realgame_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_soccer_competition_add_ai_realgame_lan.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_soccer_competition_add_ai_realgame_lan.html) |
@@ -108,12 +108,21 @@
 - 同一個區網可同時進行多場比賽，每場用不同的「場地名稱」
 - 詳細步驟請看資料夾內的「連線版使用說明.txt」
 
+## 無人機積木飛控（Blockly）
+
+拖拉積木寫程式，讓無人機在 3D 場地照著飛。檔案放在本專案的 `Blockly/` 資料夾，跟對戰遊戲在同一個專案裡。
+
+### 開始玩
+
+- **線上**：開啟 https://fustyles.github.io/drone_soccer_game/Blockly/index.html
+- **離線**：下載整個資料夾，用瀏覽器開啟 `Blockly/index.html`。資料夾內附 `lib/three`（3D 引擎），沒有網路也能玩；只拿單一 html 檔時會自動改從網路載入 3D 引擎
+
 ## 教練機模式
 
 「前鋒機挑戰」與「防守機挑戰」兩個遊戲（四種操控版本都有）可以開啟教練機模式：
 
 - 學員與教練在同一台電腦上同時操控同一台無人機，像教練機一樣隨時介入
-- 開啟方式：USB 手把、藍牙控制板、序列埠控制板版在遊戲開始時的「搖桿設定」面板勾選「教練機模式」，再分別在「學員設定」「教練設定」兩頁選擇裝置並各自校正，開始前就確定誰是學員、誰是教練（教練裝置可不設定）；鍵盤版按遊戲上方按鈕列的「教練」按鈕開啟。設定會保留，下次開啟沿用
+- 開啟方式：遊戲手把、藍牙控制板、序列埠控制板版在遊戲開始時的「搖桿設定」面板勾選「教練機模式」，再分別在「學員設定」「教練設定」兩頁選擇裝置並各自校正，開始前就確定誰是學員、誰是教練（教練裝置可不設定）；鍵盤版按遊戲上方按鈕列的「教練」按鈕開啟。設定會保留，下次開啟沿用
 - 自動逐軸介入：教練推哪一軸（高度、偏航、前後、左右），那一軸就由教練控制，其他軸仍由學員控制；教練回中 0.4 秒後交還學員
 - 完全接管：四軸全部由教練控制，學員輸入暫停
 - 起飛、降落、馬達、速度檔位兩人都能按
@@ -122,8 +131,8 @@
 | 版本 | 教練用什麼操控 |
 |---|---|
 | 鍵盤／觸控版 | 學員用原本鍵位；教練用 G／V 升降、F／B 偏航、U／H 前進後退、Y／J 左右，N 切換接管。開啟教練機模式時，馬達與檔位改按 Shift+B／Shift+G |
-| USB 手把版 | 「搖桿設定」的「學員設定」「教練設定」兩頁各選一支手把、各自校正（選到對方的手把會自動對調）；教練 R1／R2（RB／RT）也能起飛／降落，L1（LB）或鍵盤 N 按一下切換接管 |
-| 藍牙控制板版、序列埠控制板版 | 學員連一塊控制板；「教練設定」頁再連第二塊控制板（第二台藍牙控制板／第二個序列埠），或改選一支 USB 手把，各自校正，可一鍵對調學員與教練控制板；教練的 R1／R2 也能起飛／降落；教練控制板 L1（第 7 個值）、USB 手把 L1（LB）或鍵盤 N 按一下切換接管 |
+| 遊戲手把版 | 「搖桿設定」的「學員設定」「教練設定」兩頁各選一支手把、各自校正（選到對方的手把會自動對調）；教練 R1／R2（RB／RT）也能起飛／降落，L1（LB）或鍵盤 N 按一下切換接管 |
+| 藍牙控制板版、序列埠控制板版 | 學員連一塊控制板；「教練設定」頁再連第二塊控制板（第二台藍牙控制板／第二個序列埠），或改選一支 遊戲手把，各自校正，可一鍵對調學員與教練控制板；教練的 R1／R2 也能起飛／降落；教練控制板 L1（第 7 個值）、遊戲手把 L1（LB）或鍵盤 N 按一下切換接管 |
 
 ## PS2 控制板範例程式（PS2 資料夾）
 
@@ -205,7 +214,7 @@ PS2 無線接收器插在轉接板上，轉接板用 6 條線接到開發板（�
 - 按下一次只觸發一次：範例程式用 PS2X 的 ButtonPressed()，按下時只送一次 1；R1、R2 同時為 1 視為沒按
 - 剛連上控制板時，要先收到一次 0 才開始計，避免燒錄程式寫反或按鍵卡住時一連上就自己起飛
 - 多人遊戲中每塊控制板只起降自己那台無人機；區網連線版由玩家電腦送起飛／降落指令給主機
-- 「搖桿設定」面板有「按鍵」狀態燈，可確認控制板有沒有送對；USB 手把版的 R1、R2、L1（RB、RT、LB）規則相同
+- 「搖桿設定」面板有「按鍵」狀態燈，可確認控制板有沒有送對；遊戲手把版的 R1、R2、L1（RB、RT、LB）規則相同
 
 Arduino 送出範例（序列埠版；藍牙版把同樣的字串交給 `characteristicTX->setValue()` 後 `notify()`）：
 
@@ -233,7 +242,7 @@ Serial.println(String(ps2x.Analog(PSS_LX)) + String(",") + String(ps2x.Analog(PS
 | B | 切換有刷／無刷馬達（在地面時；預設有刷） |
 | G | 切換速度檔位（低／中／高；預設低速） |
 
-USB 手把、藍牙控制板、序列埠控制板版本也能用電腦鍵盤的 T／L 起飛／降落（多人遊戲為全部無人機一起，與畫面上的起飛／降落按鈕相同）、[ ／ ] 調整視野、Ctrl＋Shift＋方向鍵移動站位（自由練習、前鋒機挑戰、防守機挑戰）、B／G 切換馬達與檔位。
+遊戲手把、藍牙控制板、序列埠控制板版本也能用電腦鍵盤的 T／L 起飛／降落（多人遊戲為全部無人機一起，與畫面上的起飛／降落按鈕相同）、[ ／ ] 調整視野、Ctrl＋Shift＋方向鍵移動站位（自由練習、前鋒機挑戰、防守機挑戰）、B／G 切換馬達與檔位。
 
 ### 操控手站位
 
@@ -242,7 +251,7 @@ USB 手把、藍牙控制板、序列埠控制板版本也能用電腦鍵盤的 
 - 範圍：左右到場地兩側邊緣（中線左右各 1.5 公尺，等於場地寬度 3 公尺），前後從貼網到網後 1 公尺；眼睛高度固定 1.53 公尺（165 公分身高）
 - 預設：前鋒機站在網邊正中央（原本的定中）；防守機站在原本定左／定右的位置（網後 1 公尺、偏離中線 0.9 公尺；雙防守機一左一右）
 - 單人遊戲：Ctrl＋Shift＋方向鍵移動（↑ 往網前、↓ 往後、← → 左右），Ctrl＋Shift＋Home 回到預設；鍵盤版按住 Ctrl＋Shift 時暫停下降與方向鍵飛行，建議在起飛前或懸停時調整
-- USB 手把版：手把十字鍵，比賽中也能邊飛邊調整；多人遊戲中各玩家用自己手把的十字鍵
+- 遊戲手把版：手把十字鍵，比賽中也能邊飛邊調整；多人遊戲中各玩家用自己手把的十字鍵
 - 每個畫面鏡頭按鈕旁的「站位」按鈕：按住箭頭移動、「回中」回到預設（多人共用鍵盤、手機平板用）
 - 站位只影響自己的畫面（區網連線也不傳給主機），並記在瀏覽器裡，下次開啟沿用
 
@@ -275,11 +284,12 @@ USB 手把、藍牙控制板、序列埠控制板版本也能用電腦鍵盤的 
 ```
 index.html       遊戲選單網頁
 Keyboard/        鍵盤／觸控版（每個版本資料夾都含區網連線版 *_lan.html、lan_server.py、start_lan_server.bat、連線版使用說明.txt）
-GamePad/         USB 手把版（另含「手把橋接」程式、UsbTreeView）
+GamePad/         遊戲手把版（另含「手把橋接」程式、UsbTreeView）
 WebBluetooth/    藍牙控制板版
 WebSerial/       序列埠控制板版
-PS2/             PS2 手把控制板範例程式（藍牙 ESP32；序列埠 ESP32、Arduino UNO）、接線對照表與 Claude 改寫遊戲提示詞
   └ lib/three/   每個版本資料夾各一份 three.js r128
+Blockly/         無人機積木飛控（用瀏覽器開啟 Blockly/index.html）
+PS2/             PS2 手把控制板範例程式（藍牙 ESP32；序列埠 ESP32、Arduino UNO）、接線對照表與 Claude 改寫遊戲提示詞
 android/         區網主機 Android App（手機開熱點當連線伺服器；建置與使用見 android/App使用說明.md）
 .github/         GitHub 自動建置 Android App（APK）的設定
 tools/           維護用程式（共用程式同步、圖示、樣式、連線版與本頁產生器）
