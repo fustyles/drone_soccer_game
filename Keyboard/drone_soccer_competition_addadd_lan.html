@@ -3366,7 +3366,7 @@ const LAN = (function () {
         const bar = document.createElement('div');
         bar.id = 'specBar';
         bar.innerHTML = '<div class="lan-roster tech-font"></div><div id="specStats" class="tech-font"></div>' +
-            '<div style="color:#64748b">滑鼠拖曳旋轉、滾輪縮放　<b style="color:#94a3b8">V</b> 全場／各玩家視角　<b style="color:#94a3b8">T／L</b> 全體起飛／降落　<b style="color:#94a3b8">R</b> 重設　<b style="color:#94a3b8">${LAN_INPUT.motorKeys}</b> 馬達／檔位</div>';
+            '<div style="color:#64748b">滑鼠拖曳旋轉、滾輪縮放　<b style="color:#94a3b8">V</b> 全場／各玩家視角　<b style="color:#94a3b8">T／L</b> 全體起飛／降落　<b style="color:#94a3b8">R</b> 重設　<b style="color:#94a3b8">' + LAN_INPUT.motorKeys + '</b> 馬達／檔位</div>';
         document.body.appendChild(bar);
         renderRoster();
 
