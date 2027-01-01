@@ -12,6 +12,15 @@
 - **線上**：開啟遊戲選單 https://fustyles.github.io/drone_soccer_game/
 - **離線**：下載整個資料夾，用瀏覽器開啟 `index.html`。每個版本資料夾內附 `lib/three`（3D 引擎），沒有網路也能玩；只拿單一 html 檔時會自動改從網路載入 3D 引擎
 
+## 無人機積木飛控（Blockly）
+
+拖拉積木寫程式，讓無人機在 3D 場地照著飛。檔案放在本專案的 `Blockly/` 資料夾，跟對戰遊戲在同一個專案裡。
+
+### 開始玩
+
+- **線上**：開啟 https://fustyles.github.io/drone_soccer_game/Blockly/index.html
+- **離線**：下載整個資料夾，用瀏覽器開啟 `Blockly/index.html`。資料夾內附 `lib/three`（3D 引擎），沒有網路也能玩；只拿單一 html 檔時會自動改從網路載入 3D 引擎
+
 ## 操控方式（資料夾）
 
 | 資料夾 | 版本 | 需要 | 瀏覽器 |
@@ -107,15 +116,6 @@
 - 手把、藍牙控制板、序列埠控制板三種版本可混在同一場；鍵盤版只能和鍵盤版同一場
 - 同一個區網可同時進行多場比賽，每場用不同的「場地名稱」
 - 詳細步驟請看資料夾內的「連線版使用說明.txt」
-
-## 無人機積木飛控（Blockly）
-
-拖拉積木寫程式，讓無人機在 3D 場地照著飛。檔案放在本專案的 `Blockly/` 資料夾，跟對戰遊戲在同一個專案裡。
-
-### 開始玩
-
-- **線上**：開啟 https://fustyles.github.io/drone_soccer_game/Blockly/index.html
-- **離線**：下載整個資料夾，用瀏覽器開啟 `Blockly/index.html`。資料夾內附 `lib/three`（3D 引擎），沒有網路也能玩；只拿單一 html 檔時會自動改從網路載入 3D 引擎
 
 ## 教練機模式
 
