@@ -7,12 +7,12 @@
 //   學員與教練在同一台電腦上同時操控同一台無人機，最後輸出由「混控」決定聽誰的：
 //   · 自動逐軸優先：教練哪一軸（高度／偏航／前後／左右）離開中位，那一軸就聽教練的；
 //     教練回中後再等 GRACE_MS 才交還學員（這段時間該軸為中位，無人機先穩住）
-//   · 完全接管：教練按 L1（控制板第 7 個值、USB 手把 LB）或鍵盤 N 切換，四軸全部由教練控制
+//   · 完全接管：教練按 L1（控制板第 7 個值、遊戲手把 LB）或鍵盤 N 切換，四軸全部由教練控制
 //   · 起飛、降落、馬達、速度檔位兩人都能按（沿用原本的按鍵與按鈕）
 //   鍵盤版：學員用原本鍵位；教練用 G／V 升降、F／B 偏航、U／H 前後、Y／J 左右、N 接管
 //           （開啟教練機模式時，馬達／檔位改按 Shift+B／Shift+G，與鍵盤多人版相同）
-//   USB 手把版：在「搖桿設定」面板的「教練」頁指定教練手把並校正（可不指定）
-//   藍牙控制板、序列埠控制板版：在「搖桿設定」的「教練」頁連第二塊控制板（第二台藍牙／第二個序列埠），或改選 USB 手把；
+//   遊戲手把版：在「搖桿設定」面板的「教練」頁指定教練手把並校正（可不指定）
+//   藍牙控制板、序列埠控制板版：在「搖桿設定」的「教練」頁連第二塊控制板（第二台藍牙／第二個序列埠），或改選 遊戲手把；
 //           教練的 R1／R2 也能起飛／降落（PAD_BUTTONS），L1 切換接管；各版本都可按鍵盤 N 切換接管
 //   遊戲端整合：
 //     鍵盤版：COACH.setup({ kind: 'keyboard' })；每個物理步呼叫 COACH.mixKeys(keys, studentKeys)，
@@ -128,7 +128,7 @@ const COACH = (function () {
     // 讀教練搖桿：用頁面的 readSticks 套上教練自己的軸對應、校正與死區
     function applySticks(dev) {
         let st = cfg.readSticks ? cfg.readSticks(dev) : [{ x: 0, y: 0 }, { x: 0, y: 0 }];
-        // 控制板版的教練若改用 USB 手把：頁面 readSticks 不會對調（控制板資料在收到時已對調），這裡補上美國手／日本手對調
+        // 控制板版的教練若改用 遊戲手把：頁面 readSticks 不會對調（控制板資料在收到時已對調），這裡補上美國手／日本手對調
         if (cfg.kind === 'board' && dev !== boardPad && typeof STICK_MODE !== 'undefined') st = STICK_MODE.sticks(st);
         coach.yaw = st[0].x; coach.alt = st[0].y; coach.roll = st[1].x; coach.pitch = st[1].y;
     }
@@ -362,7 +362,7 @@ const COACH = (function () {
         notify('已對調學員與教練控制板');
     }
 
-    // 讀教練輸入：控制板版優先用教練控制板，沒有時改用 USB 手把
+    // 讀教練輸入：控制板版優先用教練控制板，沒有時改用 遊戲手把
     function readCoach(blocked) {
         let src = null, dev = null;
         if (enabled && cfg.kind === 'board' && boardFresh()) {
@@ -396,7 +396,7 @@ const COACH = (function () {
         if (cfg.kind === 'board' && boardOpen()) return '教練控制板 · ' + boardStatus();
         const p = findCoachPad();
         if (p) return '教練手把 · ' + p.id;
-        return cfg.kind === 'board' ? '教練：尚未連接控制板或選擇 USB 手把（可不設定）' : '教練：尚未選擇手把（可不設定）';
+        return cfg.kind === 'board' ? '教練：尚未連接控制板或選擇 遊戲手把（可不設定）' : '教練：尚未選擇手把（可不設定）';
     }
 
     // gi：遊戲物理讀取的手把輸入 { connected, lx, ly, rx, ry }（已填入學員搖桿）；blocked：設定面板開啟中
@@ -477,8 +477,8 @@ const COACH = (function () {
             dev = `<div style="margin-top:10px;font-weight:700;color:#e2e8f0">裝置</div>` +
                 row('學員', cfg.kind === 'board' ? '控制板（搖桿設定「學員」頁）' : '搖桿設定「學員」頁選的手把') +
                 row('教練', `<span data-coach-dev>${enabled ? deviceStatus() : '開啟教練機模式後設定'}</span>`) +
-                row('教練接管', (cfg.kind === 'board' ? '教練控制板 L1（第 7 個值）、' : '') + 'USB 手把 L1（LB）或鍵盤 N，按一下切換') +
-                row('教練起降', (cfg.kind === 'board' ? '教練控制板 R1／R2（第 5、6 個值）、' : '') + 'USB 手把 R1／R2（RB／RT）') +
+                row('教練接管', (cfg.kind === 'board' ? '教練控制板 L1（第 7 個值）、' : '') + '遊戲手把 L1（LB）或鍵盤 N，按一下切換') +
+                row('教練起降', (cfg.kind === 'board' ? '教練控制板 R1／R2（第 5、6 個值）、' : '') + '遊戲手把 R1／R2（RB／RT）') +
                 `<div style="margin-top:4px">教練的裝置在「搖桿設定」面板的「教練」頁選擇與校正，也可以不設定（只用鍵盤 N 接管）。</div>` +
                 (cfg.openSetup ? `<button type="button" data-coach-setup style="${btnCss}">開啟搖桿設定（教練）</button>` : '');
         }

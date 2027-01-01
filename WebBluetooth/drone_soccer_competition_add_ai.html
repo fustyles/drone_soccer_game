@@ -1080,11 +1080,11 @@ window.MOTOR = (function () {
 <!-- shared:stick-mode:begin 共用區塊（由 tools/sync_shared.py 從 tools/shared/stick_mode.js 產生，請勿直接修改） -->
 <script>
 // ============================================================
-// STICK_MODE：美國手／日本手切換（USB 手把、藍牙控制板、序列埠控制板版的每個遊戲）
+// STICK_MODE：美國手／日本手切換（遊戲手把、藍牙控制板、序列埠控制板版的每個遊戲）
 //   美國手（預設）：左搖桿 升降＋偏航，右搖桿 前後＋左右
 //   日本手：左搖桿 前後＋偏航，右搖桿 升降＋左右
 //   控制板送來「左X,左Y,右X,右Y」；切成日本手時，網頁收到資料就自動對調成「左X,右Y,右X,左Y」，
-//   之後的校正、飛控都當成美國手處理。USB 手把則在讀出搖桿值後對調兩個 Y 軸，效果相同。
+//   之後的校正、飛控都當成美國手處理。遊戲手把則在讀出搖桿值後對調兩個 Y 軸，效果相同。
 //   設定所有遊戲共用（存在瀏覽器）：手把類在「搖桿設定」（校正）面板的飛行模式下方切換；
 //   鍵盤版的觸控虛擬搖桿在遊戲畫面兩個搖桿中間的按鈕切換（STICK_MODE.touchPair 對調兩個搖桿的上下方向）。
 // ============================================================
@@ -1201,13 +1201,13 @@ const STICK_MODE = (function () {
 <!-- shared:pad-buttons:begin 共用區塊（由 tools/sync_shared.py 從 tools/shared/pad_buttons.js 產生，請勿直接修改） -->
 <script>
 // ============================================================
-// PAD_BUTTONS：手把／控制板按鍵起降（USB 手把、藍牙控制板、序列埠控制板版的每個遊戲）
+// PAD_BUTTONS：手把／控制板按鍵起降（遊戲手把、藍牙控制板、序列埠控制板版的每個遊戲）
 //   控制板資料：LX,LY,RX,RY[,R1,R2[,L1,L2]]（PS2 範例程式預設送 8 個值）
 //     · 第 5 個值以後可有可無（看燒錄的程式），沒有傳就忽略；讀 R1、R2、L1、L2，更多的值直接略過
 //     · 值只會是 1（按下）或 0（放開）：只認 '1' 為按下，其他一律算沒按
 //     · R1 起飛、R2 降落、L1 教練接管（教練機模式，按一下切換）
 //     · L2：只有術科測驗模擬頁使用（口誦「3、2、1、Go」／「結束」），其他遊戲忽略
-//   USB 手把：標準配置的 R1（按鍵 5）、R2（按鍵 7）、L1（按鍵 4）、L2（按鍵 6），規則相同
+//   遊戲手把：標準配置的 R1（按鍵 5）、R2（按鍵 7）、L1（按鍵 4）、L2（按鍵 6），規則相同
 //   共同規則：
 //     · 由放開變成按下的那一刻觸發一次，按住不重複（相容 ButtonPressed 只送一次 1，也相容按住一直送 1）
 //     · R1、R2 同時按下：捨棄，當作都沒按
@@ -1262,7 +1262,7 @@ const PAD_BUTTONS = (function () {
             s.count = { r1: c.r1, r2: c.r2, l1: c.l1, l2: c.l2 || 0 };
             return out;
         }
-        const b = pad.buttons || [];   // USB 手把
+        const b = pad.buttons || [];   // 遊戲手把
         const v = {};
         KEYS.forEach(([k, i]) => { const x = b[i]; v[k] = !!(x && (x.pressed || x.value > 0.5)); });
         if (v.r1 && v.r2) { v.r1 = false; v.r2 = false; }
@@ -1305,7 +1305,7 @@ const PAD_BUTTONS = (function () {
                 `border:1px solid rgba(148,163,184,.35);font-size:12px;color:#94a3b8"><i style="width:9px;height:9px;border-radius:50%;background:#334155;display:inline-block"></i>${t}</span>`;
             row.innerHTML = `<span class="${title ? title.className : ''}">按鍵</span>` +
                 `<div style="display:flex;gap:6px;flex-wrap:wrap">${pill('r1', 'R1 起飛')}${pill('r2', 'R2 降落')}${pill('l1', 'L1 教練接管')}${window.EXAM_PAGE ? pill('l2', 'L2 口誦') : ''}</div>` +
-                `<span class="${modeDesc.className}">控制板第 5、6、7${window.EXAM_PAGE ? '、8' : ''} 個值（只認 1 為按下，可不送）或 USB 手把的 R1、R2、L1${window.EXAM_PAGE ? '、L2' : ''}；按下一次觸發一次，R1、R2 同時按視為沒按</span>`;
+                `<span class="${modeDesc.className}">控制板第 5、6、7${window.EXAM_PAGE ? '、8' : ''} 個值（只認 1 為按下，可不送）或 遊戲手把的 R1、R2、L1${window.EXAM_PAGE ? '、L2' : ''}；按下一次觸發一次，R1、R2 同時按視為沒按</span>`;
             const stickRow = modeRow.parentNode.querySelector('[aria-label="搖桿模式"]');
             const after = stickRow ? stickRow.parentNode : modeRow;
             after.parentNode.insertBefore(row, after.nextSibling);
@@ -1427,7 +1427,7 @@ window.GOAL_VIEW = (function () {
 //   調整方式：
 //     · 單人頁：Ctrl＋Shift＋方向鍵（↑ 往網前、↓ 往後、← → 左右），Ctrl＋Shift＋Home 回到預設位置
 //       （鍵盤版按住 Ctrl＋Shift 時暫停 Ctrl 下降與方向鍵飛行，放開 Shift 後恢復）
-//     · USB 手把：十字鍵（標準配置按鍵 12～15），多人頁各玩家用自己手把的十字鍵
+//     · 遊戲手把：十字鍵（標準配置按鍵 12～15），多人頁各玩家用自己手把的十字鍵
 //     · 每個畫面鏡頭按鈕旁的「站位」按鈕：按住箭頭移動、「回中」回到預設位置（多人共用鍵盤、手機平板用）
 //   站位只影響自己的畫面（區網連線也不傳給主機），並記在瀏覽器裡，下次開啟沿用
 // ============================================================
@@ -1550,7 +1550,7 @@ const PILOT_POS = (function () {
         }
     }
 
-    // ---- USB 手把十字鍵（標準配置：12 上、13 下、14 左、15 右） ----
+    // ---- 遊戲手把十字鍵（標準配置：12 上、13 下、14 左、15 右） ----
     const PAD_DIRS = [[12, 0, -1], [13, 0, 1], [14, -1, 0], [15, 1, 0]];
     function pad(key, p, blocked) {
         PAD_DIRS.forEach(([b, dl, db]) => {
