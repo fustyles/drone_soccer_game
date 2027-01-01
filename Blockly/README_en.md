@@ -4,7 +4,7 @@ A single-drone mission simulator (three.js) controlled with Blockly block progra
 
 ## Getting started
 
-* Online: open https://fustyles.github.io/drone_soccer_game/Blockly/index.html (English: add `?lang=en`)
+* Online: open <https://fustyles.github.io/drone_soccer_game/Blockly/index.html> (English: add `?lang=en`)
 * Offline: download the whole folder and open `index.html` in a browser. Each version folder ships with `lib/three` (the 3D engine), so it works without internet; if you only take the single html file, the 3D engine is loaded from the internet instead.
 
 ## Related links
@@ -56,7 +56,7 @@ Blockly/
 
 ## FPV gate challenge (fpv.html)
 
-A standalone page for designing your own FPV gate course and flying it against the clock with the keyboard, a PS2 controller or a Bluetooth/USB gamepad. Open it with the "🏁 FPV challenge" button in the simulator (online: https://fustyles.github.io/drone_soccer_game/Blockly/fpv.html). Both the simulator and the FPV page also have a "⚽ Soccer game" button that opens the drone soccer simulation game in a new tab (https://fustyles.github.io/drone_soccer_game/).
+A standalone page for designing your own FPV gate course and flying it against the clock with the keyboard, a PS2 controller or a Bluetooth/USB gamepad. Open it with the "🏁 FPV challenge" button in the simulator (online: <https://fustyles.github.io/drone_soccer_game/Blockly/fpv.html>). Both the simulator and the FPV page also have a "⚽ Soccer game" button that opens the drone soccer simulation game in a new tab (https://fustyles.github.io/drone_soccer_game/).
 
 * **Design**: click an object in the palette to add it, drag objects on the field, and edit position, height above ground, facing, size, color and collision on the right; a selected object has the same handles as the scene editor: orange dot rotate, blue cube resize, green cone raise / lower (or Shift-drag), Alt = no snapping. Arrow keys nudge, Q / E rotate, PgUp / PgDn raise or lower, Del deletes, Ctrl+D duplicates, Ctrl+Z / Ctrl+Y undo / redo.
 * **Objects**: landmarks (one takeoff pad, one landing pad); gates (square gate, high gate, ring, soccer goal, arch, flag gate, bar gate, tunnel, window wall, flown in "gate number" order); obstacles (cube, landing platform, wall, cylinder, traffic cone, tall cone, sphere, floating balloon, slalom pole); terrain (hills change the ground height, rocks, trees, conifers, bushes, ponds); signs and images (3D numbers, flags, the simulator's built-in images, custom images).
@@ -150,11 +150,11 @@ All libraries ship in the folder, so you can double-click the page and run offli
 | Blockly 12.3.1 | `lib/blockly/` (`blockly_compressed.js`, `blocks_compressed.js`, `javascript_compressed.js`, `msg/zh-hant.js`, `msg/en.js`, `media/`) | jsDelivr |
 | Continuous toolbox plugin, category icons, scenes | `plugin/ContinuousToolbox/`, `png/`, `scenes/` | the online game URL (https://fustyles.github.io/drone_soccer_game/Blockly/) |
 | TensorFlow.js 4.20.0 (loaded the first time an AI block is used) | `lib/tfjs/tf-4.20.0.min.js` | jsDelivr |
-| COCO-SSD 2.1.0 library and model (loaded the first time an AI SSD block is used, Apache-2.0) | `lib/cocossd/coco-ssd-2.1.0.min.js`, `lib/cocossd/model/cocossd_model.js` (about 24 MB, weights embedded in the js file, readable even via file://) | https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.1.0 |
-| Teachable Machine pose library tmPose 0.8.6 (loaded with a pose model, includes its own TensorFlow.js 1.3.1, Apache-2.0) | `lib/tmpose/teachablemachine-pose-0.8.6.min.js` | https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js |
-| qrcode-generator 1.4.4 (QR code for FPV share codes and QR Code objects on the block platform, Kazuhiko Arase, MIT) | `lib/qrcode/qrcode.js` | FPV: none (if it can't be read, only the QR code is missing; share codes and links still work); block platform: https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js |
-| jsQR 1.4.0 (loaded the first time a QR Code detection block is used, Apache-2.0) | `lib/jsqr/jsQR.js` | https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js |
-| AprilTag 3 (tag36h11, WebAssembly, BSD-2; loaded on first use on the block platform, on page load in FPV) | `lib/apriltag/apriltag.js` | Block platform: https://fustyles.github.io/drone_soccer_game/Blockly/lib/apriltag/apriltag.js ; FPV: none (if it cannot be read, tags show as gray squares and are not detected) |
+| COCO-SSD 2.1.0 library and model (loaded the first time an AI SSD block is used, Apache-2.0) | `lib/cocossd/coco-ssd-2.1.0.min.js`, `lib/cocossd/model/cocossd_model.js` (about 24 MB, weights embedded in the js file, readable even via file://) | <https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.1.0> |
+| Teachable Machine pose library tmPose 0.8.6 (loaded with a pose model, includes its own TensorFlow.js 1.3.1, Apache-2.0) | `lib/tmpose/teachablemachine-pose-0.8.6.min.js` | <https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js> |
+| qrcode-generator 1.4.4 (QR code for FPV share codes and QR Code objects on the block platform, Kazuhiko Arase, MIT) | `lib/qrcode/qrcode.js` | FPV: none (if it can't be read, only the QR code is missing; share codes and links still work); block platform: <https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js> |
+| jsQR 1.4.0 (loaded the first time a QR Code detection block is used, Apache-2.0) | `lib/jsqr/jsQR.js` | <https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js> |
+| AprilTag 3 (tag36h11, WebAssembly, BSD-2; loaded on first use on the block platform, on page load in FPV) | `lib/apriltag/apriltag.js` | Block platform: <https://fustyles.github.io/drone_soccer_game/Blockly/lib/apriltag/apriltag.js> ; FPV: none (if it cannot be read, tags show as gray squares and are not detected) |
 
 YOLO and Teachable Machine models are always loaded from remote URLs (pose models also make tmPose download the PoseNet weights it needs from Google), so loading a model with AI blocks still needs internet; everything else (flight, sensing, collisions, image objects, save/open) works completely offline. Speech recognition and Gemini also need internet.
 
@@ -316,7 +316,7 @@ The "AprilTag" category (after QR Code, dark teal) detects tag36h11 tags (ID 0�
 - Measured (0.2 m tags): the down camera reads them from 0.35 to 2.8 m above the floor with about 1–3 cm position error; the front camera reads them from 0.5 to 4 m, accurate in position and heading within 2 m, while angle estimates degrade at 3–4 m (visual positioning errors of about 30–75 cm).
 - Examples 39 "AprilTag precision landing" (built step by step: look, correct by ahead / right, descend 0.25 m, four times), 40 "AprilTag docking" (front camera: face the tag, then correct to 1 m in front at the same height), 41 "AprilTag visual positioning" (4 landmarks; estimate the position and compare with the real one).
 - The "AI models" panel has "AprilTag test front / down camera"; the scene editor can add 🏷 AprilTag items (ID, flat / standing). Results are cleared when a program ends.
-- Rebuilding the WebAssembly: `tools/apriltag/atwrap.c` (wrapper) + the official sources https://github.com/AprilRobotics/apriltag , compiled with `python3 -m ziglang cc --target=wasm32-wasi -O2 -mexec-model=reactor` (single-threaded); the .wasm goes into `apriltag.js` as base64.
+- Rebuilding the WebAssembly: `tools/apriltag/atwrap.c` (wrapper) + the official sources <https://github.com/AprilRobotics/apriltag> , compiled with `python3 -m ziglang cc --target=wasm32-wasi -O2 -mexec-model=reactor` (single-threaded); the .wasm goes into `apriltag.js` as base64.
 
 ## Teachable Machine image / pose models
 

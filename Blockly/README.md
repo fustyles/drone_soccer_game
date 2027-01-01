@@ -4,7 +4,7 @@
 
 ## 開始玩
 
-* 線上：開啟遊戲https://fustyles.github.io/drone_soccer_game/Blockly/index.html
+* 線上：開啟遊戲<https://fustyles.github.io/drone_soccer_game/Blockly/index.html>
 * 離線：下載整個資料夾，用瀏覽器開啟 `index.html`。每個版本資料夾內附 `lib/three`（3D 引擎），沒有網路也能玩；只拿單一 html 檔時會自動改從網路載入 3D 引擎
 
 ## 相關連結
@@ -56,7 +56,7 @@ tools/apriltag/                 AprilTag WebAssembly 的包裝原始碼（atwrap
 
 ## FPV 穿越闖關（fpv.html）
 
-獨立網頁：自己設計 FPV 穿越賽道，再用鍵盤、PS2 控制板或藍牙／USB 手把飛行計時。模擬器上方的「🏁 FPV 闖關」按鈕可開啟（線上：https://fustyles.github.io/drone_soccer_game/Blockly/fpv.html）。模擬器與 FPV 網頁上方都有「⚽ 模擬遊戲」按鈕，會在新分頁開啟無人機足球模擬遊戲（https://fustyles.github.io/drone_soccer_game/）。
+獨立網頁：自己設計 FPV 穿越賽道，再用鍵盤、PS2 控制板或藍牙／USB 手把飛行計時。模擬器上方的「🏁 FPV 闖關」按鈕可開啟（線上：<https://fustyles.github.io/drone_soccer_game/Blockly/fpv.html>）。模擬器與 FPV 網頁上方都有「⚽ 模擬遊戲」按鈕，會在新分頁開啟無人機足球模擬遊戲（<https://fustyles.github.io/drone_soccer_game/>）。
 
 * **場景設計**：左邊物件庫點一下就加入，場上物件可拖曳；右邊改位置、離地高度、朝向、大小、顏色、是否碰撞；選取後的控制點與場景編輯器相同：橘色圓點旋轉、藍色方塊縮放、綠色三角錐升降（或 Shift＋拖曳），Alt＝不貼齊。方向鍵微調、Q／E 旋轉、PgUp／PgDn 升降、Del 刪除、Ctrl+D 複製、Ctrl+Z／Ctrl+Y 復原／重做。
 * **物件**：地標（起飛地標、降落地標，各一個）；關卡門（方形門框、高空門、圓環、足球球門、拱門、旗門、橫桿門、隧道、窗口牆，依「關卡序號」穿越）；障礙物（立方體、降落平台、牆、圓柱、三角錐、高角錐、圓球、浮空氣球、繞行桿）；地貌（山丘會改變地形高度、岩石、樹、針葉樹、灌木、水池）；標示與圖片（立體數字、旗子、模擬器的內建圖片、自訂圖片）。
@@ -148,13 +148,13 @@ tools/apriltag/                 AprilTag WebAssembly 的包裝原始碼（atwrap
 |---|---|---|
 | three.js r128（含 OrbitControls、BufferGeometryUtils） | `lib/three/` | cdnjs／jsDelivr |
 | Blockly 12.3.1 | `lib/blockly/`（`blockly_compressed.js`、`blocks_compressed.js`、`javascript_compressed.js`、`msg/zh-hant.js`、`msg/en.js`、`media/`） | jsDelivr |
-| 連續工具箱外掛、目錄圖示、場景 | `plugin/ContinuousToolbox/`、`png/`、`scenes/` | 線上遊戲網址（https://fustyles.github.io/drone_soccer_game/Blockly/） |
+| 連續工具箱外掛、目錄圖示、場景 | `plugin/ContinuousToolbox/`、`png/`、`scenes/` | 線上遊戲網址（<https://fustyles.github.io/drone_soccer_game/Blockly/>） |
 | TensorFlow.js 4.20.0（AI 積木第一次使用時才載入） | `lib/tfjs/tf-4.20.0.min.js` | jsDelivr |
-| COCO-SSD 2.1.0 函式庫與模型（AI SSD 積木第一次使用時才載入，Apache-2.0） | `lib/cocossd/coco-ssd-2.1.0.min.js`、`lib/cocossd/model/cocossd_model.js`（約 24 MB，模型權重內嵌在 js 檔，file:// 也能讀） | https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.1.0 |
-| Teachable Machine 姿態函式庫 tmPose 0.8.6（載入姿態模型時才載入，內含自己的 TensorFlow.js 1.3.1，Apache-2.0） | `lib/tmpose/teachablemachine-pose-0.8.6.min.js` | https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js |
-| qrcode-generator 1.4.4（FPV 分享碼的 QR Code、積木平台的 QR Code 物件，Kazuhiko Arase，MIT） | `lib/qrcode/qrcode.js` | FPV：無（讀不到時只是不顯示 QR Code，分享碼與連結照常可用）；積木平台：https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js |
-| jsQR 1.4.0（QR Code 偵測積木第一次使用時才載入，Apache-2.0） | `lib/jsqr/jsQR.js` | https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js |
-| AprilTag 3（tag36h11，WebAssembly，BSD-2；積木平台第一次使用時才載入，FPV 開頁時載入） | `lib/apriltag/apriltag.js` | 積木平台：https://fustyles.github.io/drone_soccer_game/Blockly/lib/apriltag/apriltag.js ；FPV：無（讀不到時 tag 顯示成灰色方塊、不偵測） |
+| COCO-SSD 2.1.0 函式庫與模型（AI SSD 積木第一次使用時才載入，Apache-2.0） | `lib/cocossd/coco-ssd-2.1.0.min.js`、`lib/cocossd/model/cocossd_model.js`（約 24 MB，模型權重內嵌在 js 檔，file:// 也能讀） | <https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.1.0> |
+| Teachable Machine 姿態函式庫 tmPose 0.8.6（載入姿態模型時才載入，內含自己的 TensorFlow.js 1.3.1，Apache-2.0） | `lib/tmpose/teachablemachine-pose-0.8.6.min.js` | <https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js> |
+| qrcode-generator 1.4.4（FPV 分享碼的 QR Code、積木平台的 QR Code 物件，Kazuhiko Arase，MIT） | `lib/qrcode/qrcode.js` | FPV：無（讀不到時只是不顯示 QR Code，分享碼與連結照常可用）；積木平台：<https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js> |
+| jsQR 1.4.0（QR Code 偵測積木第一次使用時才載入，Apache-2.0） | `lib/jsqr/jsQR.js` | <https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js> |
+| AprilTag 3（tag36h11，WebAssembly，BSD-2；積木平台第一次使用時才載入，FPV 開頁時載入） | `lib/apriltag/apriltag.js` | 積木平台：<https://fustyles.github.io/drone_soccer_game/Blockly/lib/apriltag/apriltag.js> ；FPV：無（讀不到時 tag 顯示成灰色方塊、不偵測） |
 
 YOLO 與 Teachable Machine 模型一律從遠端網址載入（姿態模型載入時，tmPose 還會從 Google 下載它需要的 PoseNet 權重），所以 AI 積木載入模型時仍需要網路；其他功能（飛行、感測、碰撞、圖片物件、存檔／開啟）都可完全離線使用。
 
@@ -317,7 +317,7 @@ YOLO 在瀏覽器裡推論較慢，所以另外提供一套速度較快的 **AI 
 - 實測（邊長 0.2 公尺）：下鏡頭離地 0.35～2.8 公尺都讀得到，位置誤差約 1～3 公分；前鏡頭 0.5～4 公尺讀得到，2 公尺內位置與航向準確，3～4 公尺時角度估算誤差變大（視覺定位誤差約 30～75 公分）。
 - 範例 39「AprilTag 精準降落」（積木一步步寫：看、依前方／右方修正、下降 0.25 公尺，重複 4 次）、40「AprilTag 停靠」（前鏡頭：轉到正對、修正到正前方 1 公尺與同高）、41「AprilTag 視覺定位」（4 個地標，估算位置並和實際比較誤差）。
 - 「AI 模型」面板有「AprilTag 試偵測前鏡頭／下鏡頭」；場景編輯器可加入 🏷 AprilTag（ID、平放／直立）。程式結束時清除結果。
-- 重新編譯 WebAssembly：`tools/apriltag/atwrap.c`（包裝程式）＋官方原始碼 https://github.com/AprilRobotics/apriltag ，以 `python3 -m ziglang cc --target=wasm32-wasi -O2 -mexec-model=reactor` 編譯（單執行緒），再把 .wasm 以 base64 放進 `apriltag.js`。
+- 重新編譯 WebAssembly：`tools/apriltag/atwrap.c`（包裝程式）＋官方原始碼 <https://github.com/AprilRobotics/apriltag> ，以 `python3 -m ziglang cc --target=wasm32-wasi -O2 -mexec-model=reactor` 編譯（單執行緒），再把 .wasm 以 base64 放進 `apriltag.js`。
 
 ## Teachable Machine 圖像／姿態模型
 
