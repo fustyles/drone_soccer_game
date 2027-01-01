@@ -2999,9 +2999,16 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
         t.anisotropy = 4;
         return t;
     }
-    function lineMat(color, opacity) {
+    // 地面標線材質。layer：0 白線（跑道、中線、外框）、1 紅線（8 字圈、點位）、2 黃／橘線（矩形航線範圍，畫在最上層）
+    //   不同顏色的線常常重疊（例如跑道線與矩形下緣都在 H 前後 2 公尺），若高度與深度偏移相同，
+    //   顯示卡分不出誰在上面，會一格白一格黃地閃爍（z-fighting）。每層給不同的高度與偏移，上層永遠蓋住下層。
+    function lineMat(color, opacity, layer) {
+        const L = layer || 0;
         // toneMapped: false：不受 ACES 色調映射壓暗，白線維持純白、紅黃線維持飽和
-        return new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity: opacity || 1, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+        const m = new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity: opacity || 1, toneMapped: false,
+            polygonOffset: true, polygonOffsetFactor: -2 - L * 2, polygonOffsetUnits: -4 - L * 6 });
+        m.userData.lift = 0.010 + L * 0.004;
+        return m;
     }
     // 地面直線（紙面座標，寬 w 公尺）
     function segLine(g, x0, y0, x1, y1, w, mat, lift) {
@@ -3009,7 +3016,7 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
         const m = new THREE.Mesh(new THREE.PlaneGeometry(len, w), mat);
         m.rotation.x = -Math.PI / 2;
         m.rotation.z = Math.atan2(y1 - y0, x1 - x0);
-        m.position.set((x0 + x1) / 2, lift || 0.012, -(y0 + y1) / 2);
+        m.position.set((x0 + x1) / 2, lift || mat.userData.lift || 0.012, -(y0 + y1) / 2);
         m.receiveShadow = true;
         g.add(m);
     }
@@ -3021,7 +3028,7 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
         const geo = new THREE.RingGeometry(r - w / 2, r + w / 2, 96, 1, a0 || 0, a1 === undefined ? Math.PI * 2 : a1);
         const m = new THREE.Mesh(geo, mat);
         m.rotation.x = -Math.PI / 2;
-        m.position.set(cx, lift || 0.012, -cy);
+        m.position.set(cx, lift || mat.userData.lift || 0.012, -cy);
         g.add(m);
         return m;
     }
@@ -3032,7 +3039,7 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
             c.fillText(text, w / 2, h / 2 + 8);
         });
         const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({
-            map: t, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3 }));
+            map: t, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -24 }));
         m.rotation.x = -Math.PI / 2;
         if (rot) m.rotation.z = rot;
         m.position.set(cx, lift || 0.02, -cy);
@@ -3225,8 +3232,8 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
         });
         grp.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
         // 地面紅色點位（規範圖上的紅點）
-        const dot = new THREE.Mesh(new THREE.CircleGeometry(h * 0.62, 40), lineMat(0xc62f35, 1));
-        dot.rotation.x = -Math.PI / 2; dot.position.y = 0.011; grp.add(dot);
+        const dot = new THREE.Mesh(new THREE.CircleGeometry(h * 0.62, 40), lineMat(0xc62f35, 1, 1));
+        dot.rotation.x = -Math.PI / 2; dot.position.y = 0.014; grp.add(dot);
         if (label) { const s = labelSprite(label, '#ff8a1f', 0.36); s.position.set(0, 0.18, h * 0.9); grp.add(s); }
         grp.position.set(x, 0, -y);
         g.add(grp);
@@ -3375,7 +3382,7 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
         }));
         surf.rotation.x = -Math.PI / 2; surf.position.set(0, 0.002, -cy); surf.receiveShadow = true;
         g.add(surf);
-        const W = lineMat(0xf8fafc, 1), Y = lineMat(0xfacc15, 1), R = lineMat(0xdc2626, 1), O = lineMat(0xf5b50b, 1);
+        const W = lineMat(0xf8fafc, 1, 0), Y = lineMat(0xfacc15, 1, 2), R = lineMat(0xdc2626, 1, 1), O = lineMat(0xf5b50b, 1, 2);
         rectLine(g, -F.w / 2, F.bottom, F.w / 2, F.top, 0.12, W);
         // 線條依 AC 107-005D 附錄 6 圖 9（小場地）、圖 10／11（大場地）；遇到起降點 H（直徑 2 公尺）就斷開
         const HR = 1.02;
@@ -3400,8 +3407,8 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
                 if (Math.hypot(px, py) >= HR) break;
                 trim += 0.002;
             }
-            circleLine(g, -6, 6, 8, 0.12, R, 0.012, meet, Math.PI * 2 - 2 * meet - trim);             // 左圈：上交點逆時針繞到 H
-            circleLine(g, 6, 6, 8, 0.12, R, 0.012, Math.PI + meet + trim, Math.PI * 2 - 2 * meet - trim); // 右圈：H 逆時針繞到上交點
+            circleLine(g, -6, 6, 8, 0.12, R, 0, meet, Math.PI * 2 - 2 * meet - trim);             // 左圈：上交點逆時針繞到 H
+            circleLine(g, 6, 6, 8, 0.12, R, 0, Math.PI + meet + trim, Math.PI * 2 - 2 * meet - trim); // 右圈：H 逆時針繞到上交點
             // 矩形航線標示範圍（航線 12 m × 12 m，兩側各 2 m）
             rectLine(g, -8, -2, 8, 14, 0.12, O); rectLine(g, -4, 2, 4, 10, 0.12, O);
             // 興趣點 A、B
@@ -3422,9 +3429,9 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
         Object.entries(F.cones).forEach(([k, [x, y]]) => coneList.push({ key: k, x, y, obj: cone(g, x, y, F.coneColor, F.coneH, k) }));
         // 應考人 P、助手 h、監評人員
         const box = (y, w, d, text, color) => {
-            const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), lineMat(color, 0.95));
-            m.rotation.x = -Math.PI / 2; m.position.set(0, 0.013, -y); g.add(m);
-            groundText(g, text, 0, y, Math.min(0.55, d), '#ffffff', 0.02, Math.PI);
+            const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), lineMat(color, 0.95, 2));   // 壓在白色中線上，放上層
+            m.rotation.x = -Math.PI / 2; m.position.set(0, 0.018, -y); g.add(m);
+            groundText(g, text, 0, y, Math.min(0.55, d), '#ffffff', 0.024, Math.PI);
         };
         box(F.pilot, 1, 0.6, 'P', 0x1d4ed8);
         box(F.helper, 1, 0.6, 'h', 0x1e40af);
