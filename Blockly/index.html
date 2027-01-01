@@ -1457,19 +1457,23 @@ function createDroneCage(radius, colorHex) {
 }
 
 // 機尾燈：固定在機身正後方的尾桿末端，燈珠＋三層光暈＋點光源，讓操作者一眼判別機頭／機尾。回傳 { group, beaconMat, beaconLight }
-function createTailBeacon() {
+// opts.center：燈裝在機身正中央（機身頂面上），不裝尾桿，四周看到的亮度相同（積木平台的燈光秀用）
+function createTailBeacon(opts) {
+    const center = !!(opts && opts.center);
     const group = new THREE.Group();
     const finLength = 0.07;   // 尾桿沿 -Z 向後伸出，讓燈座凸出於護籠之外
-    const fin = new THREE.Mesh(
-        new THREE.BoxGeometry(0.014, 0.014, finLength),
-        new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.6, roughness: 0.45 }));
-    fin.position.set(0, 0.02, -finLength / 2);
-    fin.castShadow = true;
-    group.add(fin);
+    if (!center) {
+        const fin = new THREE.Mesh(
+            new THREE.BoxGeometry(0.014, 0.014, finLength),
+            new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.6, roughness: 0.45 }));
+        fin.position.set(0, 0.02, -finLength / 2);
+        fin.castShadow = true;
+        group.add(fin);
+    }
 
-    const beaconPos = new THREE.Vector3(0, 0.02, -finLength);
+    const beaconPos = center ? new THREE.Vector3(0, 0.018, 0) : new THREE.Vector3(0, 0.02, -finLength);
     const baseColor = new THREE.Color(0xff1a1a);
-    const beaconRadius = 0.022 / 3;
+    const beaconRadius = center ? 0.011 : 0.022 / 3;
     const beaconMat = new THREE.MeshBasicMaterial({ color: baseColor.clone() });
     beaconMat.userData.baseColor = baseColor;
     const beacon = new THREE.Mesh(new THREE.SphereGeometry(beaconRadius, 12, 12), beaconMat);
@@ -3647,8 +3651,8 @@ function buildDrone() {
     droneGroup.add(cageGroup);
     drone.cageMatRef = cageMat;
 
-    const { group: tailGroup, beaconMat, beaconLight } = createTailBeacon();
-    tailGroup.position.set(0, 0, -0.045);
+    const { group: tailGroup, beaconMat, beaconLight } = createTailBeacon({ center: true });   // 燈在機身正中央，四周亮度相同
+    tailGroup.position.set(0, 0, 0);
     droneGroup.add(tailGroup);
     drone.tailBeaconMat = beaconMat; drone.tailBeaconLight = beaconLight;
     applyRoleCageColor(drone, 'attack');
@@ -4057,7 +4061,7 @@ function buildSlaveMesh(u) {
     inner.scale.setScalar(0.23); g.add(inner);
     const { group: cage, material: cageMat } = createDroneCage(DRONE_CAGE_RADIUS, u.color); g.add(cage); u.cageMat = cageMat;
     // 尾燈（和主機相同，但不帶點光源：場上燈光數量不變，不必重新編譯著色器）
-    const tb = createTailBeacon(); tb.group.remove(tb.beaconLight); tb.group.position.set(0, 0, -0.045); g.add(tb.group); d.tailBeaconMat = tb.beaconMat;
+    const tb = createTailBeacon({ center: true }); tb.group.remove(tb.beaconLight); tb.group.position.set(0, 0, 0); g.add(tb.group); d.tailBeaconMat = tb.beaconMat;
     // 號碼牌（一直面向鏡頭）
     const cv = document.createElement('canvas'); cv.width = cv.height = 128;
     const x = cv.getContext('2d');
@@ -4206,7 +4210,7 @@ function collideUnits() {
 }
 // ============================================================
 // 燈光秀：主機與副機的尾燈、機臂燈、大光暈與護籠變色，加上場景亮度（白天／黃昏／夜晚）
-//   · 每台無人機都有一盞尾燈（機尾後方），燈光秀時再加上一大一小兩層光暈（加成混合的平面貼圖，不用點光源，7 台也很流暢）
+//   · 每台無人機都有一盞尾燈（在機身正中央，四周看到的亮度相同），燈光秀時再加上一大一小兩層光暈（加成混合的平面貼圖，不用點光源，7 台也很流暢）
 //   · 效果：恆亮、閃爍、呼吸、彩虹、關閉；可設定每秒次數與「依序延遲」（一組無人機輪流變化＝跑馬燈、波浪）
 //   · 每次執行程式前恢復原本的燈色、場景回到白天
 // ============================================================
@@ -4223,13 +4227,13 @@ function lightHaloTexture() {
     return LIGHT_TEX;
 }
 const LIGHTS = {
-    TAIL_POS: new THREE.Vector3(0, 0.02, -0.115),   // 尾燈在機身座標的位置（與 createTailBeacon 相同）
+    TAIL_POS: new THREE.Vector3(0, 0, 0),   // 光暈在無人機正中央：四周看到的光量相同
     // 取得（第一次時建立）這台的燈光物件，並記下原本的顏色，恢復時用
     lv(u) {
         if (u.lv) return u.lv;
         const d = u.d, root = d.mesh; if (!root) return null;
         const mk = (size, op) => {
-            const m = new THREE.SpriteMaterial({ map: lightHaloTexture(), color: 0xffffff, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });   // 不受色調對應影響：夜晚調暗曝光時燈光仍然亮
+            const m = new THREE.SpriteMaterial({ map: lightHaloTexture(), color: 0xffffff, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });   // 不受色調對應與霧影響：夜晚調暗曝光時燈光仍然亮
             const s = new THREE.Sprite(m); s.scale.set(size, size, 1); s.renderOrder = 20; return s;
         };
         const halo = new THREE.Group(); halo.position.copy(this.TAIL_POS);

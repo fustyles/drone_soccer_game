@@ -722,19 +722,23 @@ function createDroneCage(radius, colorHex) {
 }
 
 // 機尾燈：固定在機身正後方的尾桿末端，燈珠＋三層光暈＋點光源，讓操作者一眼判別機頭／機尾。回傳 { group, beaconMat, beaconLight }
-function createTailBeacon() {
+// opts.center：燈裝在機身正中央（機身頂面上），不裝尾桿，四周看到的亮度相同（積木平台的燈光秀用）
+function createTailBeacon(opts) {
+    const center = !!(opts && opts.center);
     const group = new THREE.Group();
     const finLength = 0.07;   // 尾桿沿 -Z 向後伸出，讓燈座凸出於護籠之外
-    const fin = new THREE.Mesh(
-        new THREE.BoxGeometry(0.014, 0.014, finLength),
-        new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.6, roughness: 0.45 }));
-    fin.position.set(0, 0.02, -finLength / 2);
-    fin.castShadow = true;
-    group.add(fin);
+    if (!center) {
+        const fin = new THREE.Mesh(
+            new THREE.BoxGeometry(0.014, 0.014, finLength),
+            new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.6, roughness: 0.45 }));
+        fin.position.set(0, 0.02, -finLength / 2);
+        fin.castShadow = true;
+        group.add(fin);
+    }
 
-    const beaconPos = new THREE.Vector3(0, 0.02, -finLength);
+    const beaconPos = center ? new THREE.Vector3(0, 0.018, 0) : new THREE.Vector3(0, 0.02, -finLength);
     const baseColor = new THREE.Color(0xff1a1a);
-    const beaconRadius = 0.022 / 3;
+    const beaconRadius = center ? 0.011 : 0.022 / 3;
     const beaconMat = new THREE.MeshBasicMaterial({ color: baseColor.clone() });
     beaconMat.userData.baseColor = baseColor;
     const beacon = new THREE.Mesh(new THREE.SphereGeometry(beaconRadius, 12, 12), beaconMat);

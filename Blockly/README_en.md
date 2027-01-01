@@ -461,7 +461,7 @@ Programs can also call `SceneManager.setOutdoor(id)` and `SceneManager.setIndoor
 
 ## Light show (tail light color, brightness, effects, glow)
 
-- The leader and every follower have a **tail light**; the light blocks in the "Fleet" category change its color, brightness and effect. A lit tail light has a large **glow** (additive sprites, no point lights, so 7 drones stay smooth), the arm lights change color with it, and the cage can follow too.
+- The leader and every follower have a **tail light** at the center of the body, equally bright from every side; the light blocks in the "Fleet" category change its color, brightness and effect. A lit tail light has a large **glow** (additive sprites, no point lights, so 7 drones stay smooth), the arm lights change color with it, and the cage can follow too.
 - Blocks:
   - `💡 (target) tail light color (color) brightness (0–100) %`
   - `💡 (target) tail light brightness (0–100) %`: changes only the brightness and keeps the color; 0 turns it off
