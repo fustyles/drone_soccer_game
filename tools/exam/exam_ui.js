@@ -100,9 +100,11 @@
         EX.fieldKey = L.field;
         EX.craftKey = L.craft === 'choose' ? opt.craft : L.craft;
         EX.setWind(opt.wind);
+        EX.sunElev = opt.sun || 60;
         EX.voice = opt.voice;
         EX.buildField();
         EX.buildCraftModel();
+        EX.setSunElevation(EX.sunElev);
         EX.positionMode = opt.flightMode === 'position';
         EX.strictView = opt.mode === 'exam';
         document.body.classList.toggle('ex-strict', opt.mode === 'exam');
@@ -332,8 +334,8 @@
     }
     function tube(points, color) {
         const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0);
-        return new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(8, points.length * 6), 0.04, 6, false),
-            new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75 }));
+        return new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(8, points.length * 6), 0.022, 6, false),   // 細一點，不搶畫面
+            new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6, depthWrite: false }));
     }
     function drawGuides(steps) {
         clearGuides();
@@ -352,7 +354,7 @@
             } else if (gd.type === 'point') {
                 obj = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.04, 8, 32), new THREE.MeshBasicMaterial({ color: GUIDE_COLOR, transparent: true, opacity: 0.85 }));
                 obj.rotation.x = Math.PI / 2;
-                obj.position.copy(EX.P(gd.at[0], gd.at[1], Math.max(0.06, gd.alt)));
+                obj.position.copy(EX.P(gd.at[0], gd.at[1], 0.03));   // 懸停點標示貼在地面（浮在 1.5 公尺會跟應考人眼睛同高，排成一條線擋住視線）
             }
             if (obj) g.add(obj);
             guideObjs.push(obj);
@@ -378,7 +380,7 @@
     function closeModal(id) { const m = $(id); if (m) m.hidden = true; }
 
     // ----- 選單 -----
-    const menuState = { level: 'b2', note: 'general', mode: 'exam', item: 'hover4', wind: 'light', craft: 'big', flightMode: 'attitude', voice: true };
+    const menuState = { level: 'b2', note: 'general', mode: 'exam', item: 'hover4', wind: 'light', craft: 'big', flightMode: 'attitude', voice: true, sun: 60 };
     try { Object.assign(menuState, JSON.parse(localStorage.getItem('examMenu1') || '{}')); } catch (e) { /* 沒有記錄 */ }
     function openMenu() {
         setLock(true);
@@ -400,12 +402,14 @@
                 opt('item', 'free', '自由飛行', '顯示所有航線、不評分', S.item === 'free') + `</div>` +
                 `<h3>飛行模式</h3><div class="ex-grid">${opt('flightMode', 'attitude', '姿態模式', '會定高；放開搖桿會隨風飄、有慣性', S.flightMode === 'attitude')}${opt('flightMode', 'position', '定位模式', '放開搖桿自動煞停懸停', S.flightMode === 'position')}</div>` : '') +
             `<h3>現場風況</h3><div class="ex-grid">` + Object.entries(EX.WIND).map(([k, v]) => opt('wind', k, v.label, '', S.wind === k)).join('') + `</div>` +
+            `<h3>陽光仰角</h3><div class="ex-grid">` + EX.SUN_OPTIONS.map(([d, t]) => opt('sun', String(d), t, d <= 30 ? '陽光偏暖、影子長' : d >= 80 ? '影子幾乎在正下方' : '', +S.sun === d)).join('') + `</div>` +
             `<h3>語音</h3><div class="ex-grid">${opt('voice', '1', '開啟', '監評指示、讀秒、口誦', S.voice)}${opt('voice', '0', '關閉', '', !S.voice)}</div>` +
             `<div class="ex-actions"><button class="ex-b pri" data-ex="go">開始</button></div>`;
         const m = modal('exMenu', html);
         m.querySelectorAll('[data-g]').forEach(b => b.onclick = () => {
             const g = b.dataset.g, v = b.dataset.v;
-            S[g] = g === 'voice' ? v === '1' : v;
+            S[g] = g === 'voice' ? v === '1' : g === 'sun' ? +v : v;
+            if (g === 'sun') EX.setSunElevation(+v);   // 選單背後的考場立即換成新的陽光
             try { localStorage.setItem('examMenu1', JSON.stringify(S)); } catch (e) { /* 無法儲存 */ }
             openMenu();
         });
@@ -413,7 +417,7 @@
             closeModal('exMenu');
             const L2 = LEVELS[S.level];
             const fm = S.mode === 'exam' ? (S.note === 'general' ? 'attitude' : 'position') : S.flightMode;
-            startRun({ level: S.level, note: S.note, mode: S.mode, item: S.item, wind: S.wind, voice: S.voice, flightMode: fm, craft: L2.craft === 'choose' ? S.craft : L2.craft });
+            startRun({ level: S.level, note: S.note, mode: S.mode, item: S.item, wind: S.wind, voice: S.voice, flightMode: fm, craft: L2.craft === 'choose' ? S.craft : L2.craft, sun: +S.sun || 60 });
         };
     }
     EX.openMenu = openMenu;
@@ -764,6 +768,7 @@
 
     // ---------------- 與頁面整合（build_exam.py 在原頁面中呼叫） ----------------
     EX.init = function () {
+        EX.sunElev = +menuState.sun || 60;
         EX.setupDaylight();
         EX.buildField();
         EX.buildCraftModel();
