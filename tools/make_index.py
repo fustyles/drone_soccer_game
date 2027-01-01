@@ -226,8 +226,21 @@ h2.pick { text-align:center; font-size:15px; font-weight:600; color:var(--muted)
 .pick-card b { display:block; font-size:17px; margin-top:6px; }
 .pick-card span { font-size:13px; color:var(--muted); }
 .pick-card.lan .ico { color:var(--violet); } .pick-card.lan:hover { border-color:var(--violet); box-shadow:0 8px 30px rgba(167,139,250,.15); }
-.to-all { font-size:13px; color:var(--cyan); text-decoration:none; white-space:nowrap; }
-.to-all:hover { text-decoration:underline; }
+.cta-all { display:inline-flex; align-items:center; gap:14px; margin-top:20px; padding:14px 22px 14px 26px; border-radius:999px; text-decoration:none;
+  color:var(--text); background:linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(90deg, var(--accent), var(--cyan)) border-box;
+  border:2px solid transparent; box-shadow:0 8px 30px rgba(34,211,238,.18); transition:.15s; text-align:left; }
+.cta-all:hover { transform:translateY(-2px); box-shadow:0 10px 36px rgba(34,211,238,.32); }
+.cta-all b { font-size:20px; letter-spacing:.06em; color:var(--cyan); white-space:nowrap; }
+.cta-all span { font-size:14px; color:var(--muted); }
+.cta-all i { font-style:normal; font-size:22px; font-weight:700; color:var(--accent); animation:cta-bob 1.6s ease-in-out infinite; }
+@keyframes cta-bob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(4px); } }
+@media (max-width:560px) { .cta-all { gap:10px; padding:12px 16px 12px 20px; } .cta-all b { font-size:18px; } .cta-all span { font-size:12px; } }
+.fab-all { position:fixed; right:18px; bottom:18px; z-index:20; padding:12px 18px; border-radius:999px; text-decoration:none; font-weight:700; font-size:15px;
+  color:#022c22; background:linear-gradient(90deg, var(--accent), var(--cyan)); box-shadow:0 6px 24px rgba(0,0,0,.45);
+  opacity:0; pointer-events:none; transform:translateY(10px); transition:.2s; }
+.fab-all.show { opacity:1; pointer-events:auto; transform:none; }
+.all .to-top { float:right; font-size:14px; font-weight:400; color:var(--cyan); text-decoration:none; letter-spacing:0; }
+@media (prefers-reduced-motion: reduce) { .cta-all i { animation:none; } }
 .all { margin-top:46px; }
 .all h2 { font-size:22px; margin:0 0 6px; border-bottom:1px solid var(--line); padding-bottom:10px; }
 .all .lead { color:var(--muted); margin:8px 0 14px; }
@@ -377,7 +390,7 @@ def all_table():
                 (f'<td><a href="{k}/{fn}" target="_blank" rel="noopener" title="{esc(name)}（{esc(SHORT_FOLDER.get(k, k))}）：在新分頁開啟">開啟</a></td>'
                  if exists(k, fn) else '<td class="na">—</td>') for k, *_ in FOLDERS)
             rows.append(f'<tr><td class="gname" title="{esc(desc)}">{esc(name)}</td><td class="ppl">{esc(people)}</td>{cells}</tr>')
-    return (f'<section class="all" id="all-games"><h2>所有遊戲總表</h2>'
+    return (f'<section class="all" id="all-games"><h2>所有遊戲總表<a class="to-top" href="#">↑ 回到上方</a></h2>'
             f'<p class="lead">每個遊戲都有四種操控版本，點「開啟」會在新分頁開始遊戲。區網連線對戰需要先架設伺服器（Android 手機 App 或電腦），請看上方「區網連線對戰」的說明。</p>'
             f'<div class="tbl-wrap"><table><thead><tr><th>遊戲</th><th>人數</th>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div></section>')
 
@@ -408,9 +421,10 @@ def build_index():
   <h1>無人機足球 模擬遊戲</h1>
   <p>在瀏覽器裡練習無人機足球：從自由飛行、AI 對戰、多人同機對戰、FAI 正式賽制，到競速關卡與區網連線比賽。不用安裝，點選下方遊戲即可開始。</p>
   <div class="by">作者：{esc(AUTHOR)}　·　<a href="{SITE}">{SITE.replace("https://", "")}</a>　·　共 {count} 個遊戲網頁</div>
+  <a class="cta-all" href="#all-games"><b>所有遊戲總表</b><span>一張表看完全部遊戲與四種操控版本，點一下直接開始</span><i>↓</i></a>
 </header>
 
-<h2 class="pick">第一步：選擇你的操控方式　<a class="to-all" href="#all-games">或直接看所有遊戲總表 ↓</a></h2>
+<h2 class="pick">第一步：選擇你的操控方式</h2>
 <nav class="picker">{picks}</nav>
 
 <div class="guide"><b>怎麼挑遊戲？</b>　第一次玩先從「入門練習」開始熟悉操控 → 再到「單人挑戰 AI」 → 和朋友一起玩選「多人同機對戰」或「區網連線對戰」 → 想體驗正式比賽選「FAI 正式賽制」；準備考無人機專業操作證選「術科測驗模擬」。卡片上的標籤標示玩家人數與玩法。每個遊戲都能在地面切換有刷／無刷馬達與 3 段速度檔位（B／G 鍵；鍵盤多人版為 Shift+B／Shift+G），預設有刷、低速。</div>
@@ -421,6 +435,20 @@ def build_index():
 
 <footer>無人機足球 模擬遊戲　·　作者：{esc(AUTHOR)}　·　<a href="{SITE}">{SITE}</a><br>3D 引擎：three.js（MIT 授權）</footer>
 </div>
+<a class="fab-all" id="fabAll" href="#all-games">所有遊戲總表 ↓</a>
+<script>
+// 浮動「所有遊戲總表」按鈕：上方大按鈕或總表本身在畫面中時隱藏，其餘時候顯示
+(function () {{
+  const fab = document.getElementById('fabAll'), cta = document.querySelector('.cta-all'), all = document.getElementById('all-games');
+  if (!fab || !cta || !all || !('IntersectionObserver' in window)) return;
+  const seen = new Map();
+  const io = new IntersectionObserver((es) => {{
+    es.forEach(e => seen.set(e.target, e.isIntersecting));
+    fab.classList.toggle('show', !seen.get(cta) && !seen.get(all));
+  }});
+  io.observe(cta); io.observe(all);
+}})();
+</script>
 </body>
 </html>
 '''
