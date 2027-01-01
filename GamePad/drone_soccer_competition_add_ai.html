@@ -2824,15 +2824,17 @@ const GUARD_DIFFICULTY_LEVELS = {
 };
 
 // 守門機左右分工的固定水平偏移量（guardHomeOffsetX，見 RIG_DEFS：±0.28）跟球門框架本身的幾何關係：
-// 框架碰撞管線的中心半徑 RING_CENTER_RADIUS ≈ 0.322，實際碰撞閾值（管粗+機身半徑）≈ 0.122，
-// 算出來的碰撞危險帶是平面半徑 [0.20, 0.444]——0.28 這個分工偏移量剛好落在這個危險帶「正中間」！
+// 框架碰撞管線的中心半徑 RING_CENTER_RADIUS = 0.275，實際碰撞閾值（管粗+護籠半徑）= 0.075 + 0.10 = 0.175，
+// 算出來的碰撞危險帶是平面半徑 [0.10, 0.45]——0.28 這個分工偏移量剛好落在這個危險帶「正中間」！
 // 也就是說，只要守門機的瞄準點 Z 座標剛好等於球門本身的 Z（homeZ，過去「沒有前壓迎擊」時就是這樣），
 // 不管 X 座標怎麼夾在安全範圍內，光是 X=±0.28 這個分工位置本身就幾乎等同直接停在框架上——
 // 這正是「兩台防守機一升空就一直撞防守框」的根本原因：預設待命/不前壓時的瞄準點根本就在框架裡。
 // 解法不是把守門機的分工偏移量改小（那樣會失去左右分工鎮守的效果），而是不管有沒有主動前壓迎擊，
-// 瞄準點的 Z 座標永遠至少要離球門平面 GUARD_HOME_STANDOFF 這麼遠（約需 0.115 公尺才能脫離危險帶，
-// 這裡抓 0.2 公尺留一點餘裕），確保守門機的「待命位置」本身就是安全的，不會一升空就自己撞上去。
-const GUARD_HOME_STANDOFF = 0.2;
+// 瞄準點的 Z 座標永遠至少要離球門平面 GUARD_HOME_STANDOFF 這麼遠（要超過碰撞閾值 0.175 公尺才能脫離危險帶，
+// 再留 0.08 公尺餘裕 ≈ 0.255），確保守門機的「待命位置」本身就是安全的，不會一升空就自己撞上去。
+// 下方保守機的前後邊界最多只讓它往球門多靠 0.03 公尺（≈0.225），仍在碰撞閾值之外；
+// 過去待命深度 0.2、邊界又放寬到 0.15，小於碰撞閾值，保守機在門口左右游移時會一直沿著圓環邊緣自撞。
+const GUARD_HOME_STANDOFF = RING_TUBE_RADIUS + DRONE_CAGE_RADIUS + 0.08;
 
 // ---- AI 前鋒機三難度常量與攻擊曲線庫，逐字移植自 drone_soccer_defense.html 的 ATTACK_DIFFICULTY_LEVELS ----
 // 困難模式額外啟用四個戰術邏輯：smartFeint（假動作改為誘敵，先佯攻縫隙較窄側再切向真正縫隙）、
@@ -3694,6 +3696,7 @@ function resetDefenderRoleState(rig) {
 
 // 積極機：平常在門前隨意走位；敵方前鋒機進入 range 內才上前盯防，偶爾後拉蓄力再衝撞
 // 盯防刻意不精準：慢半拍、小偏移不修正、站位與節奏隨時變化、偶爾遲疑
+// homeZ：球門前安全站位線（球門平面往前 GUARD_HOME_STANDOFF）的 Z 座標
 function updateMarkerDrone(rig, enemy, homeZ, delta) {
     const ring = rig.guardRing, fs = ring.forwardSign;
     const c = rig.constants, m = c.marker;
@@ -3892,7 +3895,9 @@ function updateSingleAIDrone(rig, delta) {
 
     // 積極機：不守門，改為盯防敵方前鋒機（專用函式）
     if (rig.aiRole === 'marker') {
-        updateMarkerDrone(rig, enemy, homeZ, delta);
+        // 積極機的深度都是從「球門前安全站位線」量起（與原版 drone_soccer_competition.html 相同），
+        // 傳入的是站位線而不是球門平面；過去傳球門平面，邊界收束每格把它往球門拉近一段，結果一直貼著圓環自撞
+        updateMarkerDrone(rig, enemy, homeZ - ring.forwardSign * GUARD_HOME_STANDOFF, delta);
         return;
     }
 
@@ -3994,7 +3999,7 @@ function updateSingleAIDrone(rig, delta) {
     // 邊界收束：保守機不會離開門口（左右、高低、前後都限制在守備範圍內；不貼到球門框架上）
     rig.position.x = THREE.MathUtils.clamp(rig.position.x, homeX - c.guardRadiusXY, homeX + c.guardRadiusXY);
     rig.position.y = THREE.MathUtils.clamp(rig.position.y, homeY - 0.4, homeY + 0.4);
-    const keepDepth = THREE.MathUtils.clamp((homeZ - rig.position.z) * ring.forwardSign, GUARD_HOME_STANDOFF - 0.05, Math.max(c.guardDepth, GUARD_HOME_STANDOFF) + 0.05);
+    const keepDepth = THREE.MathUtils.clamp((homeZ - rig.position.z) * ring.forwardSign, GUARD_HOME_STANDOFF - 0.03, Math.max(c.guardDepth, GUARD_HOME_STANDOFF) + 0.05);
     rig.position.z = homeZ - ring.forwardSign * keepDepth;
 
     rig.mesh.position.copy(rig.position);

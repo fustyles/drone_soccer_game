@@ -2862,7 +2862,7 @@ function updateAIDefender(delta) {
 
     // altitudeState === 'flying'：保守機（守門）——在門口不規則游移，不離開門口；
     // 盯人、上前攔截交給真人防守機。前鋒機進到離門約 1.6 公尺內開始注意，約 0.7 公尺內全力攔截
-    const baseStandoff = 0.2; // 球門環縮小（內徑 40cm）後加大待命深度，避免擦撞圓環管
+    const baseStandoff = RING_TUBE_RADIUS + DRONE_CAGE_RADIUS + 0.08; // 待命深度要超過碰撞閾值（管粗 0.075＋護籠 0.10＝0.175）並留餘裕，避免沿圓環邊緣自撞
     aiState.centerShift = Math.min(1, (aiState.centerShift || 0) + 2 * delta);   // 升空後平滑移到球門中央
     const homeX = ring.pos.x + aiState.guardHomeOffsetX * (1 - aiState.centerShift);
     const homeY = ring.pos.y;
@@ -2926,7 +2926,7 @@ function updateAIDefender(delta) {
     // 邊界收束：不離開門口
     aiState.position.x = THREE.MathUtils.clamp(aiState.position.x, homeX - c.guardRadiusXY, homeX + c.guardRadiusXY);
     aiState.position.y = THREE.MathUtils.clamp(aiState.position.y, homeY - 0.4, homeY + 0.4);
-    const keepDepth = THREE.MathUtils.clamp((ring.pos.z - aiState.position.z) * ring.forwardSign, baseStandoff - 0.05, baseStandoff + c.guardDepth + 0.05);
+    const keepDepth = THREE.MathUtils.clamp((ring.pos.z - aiState.position.z) * ring.forwardSign, baseStandoff - 0.03, baseStandoff + c.guardDepth + 0.05);
     aiState.position.z = ring.pos.z - ring.forwardSign * keepDepth;
 
     aiState.mesh.position.copy(aiState.position);
