@@ -2650,7 +2650,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
         const RING_TUBE_RADIUS = 0.075;   // 球門圓環管粗半徑（管寬 15 公分，使外徑 = 2×(0.20+0.15) = 70 公分）
         // AI 守門機的待命／起降點與守備位置：一律在球門正前方（往場中央）這麼遠，不站在球門平面上——
         // 否則待命點就在圓環框架的碰撞範圍內，守門機會一直撞球框（管半徑＋球籠半徑＋5 公分餘裕）
-        const GUARD_HOME_STANDOFF = RING_TUBE_RADIUS + DRONE_CAGE_RADIUS + 0.05;
+        const GUARD_HOME_STANDOFF = RING_TUBE_RADIUS + DRONE_CAGE_RADIUS + 0.08;   // 超過碰撞閾值並留餘裕，下方前後邊界最多再靠近 0.03
         const RING_CENTER_RADIUS = RING_CLEAR_RADIUS + RING_TUBE_RADIUS; // 圓環管中心線半徑 (TorusGeometry 用)
 
         // 球門高度：參考實際充氣場地，球門圓環高掛在網籠上方（頂樑底部約 2.78 公尺）。
@@ -5378,9 +5378,9 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             aiState.position.y = THREE.MathUtils.clamp(aiState.position.y, homeY - 0.4, homeY + 0.4);
             const maxDepth = c.guardDepth + 0.05;
             if (homeZ < 0) {
-                aiState.position.z = THREE.MathUtils.clamp(aiState.position.z, homeZ - 0.05, homeZ + maxDepth);
+                aiState.position.z = THREE.MathUtils.clamp(aiState.position.z, homeZ - 0.03, homeZ + maxDepth);
             } else {
-                aiState.position.z = THREE.MathUtils.clamp(aiState.position.z, homeZ - maxDepth, homeZ + 0.05);
+                aiState.position.z = THREE.MathUtils.clamp(aiState.position.z, homeZ - maxDepth, homeZ + 0.03);
             }
 
             aiState.mesh.position.copy(aiState.position);

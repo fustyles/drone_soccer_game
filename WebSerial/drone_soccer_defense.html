@@ -2651,7 +2651,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
         const RING_TUBE_RADIUS = 0.075;   // 球門圓環管粗半徑（管寬 15 公分，使外徑 = 2×(0.20+0.15) = 70 公分）
         // AI 守門機的待命／起降點與守備位置：一律在球門正前方（往場中央）這麼遠，不站在球門平面上——
         // 否則待命點就在圓環框架的碰撞範圍內，守門機會一直撞球框（管半徑＋球籠半徑＋5 公分餘裕）
-        const GUARD_HOME_STANDOFF = RING_TUBE_RADIUS + DRONE_CAGE_RADIUS + 0.05;
+        const GUARD_HOME_STANDOFF = RING_TUBE_RADIUS + DRONE_CAGE_RADIUS + 0.08;   // 超過碰撞閾值並留餘裕，下方前後邊界最多再靠近 0.03
         // 「減速→近垂直陡升/陡降→加速前衝」突襲動作的共用時間軸與空間參數（不隨難度變動，只有觸發機率與加速倍率依難度而定）：
         // 靠近球門到一定距離內、且尚未進入最後衝刺時，前鋒機有機率先幾乎煞停原地，接著近乎垂直地陡升或陡降拉開一段高度，
         // 甩開原本鎖定它水平位置的防守機視線角度，最後再朝縫隙方向瞬間加速衝刺穿越球門
@@ -6301,7 +6301,7 @@ function createTurfMaterial(w, d, { base = '#156a25', diffuse = 1, glow = 0.8, s
             // 邊界收束：不離開門口
             aiState.position.x = THREE.MathUtils.clamp(aiState.position.x, keepX - c.guardRadiusXY, keepX + c.guardRadiusXY);
             aiState.position.y = THREE.MathUtils.clamp(aiState.position.y, homeY - 0.4, homeY + 0.4);
-            const keepDepth = THREE.MathUtils.clamp((homeZ - aiState.position.z) * ring.forwardSign, -0.05, c.guardDepth + 0.05);
+            const keepDepth = THREE.MathUtils.clamp((homeZ - aiState.position.z) * ring.forwardSign, -0.03, c.guardDepth + 0.05);
             aiState.position.z = homeZ - ring.forwardSign * keepDepth;
 
             aiState.mesh.position.copy(aiState.position);
