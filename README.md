@@ -150,7 +150,7 @@
 | [WebSerial_PS2_droneSoccer_ESP32](PS2/PS2_WebSerial/WebSerial_PS2_droneSoccer_ESP32/) | ESP32：USB 序列埠 115200 | DAT 19、CMD 23、SEL 5、CLK 18 |
 | [WebSerial_PS2_droneSoccer_UNO](PS2/PS2_WebSerial/WebSerial_PS2_droneSoccer_UNO/) | Arduino UNO：USB 序列埠 115200 | DAT 12、CMD 11、SEL 10、CLK 13 |
 
-- 每個範例資料夾內有 .ino（Arduino 程式，需安裝 PS2X_lib 函式庫）、.xml（積木程式檔，可匯入積木編輯器）、.png（積木程式截圖）
+- 每個範例資料夾內有 .ino（Arduino 程式，需安裝 PS2 資料夾內的 PS2X_lib 函式庫）、.xml（積木程式檔，可匯入積木編輯器）、.png（積木程式截圖）
 - 各資料夾另附「Claude 改寫遊戲提示詞.txt」：請 Claude 修改遊戲網頁支援控制板時使用的說明
 
 ### PS2 無線接收器轉接板接線
@@ -180,8 +180,7 @@ PS2 無線接收器插在轉接板上，轉接板用 6 條線接到開發板（�
 
 | 開發板 | 函式庫 | 說明 |
 |---|---|---|
-| Arduino UNO、Arduino NANO | [PS2X_lib（madsci1016／Arduino-PS2X）](https://github.com/madsci1016/Arduino-PS2X) | 最常用的原版函式庫；把 PS2X_lib 資料夾放進 Arduino 的 libraries 資料夾。UNO 範例程式用這個 |
-| NodeMCU-32S、Web:Bit（ESP32） | [Arduino-PS2X-ESP32（MyArduinoLib）](https://github.com/MyArduinoLib/Arduino-PS2X-ESP32) | 由原版改寫、加上 ESP32 支援，標頭檔一樣是 PS2X_lib.h，ESP32 範例程式用這個；Web:Bit 也是 ESP32，腳位用 GPIO 19、23、5、18。原版與 ESP32 版標頭檔同名，同一台電腦兩個都裝時 Arduino IDE 可能選錯，建議只裝要用的那一個 |
+| Arduino UNO、Arduino NANO、NodeMCU-32S、Web:Bit（ESP32） | [PS2X_lib（PS2 資料夾內 PS2X_lib.zip）](PS2/PS2X_lib.zip) | 本專案範例程式使用的函式庫，UNO 與 ESP32 範例程式都用這一套。以原版 PS2X_lib v1.8（Bill Porter，GitHub：madsci1016／Arduino-PS2X）為基礎，加上 ESP32 支援，同一套就能用在 Arduino UNO、NANO 與 ESP32 開發板；Web:Bit 也是 ESP32，腳位用 GPIO 19、23、5、18。安裝：解壓縮後把 PS2X_lib 資料夾放進 Arduino 的 libraries 資料夾（通常在「文件\Arduino\libraries」），重新開啟 Arduino IDE。若電腦裡已裝過其他同名的 PS2X_lib（例如原版或其他 ESP32 改版），請先移除，避免 Arduino IDE 選錯 |
 | Raspberry Pi Pico W | [PsxNewLib（SukkoPera）](https://github.com/SukkoPera/PsxNewLib) | 可用任意腳位的 PsxControllerBitBang；函式庫標示支援所有架構，但專案頁列出的是 Arduino UNO、NANO、Mega 等板子，沒有提到 RP2040，使用前請先實測。需另裝 DigitalIO 函式庫（作者建議從 GitHub 安裝，程式庫管理員的版本有編譯問題）；指令與 PS2X 不同，範例程式要改寫。Arduino 開發板套件用 Earle F. Philhower 的 Raspberry Pi Pico/RP2040。注意：原版 PS2X_lib 在 Pico 上雖然能編譯，但它走的是為 PIC32 寫的腳位暫存器程式，設定（SET）與清除（CLR）暫存器位置跟 RP2040 相反，訊號會反相，不建議直接使用 |
 | BBC micro:bit | [pxt-ps2-controller（gbraad，MakeCode 擴充）](https://github.com/gbraad/pxt-ps2-controller) | MakeCode 的「擴充功能」貼上 GitHub 網址即可加入；SPI 用 P13、P14、P15，CS 固定在 P12。這個擴充的提交次數很少、尚有未解決的問題回報，請先實測 |
 
@@ -190,7 +189,7 @@ PS2 無線接收器插在轉接板上，轉接板用 6 條線接到開發板（�
 ### 接線與測試步驟
 
 1. 開發板先拔掉 USB 斷電，再依上表用杜邦線把轉接板接到開發板，接好後把 PS2 無線接收器插上轉接板
-2. Arduino IDE 依上方「各開發板的 PS2 函式庫」安裝對應的函式庫（UNO、NANO 用原版，NodeMCU-32S、Web:Bit 用 ESP32 版），開啟 PS2 資料夾內對應的範例程式（ESP32 或 UNO）
+2. Arduino IDE 安裝 PS2 資料夾內的 PS2X_lib 函式庫（UNO、NANO、NodeMCU-32S、Web:Bit 都用這一套，見上方「各開發板的 PS2 函式庫」），開啟 PS2 資料夾內對應的範例程式（ESP32 或 UNO）
 3. 使用其他開發板時，確認程式開頭 PS2_DAT、PS2_CMD、PS2_SEL、PS2_CLK 四行的腳位：NANO 與 UNO 相同、Web:Bit 與 NodeMCU-32S 相同（GPIO 19、23、5、18），範例程式不用改；Pico W 改寫 GP 後面的數字，並改用上方 Pico W 的函式庫（指令不同，程式要改寫）。micro:bit 沒有附範例程式，接線照上表，讀取程式需另外撰寫（例如在 MakeCode 加入上方的 pxt-ps2-controller 擴充），送出的資料格式要與下方相同
 4. 上傳程式後打開 PS2 手把電源，等手把與接收器配對完成（指示燈由閃爍變恆亮），再按 ANALOG 鍵讓紅燈亮起（類比模式）
 5. 打開序列埠監控視窗（115200）確認：出現「連接成功」表示開發板已讀到接收器。序列埠版範例接著會一直送出 8 個數字（4 個搖桿值和 R1、R2、L1、L2），推動搖桿時數字跟著變化，按下按鍵時那一筆會出現 1；藍牙版範例的搖桿數值只經藍牙送出，監控視窗不會出現數字，直接開遊戲連接即可
@@ -295,7 +294,7 @@ WebBluetooth/    藍牙控制板版
 WebSerial/       序列埠控制板版
   └ lib/three/   每個版本資料夾各一份 three.js r128
 Blockly/         無人機積木飛控（Blockly/index.html）與 FPV 穿越闖關（Blockly/fpv.html）
-PS2/             PS2 手把控制板範例程式（藍牙 ESP32；序列埠 ESP32、Arduino UNO）、接線對照表與 Claude 改寫遊戲提示詞
+PS2/             PS2 手把控制板範例程式（藍牙 ESP32；序列埠 ESP32、Arduino UNO）、PS2X_lib 函式庫、接線對照表與 Claude 改寫遊戲提示詞
 android/         區網主機 Android App（手機開熱點當連線伺服器；建置與使用見 android/App使用說明.md）
 .github/         GitHub 自動建置 Android App（APK）的設定
 tools/           維護用程式（共用程式同步、圖示、樣式、連線版與本頁產生器）
