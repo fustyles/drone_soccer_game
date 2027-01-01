@@ -587,6 +587,8 @@ window.I18N_EN = {
 "主畫面視角只能是：跟隨、全場、自由、FPV": "Main view must be one of: Chase, Overview, Free, FPV",
 "主畫面視角：FPV（前鏡頭第一人稱，右上小畫面改為跟隨視角）": "Main view: FPV (front camera first-person; the small feed at the top-right switches to the chase view)",
 "主畫面視角：{0}": "Main view: {0}",
+"主畫面視角：全場（執行中也能用滑鼠拖曳旋轉、滾輪縮放、右鍵平移；雙擊畫面回到預設位置）": "Main view: Overview (drag to rotate, scroll to zoom, right-drag to pan — even while running; double-click the view to reset)",
+"主畫面視角：回到預設位置": "Main view: back to the default position",
 "主畫面視角：自由（網籠內繞著無人機；滑鼠拖曳旋轉、滾輪拉近拉遠）": "Main view: free (orbit around the drone inside the cage; drag to rotate, scroll to zoom)",
 "之前平均（{0} 次）": "Earlier average ({0} flights)",
 "事件": "Event",

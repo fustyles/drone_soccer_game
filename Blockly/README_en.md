@@ -134,7 +134,7 @@ Both the block simulator and the FPV gate challenge have a "🎮 Gamepad" button
 - **Camera feeds**: the camera button at the top or key V cycles "front + down / front only / down only / hidden". Hidden feeds are not drawn, but AI recognition and snapshots still work.
 - **Main view**: the view button above the 3D view or key C cycles "chase / overview / free / FPV".
   - **Chase**: the camera sits behind and above the drone and turns with its nose.
-  - **Overview**: fixed above the south side of the field, looking over the whole cage.
+  - **Overview**: looks over the whole cage from above the south side. **Even while a program runs** you can drag to rotate, scroll to zoom and right-drag to pan to find the best angle and distance for a light show or formation flight; your angle is kept, and double-clicking the 3D view resets it.
   - **Free**: the camera moves inside the cage, starting about 1.5 m behind the drone at a near-level angle; drag to orbit around the drone and scroll to zoom (0.3–2.5 m). It follows the drone while keeping the angle you chose and never leaves the cage.
   - **FPV**: the main view becomes the front camera's first-person view (like flying with FPV goggles), with a crosshair in the center and "FPV front camera" at the top; the small front camera frame at the top-right shows the chase view instead (picture-in-picture swap); the down camera is unchanged.
   - The central 4:3 area of the main view matches the front camera image (640×480) exactly, so YOLO boxes and pose skeletons are drawn directly on the main view; wide screens show more at the sides, portrait screens more above and below.
@@ -513,7 +513,7 @@ Programs can also call `SceneManager.setOutdoor(id)` and `SceneManager.setIndoor
 
 ## View and traces
 
-- While a program runs the view follows the drone and the mouse can't turn it; with no program running and the drone stopped or hovering, the chase and overview views can be dragged, zoomed and panned with the mouse (the free view works as before).
+- While a program runs the chase view follows the drone and the mouse can't turn it; with no program running and the drone stopped or hovering it can be dragged, zoomed and panned with the mouse. The overview can be adjusted with the mouse at any time, including while running, and the free view works as before. Double-click the 3D view to return to the current view's default position.
 - Picking A / B or ticking "Show trace" in the trace panel frames the whole trace, ready for close inspection with the mouse. The FPV page works the same way: locked during the race, draggable while waiting or afterwards, and "View this trace" frames the trace.
 
 ## Cargo missions (magnet)

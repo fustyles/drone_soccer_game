@@ -407,7 +407,11 @@
         /* 目錄圖示靠左緊排（覆蓋外掛的左內距） */
         .blocklyToolbox .blocklyToolboxCategory { height: auto !important; min-height: 50px; padding: 5px 10px 5px 6px !important; box-sizing: border-box; }
         .blocklyToolbox .blocklyToolboxCategory img { display: block; margin-right: 4px; }
-        .blocklyToolbox .blocklyToolboxCategory input[type="checkbox"] { margin: 0 8px 0 10px; }
+        /* 「自動關閉」列：核取方塊放大到和目錄圖示同列高，文字與方塊一起在整列垂直置中 */
+        .blocklyToolbox .blocklyToolboxCategory:has(input[type="checkbox"]) { display: flex; align-items: center; }
+        .blocklyToolbox .blocklyToolboxCategory:has(input[type="checkbox"]) .blocklyTreeRowContentContainer { display: flex; align-items: center; width: 100%; min-height: 40px; }
+        .blocklyToolbox .blocklyToolboxCategory input[type="checkbox"] { flex: none; width: 24px !important; height: 24px !important; margin: 0 10px 0 10px; cursor: pointer; accent-color: #475569; }
+        .blocklyToolbox .blocklyToolboxCategory:has(input[type="checkbox"]) .blocklyToolboxCategoryLabel { line-height: 24px; }
 
         /* 窄螢幕／直向：上方 3D、下方積木 */
         @media (max-width: 900px), (orientation: portrait) and (max-width: 1100px) {
@@ -2175,6 +2179,7 @@ function initScene() {
     orbitControls.enabled = false;
     // 沒在執行程式時用滑鼠拖曳、滾輪：改成使用者自己的視角（看場景、看軌跡）
     orbitControls.addEventListener('start', () => { if (cameraMode !== 2 && mouseViewFree()) userView = true; });
+    renderer.domElement.addEventListener('dblclick', () => resetUserView());
 
     onWindowResize();
     window.addEventListener('resize', onWindowResize);
@@ -9000,7 +9005,7 @@ function setCameraMode(m) {
     document.getElementById('camText').innerText = CAMERA_MODES[cameraMode];
     applyFpvMode();
     showSystemNotification(cameraMode === CAM_FPV ? L('主畫面視角：FPV（前鏡頭第一人稱，右上小畫面改為跟隨視角）')
-        : cameraMode === 2 ? L('主畫面視角：自由（網籠內繞著無人機；滑鼠拖曳旋轉、滾輪拉近拉遠）') : LT`主畫面視角：${CAMERA_MODES[cameraMode]}`);
+        : cameraMode === 2 ? L('主畫面視角：自由（網籠內繞著無人機；滑鼠拖曳旋轉、滾輪拉近拉遠）') : cameraMode === 1 ? L('主畫面視角：全場（執行中也能用滑鼠拖曳旋轉、滾輪縮放、右鍵平移；雙擊畫面回到預設位置）') : LT`主畫面視角：${CAMERA_MODES[cameraMode]}`);
 }
 // FPV：主畫面切換成前鏡頭；右上「前鏡頭」小框改顯示跟隨視角（子母畫面互換）
 function applyFpvMode() {
@@ -9041,12 +9046,14 @@ function enterFreeCam() {
     _freeLast.copy(drone.position);
     orbitControls.update();
 }
-// 滑鼠視角：執行程式時鎖定（鏡頭跟著無人機）；沒在執行、而且無人機停著或懸停時，跟隨、全場視角也能用滑鼠拖曳旋轉、滾輪縮放、右鍵平移
+// 滑鼠視角：「全場」隨時都能用滑鼠拖曳旋轉、滾輪縮放、右鍵平移（執行程式時也可以，調好的角度會一直保留，雙擊畫面回到預設）；
+//   「跟隨」在執行程式時鎖定（鏡頭跟著無人機），沒在執行、而且無人機停著或懸停時才能用滑鼠
 //   拖曳過就維持使用者的視角，直到開始執行程式或無人機開始移動；「自由」視角照舊一直可以用滑鼠
 let userView = false;
 function mouseViewFree() {
     if (SceneEditor.active || cameraMode === CAM_FPV) return false;
     if (cameraMode === 2) return true;
+    if (cameraMode === 1) return true;   // 全場視角：鏡頭本來就不跟著無人機，執行程式時也能用滑鼠調整（燈光秀、群飛找最佳角度）
     const d = VIEW.d();
     return !Prog.running && d.velocity.length() < 0.15;
 }
@@ -9062,6 +9069,16 @@ function frameObjects(objs) {
     orbitControls.update(); userView = true;
 }
 const CHASE_CAM_MAX_Y = 2.55;
+const OVERVIEW_TARGET = new THREE.Vector3(0, 0.2, 0.4);
+// 雙擊 3D 畫面：放棄滑鼠調整過的視角，回到目前視角模式的預設位置
+function resetUserView() {
+    if (SceneEditor.active || cameraMode === CAM_FPV) return;
+    if (cameraMode === 2) { enterFreeCam(); return; }
+    if (!userView) return;
+    userView = false;
+    if (cameraMode === 1) orbitControls.target.copy(OVERVIEW_TARGET);
+    showSystemNotification(L('主畫面視角：回到預設位置'));
+}
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3();
 // 鏡頭跟隨的平滑量依實際經過時間換算（與畫面更新率無關）：
 //   原本每格固定追 12%，遇到某一格特別久（瀏覽器忙、垃圾回收）時無人機一次移動很多、鏡頭卻只追一點，畫面就會跳一下
@@ -9074,7 +9091,7 @@ function updateCamera(dt = 1 / 60) {
         const free = mouseViewFree();
         if (orbitControls.enabled !== free) {
             orbitControls.enabled = free;
-            if (free) { orbitControls.maxDistance = 14; orbitControls.minDistance = 0.3; if (!userView) orbitControls.target.copy(drone.position); }
+            if (free) { orbitControls.maxDistance = 14; orbitControls.minDistance = 0.3; if (!userView) { if (cameraMode === 1) orbitControls.target.copy(OVERVIEW_TARGET); else orbitControls.target.copy(drone.position); } }
         }
         if (!free) userView = false;
         if (userView) { orbitControls.update(); return; }
@@ -9088,7 +9105,8 @@ function updateCamera(dt = 1 / 60) {
     } else if (cameraMode === 1) {
         // 全場：從南側上方俯瞰整個場地
         camera.position.lerp(_v1.set(0, 5.2, -6.6), camFollow(0.08, dt));
-        camera.lookAt(0, 0.2, 0.4);
+        camera.lookAt(OVERVIEW_TARGET);
+        if (orbitControls.enabled) orbitControls.target.copy(OVERVIEW_TARGET);   // 第一次拖曳時以場地中央為旋轉中心，畫面不會跳
     } else {
         // 鏡頭跟著無人機平移（保持使用者轉好的角度），並限制在網籠內
         _v1.copy(drone.position).sub(_freeLast);

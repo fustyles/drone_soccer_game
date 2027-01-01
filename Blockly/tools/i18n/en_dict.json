@@ -2625,5 +2625,7 @@
  "🥅 場地網框：顯示": "🥅 Arena cage: shown",
  "🥅 場地網框：隱藏（畫面暫時不顯示，碰撞邊界仍然存在）": "🥅 Arena cage: hidden (not drawn for now; the boundary and collisions still apply)",
  "🥅 場地網框 %1": "🥅 Arena cage %1",
- "暫時隱藏或顯示場地的充氣柱框架與防護網，例如燈光秀時不讓框遮住燈光。只影響畫面，場地邊界與碰撞不變；按「重設」或重新執行時自動恢復顯示。": "Temporarily hides or shows the arena's inflatable frame and safety net, e.g. so the frame does not block a light show. Only the picture changes; the field boundary and collisions stay the same. It comes back automatically on Reset or the next Run."
+ "暫時隱藏或顯示場地的充氣柱框架與防護網，例如燈光秀時不讓框遮住燈光。只影響畫面，場地邊界與碰撞不變；按「重設」或重新執行時自動恢復顯示。": "Temporarily hides or shows the arena's inflatable frame and safety net, e.g. so the frame does not block a light show. Only the picture changes; the field boundary and collisions stay the same. It comes back automatically on Reset or the next Run.",
+ "主畫面視角：全場（執行中也能用滑鼠拖曳旋轉、滾輪縮放、右鍵平移；雙擊畫面回到預設位置）": "Main view: Overview (drag to rotate, scroll to zoom, right-drag to pan — even while running; double-click the view to reset)",
+ "主畫面視角：回到預設位置": "Main view: back to the default position"
 }
