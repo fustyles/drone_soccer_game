@@ -103,7 +103,7 @@
 
 | 遊戲 | 說明 | 人數 | 鍵盤／觸控 | 遊戲手把 | 藍牙控制板 | 序列埠控制板 |
 |---|---|---|---|---|---|---|
-| 多旋翼機術科測驗 | 基本級（未達 2 公斤、級別 I）與高級第一～三組：真實比例考場、考試機與風，飛行前後檢查、設定飛行任務、四面停懸、8 字、矩形航線、側飛、五邊、緊急返航與口頭問答，自動評分並產生術科測驗報告表；可選模擬考或單項練習。 | 1 人、測驗 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_exam_multirotor.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_exam_multirotor.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_exam_multirotor.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_exam_multirotor.html) |
+| 多旋翼機術科測驗 | 基本級（未達 2 公斤、級別 I）、高級第一～三組與屆期換證（25 公斤以上，級別 II／III）：真實比例考場、考試機與風，飛行前後檢查、設定飛行任務、四面停懸、8 字、矩形航線、側飛、五邊、緊急返航與口頭問答，自動評分並產生術科測驗報告表；可選模擬考或單項練習。 | 1 人、測驗 | [開啟](https://fustyles.github.io/drone_soccer_game/Keyboard/drone_exam_multirotor.html) | [開啟](https://fustyles.github.io/drone_soccer_game/GamePad/drone_exam_multirotor.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebBluetooth/drone_exam_multirotor.html) | [開啟](https://fustyles.github.io/drone_soccer_game/WebSerial/drone_exam_multirotor.html) |
 
 ### 區網連線對戰
 
