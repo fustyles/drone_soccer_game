@@ -87,7 +87,7 @@
                 if (c.air && dist <= zone && headOK && altOK && stable) {
                     if (!st.anchor) st.anchor = { x: c.x, y: c.y };
                     st.count += dt;
-                    if (Math.hypot(c.x - st.anchor.x, c.y - st.anchor.y) > (EX.craftKey === 'big' ? 1.4 : 1.0)) fault('懸停時位置不穩定（受風飄移未即時修正）');
+                    if (Math.hypot(c.x - st.anchor.x, c.y - st.anchor.y) > (EX.craft().drift || 1.0)) fault('懸停時位置不穩定（受風飄移未即時修正）');
                 } else if (st.count > 0.3) {
                     st.count = 0; st.anchor = null;
                     EX.hint(!headOK ? `機頭應${HEAD_NAME[o.head]}，重新讀秒` : !altOK ? '高度不在約 1～2 公尺，重新讀秒' : '位置不穩定，重新讀秒');
@@ -118,8 +118,8 @@
             tick(st, dt) {
                 const c = ctx();
                 st.t += dt;
-                // 剛離開上一個定點時給 1.5 秒轉向與加速
-                if (st.t > 1.5) monitor(st, cfg, c, dt);
+                // 剛離開上一個定點時給 1.5 秒轉向與加速；重型機偏航較慢（每秒 50°、38°），依偏航速度等比延長
+                if (st.t > 1.5 * Math.max(1, 70 / EX.craft().yaw)) monitor(st, cfg, c, dt);
                 else if (cfg.corr && c.air && !cfg.corr(c)) fault(cfg.corrMsg);
                 const arrived = Math.hypot(c.x - bx, c.y - by) <= (o.arrive || 1.0);
                 if (arrived && o.onArrive) o.onArrive(c);
@@ -149,7 +149,7 @@
                 if (st.t > 1.0) monitor(st, cfg, c, dt);
                 EX.progress = Math.max(0, Math.min(1, st.swept / (Math.PI * 2)));
                 const [ex, ey] = o.end;
-                return st.swept >= Math.PI * 2 - 0.35 && Math.hypot(c.x - ex, c.y - ey) < 2.5;
+                return st.swept >= Math.PI * 2 - 0.35 && Math.hypot(c.x - ex, c.y - ey) < 2.5 * EX.fk();
             },
             done() { EX.progress = null; }
         };
@@ -175,7 +175,7 @@
 
     // ---------------- 項目組合 ----------------
     function fourFaces(text0) {
-        const H = [0, 0], f = { zone: 1.0, failR: 1.0 };
+        const H = [0, 0], hr = EX.hr(), f = { zone: hr, failR: hr };
         return [
             hover(Object.assign({ at: H, head: 'OUT', text: text0 || '機頭朝外，自 H 點起飛至約 1～2 公尺，定點懸停 5 秒' }, f)),
             hover(Object.assign({ at: H, head: 'RIGHT', cw: true, text: '機頭順時針旋轉 90°，側面懸停 5 秒' }, f)),
@@ -186,7 +186,7 @@
     }
     // 矩形航線（route：依序經過的點名與座標）
     function rectangle(pts, band, startText) {
-        const H = [0, 0], steps = [hover({ at: H, head: 'OUT', zone: 1.0, failR: 1.0, text: startText })];
+        const H = [0, 0], hr = EX.hr(), steps = [hover({ at: H, head: 'OUT', zone: hr, failR: hr, text: startText })];
         const legs = [];
         const go = (a, b, name) => legs.push([a, b, name]);
         // 先往左順時針一圈，回 H 反轉，再往右逆時針一圈
@@ -197,19 +197,21 @@
             const dir = Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]) ? (b[0] > a[0] ? 'RIGHT' : 'LEFT') : (b[1] > a[1] ? 'OUT' : 'IN');
             steps.push(fly({ from: a, to: b, band, nose: 'travel', arrive: band, text: `機頭朝飛行方向（${HEAD_NAME[dir]}），飛往 ${name}${i === 4 ? '，到 H 後反轉往右' : ''}` }));
             if (name !== 'H') steps.push(hover({ at: b, zone: band * 0.8, text: `於 ${name} 定點懸停 5 秒` }));
+            // 重型機（偏航每秒 50°以下）在 H 點反轉 180° 需要好幾秒：H 是定點，允許停下來轉向（讀秒 1 秒），再往右飛第二圈
+            else if (i === 4 && EX.craft().yaw < 70) steps.push(hover({ at: H, head: 'RIGHT', zone: hr * 1.5, secs: 1, text: '於 H 點停住，反轉機頭朝右（轉好後讀秒 1 秒）' }));
         });
-        steps.push(hover({ at: H, head: 'OUT', zone: 1.0, secs: 3, text: '回到 H 點，機頭朝外並維持等高懸停' }));
+        steps.push(hover({ at: H, head: 'OUT', zone: hr, secs: 3, text: '回到 H 點，機頭朝外並維持等高懸停' }));
         return steps;
     }
     function figure8() {
-        const H = [0, 0], P4 = [0, 6];
+        const k = EX.fk(), hr = EX.hr(), H = [0, 0], P4 = [0, 6 * k];   // k：重型場地放大倍率
         return [
-            hover({ at: H, head: 'OUT', zone: 1.0, failR: 1.0, text: '機頭朝外，自 H 點起飛至約 1～2 公尺，定點懸停 5 秒' }),
-            fly({ from: H, to: P4, nose: 'OUT', band: 2, arrive: 1.5, noStop: false, text: '機頭朝外，前進至 P4' }),
-            arc({ center: [-6, 6], R: 6, band: 2, dir: 1, end: P4, text: '機頭朝飛行方向，向左前方逆時針繞行 P4→P1→P2→P3→P4 一圈' }),
-            arc({ center: [6, 6], R: 6, band: 2, dir: -1, end: P4, text: '再向右前方順時針繞行 P4→P5→P6→P7→P4 一圈' }),
-            fly({ from: P4, to: H, nose: 'OUT', band: 2, arrive: 1.0, noStop: false, text: '機頭朝外，後退返航起降點 H' }),
-            hover({ at: H, head: 'OUT', zone: 1.0, secs: 3, text: '機頭朝外，維持等高懸停' }),
+            hover({ at: H, head: 'OUT', zone: hr, failR: hr, text: '機頭朝外，自 H 點起飛至約 1～2 公尺，定點懸停 5 秒' }),
+            fly({ from: H, to: P4, nose: 'OUT', band: 2 * k, arrive: 1.5 * k, noStop: false, text: '機頭朝外，前進至 P4' }),
+            arc({ center: [-6 * k, 6 * k], R: 6 * k, band: 2 * k, dir: 1, end: P4, text: '機頭朝飛行方向，向左前方逆時針繞行 P4→P1→P2→P3→P4 一圈' }),
+            arc({ center: [6 * k, 6 * k], R: 6 * k, band: 2 * k, dir: -1, end: P4, text: '再向右前方順時針繞行 P4→P5→P6→P7→P4 一圈' }),
+            fly({ from: P4, to: H, nose: 'OUT', band: 2 * k, arrive: hr, noStop: false, text: '機頭朝外，後退返航起降點 H' }),
+            hover({ at: H, head: 'OUT', zone: hr, secs: 3, text: '機頭朝外，維持等高懸停' }),
         ];
     }
     function sideMoves() {
@@ -229,21 +231,21 @@
             hover({ at: H, head: 'OUT', zone: 1.2, secs: 3, text: '轉機頭朝外，維持等高懸停' }),
         ];
     }
-    // 高度保持五邊飛行（級別 I：最小操作空域 80 m × 20 m、高度約 20 公尺）
+    // 高度保持五邊飛行（級別 I：最小操作空域 80 m × 20 m、高度約 20 公尺；級別 II／III：120 × 30／160 × 40，水平尺寸等比放大）
     function fiveLegs(s) {
-        const H = [0, 0], W1 = [s * 30, 0], W2 = [s * 36, 12], W3 = [-s * 36, 12], W4 = [-s * 30, 0];
-        const space = (c) => { if (c.x < -42 || c.x > 42 || c.y < -7 || c.y > 15.5) fault('超出最小操作空域'); };
+        const k = EX.fk(), H = [0, 0], W1 = [s * 30 * k, 0], W2 = [s * 36 * k, 12 * k], W3 = [-s * 36 * k, 12 * k], W4 = [-s * 30 * k, 0];
+        const space = (c) => { if (c.x < -42 * k || c.x > 42 * k || c.y < -7 * k || c.y > 15.5 * k) fault('超出最小操作空域'); };
         const hi = [14, 26], hiMsg = '未保持約 20 公尺等高飛行';
         return [
-            fly({ from: H, to: W1, nose: 'travel', band: 3, arrive: 6, alt: [0.7, 26], guideAlt: 12, extra: space,
-                corrMsg: '第一邊未準確通過 P3 至 P7 延伸線上方', corrIf: (c) => Math.abs(c.x) <= 26,
+            fly({ from: H, to: W1, nose: 'travel', band: 3 * k, arrive: 6 * k, alt: [0.7, 26], guideAlt: 12, extra: space,
+                corrMsg: '第一邊未準確通過 P3 至 P7 延伸線上方', corrIf: (c) => Math.abs(c.x) <= 26 * k,
                 onArrive: (c) => { if (c.h < 14) fault('第一邊結束時未爬升至約 20 公尺'); },
                 text: '旋轉機頭朝頂風方向，第一邊：沿跑道爬升至約 20 公尺' }),
-            fly({ from: W1, to: W2, nose: 'travel', band: 8, arrive: 6, alt: hi, altStrict: true, altMsg: hiMsg, guideAlt: 20, extra: space, text: '第二邊：轉向外側，保持約 20 公尺等高、等速' }),
-            fly({ from: W2, to: W3, nose: 'travel', band: 8, arrive: 6, alt: hi, altStrict: true, altMsg: hiMsg, guideAlt: 20, extra: space, text: '第三邊：與跑道平行飛行，保持等高、等速' }),
-            fly({ from: W3, to: W4, nose: 'travel', band: 8, arrive: 3.5, alt: hi, altStrict: true, altMsg: hiMsg, guideAlt: 20, extra: space, text: '第四邊：轉回跑道方向' }),
-            fly({ from: W4, to: H, nose: 'travel', band: 3, arrive: 2.0, alt: [0.7, 26], guideAlt: 10, extra: space,
-                corrMsg: '第五邊未準確通過 P3 至 P7 延伸線上方', corrIf: (c) => Math.abs(c.x) <= 26, text: '第五邊：沿跑道下降返回 H 點上方' }),
+            fly({ from: W1, to: W2, nose: 'travel', band: 8 * k, arrive: 6 * k, alt: hi, altStrict: true, altMsg: hiMsg, guideAlt: 20, extra: space, text: '第二邊：轉向外側，保持約 20 公尺等高、等速' }),
+            fly({ from: W2, to: W3, nose: 'travel', band: 8 * k, arrive: 6 * k, alt: hi, altStrict: true, altMsg: hiMsg, guideAlt: 20, extra: space, text: '第三邊：與跑道平行飛行，保持等高、等速' }),
+            fly({ from: W3, to: W4, nose: 'travel', band: 8 * k, arrive: 3.5 * k, alt: hi, altStrict: true, altMsg: hiMsg, guideAlt: 20, extra: space, text: '第四邊：轉回跑道方向' }),
+            fly({ from: W4, to: H, nose: 'travel', band: 3 * k, arrive: 2.0 * k, alt: [0.7, 26], guideAlt: 10, extra: space,
+                corrMsg: '第五邊未準確通過 P3 至 P7 延伸線上方', corrIf: (c) => Math.abs(c.x) <= 26 * k, text: '第五邊：沿跑道下降返回 H 點上方' }),
         ];
     }
     // 緊急返航（基本級 F）：五邊飛行途中由監評人員下達，降落於較近一側 8 字內圈
@@ -288,9 +290,22 @@
     EX.buildItems = function (level, note) {
         const s = EX.wind.from;   // 第一邊朝頂風方向
         const small = [['P1', [-6, 0]], ['P2', [-6, 5]], ['P3', [6, 5]], ['P4', [6, 0]]];
-        const large = [['P3', [-6, 0]], ['P1', [-6, 12]], ['P5', [6, 12]], ['P7', [6, 0]]];
+        const k = EX.fk(), hr = EX.hr();
+        const large = [['P3', [-6 * k, 0]], ['P1', [-6 * k, 12 * k]], ['P5', [6 * k, 12 * k]], ['P7', [6 * k, 0]]];
         const pre = { key: 'pre', kind: 'check', phase: 'pre', title: '飛行前檢查' };
         const post = { key: 'post', kind: 'check', phase: 'post', title: '飛行後檢查' };
+        // 屆期換證（25 公斤以上，附錄 4 之六）：四個飛行項目，限手動／姿態模式、15 分鐘內完成
+        if (level === 'rn') return [
+            pre,
+            { key: 'hover4', kind: 'flight', title: '定點起降及四面停懸', fromGround: true,
+                steps: () => fourFaces().concat([land({ at: [0, 0], r: hr, head: 'OUT', text: '機頭朝外，降落至起降點 H（起落架不得超過圓形範圍）' })]) },
+            { key: 'eight', kind: 'flight', title: '8 字水平圓', fromGround: true, steps: figure8 },
+            { key: 'rect', kind: 'flight', title: '矩形航線', steps: () => rectangle(large, 2 * k, '機頭朝外，於起降點 H 穩定高度約 1～2 公尺，定點懸停 5 秒') },
+            { key: 'five', kind: 'flight', title: '高度保持五邊飛行',
+                steps: () => [hover({ at: [0, 0], head: 'OUT', zone: 1.2 * hr, text: '機頭朝外，於 H 點穩定高度約 1～2 公尺，定點懸停 5 秒' })]
+                    .concat(fiveLegs(s)).concat([hover({ at: [0, 0], zone: 1.5 * hr, secs: 3, text: '飛回 H 點上方，維持高度約 1～2 公尺懸停' })]) },
+            post
+        ];
         if (level === 'b2') return [
             pre,
             { key: 'plan', kind: 'plan', title: '設定飛行任務', exempt: note === 'position' ? '以定位模式（註記）執行測驗之應考人免測' : null },
@@ -338,6 +353,10 @@
     };
     // 報告表的列（附錄 5）
     EX.reportRows = function (level, note) {
+        if (level === 'rn') return [
+            ['A. 飛行前檢查', ['pre']], ['B. 定點起降及四面停懸', ['hover4']], ['C. 8 字水平圓', ['eight']], ['D. 矩形航線', ['rect']],
+            ['E. 高度保持五邊飛行', ['five']], ['F. 飛行後檢查', ['post']]
+        ];
         if (level === 'b2') return [
             ['飛行前檢查', ['pre']], ['設定飛行任務', ['plan'], '（直昇機、多旋翼定位模式免測）'], ['執行飛行任務', ['hover4', 'rect']],
             ['結束飛行任務', ['land']], ['緊急程序處置', ['quiz']], ['飛行後檢查', ['post']]

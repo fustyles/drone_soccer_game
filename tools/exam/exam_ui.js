@@ -18,7 +18,10 @@
         g1: { name: '高級第一組', short: '高級第一組', field: 'large', craft: 'choose', notes: ['general', 'agri', 'fish'] },
         g2: { name: '高級第二組', short: '高級第二組', field: 'large', craft: 'choose', notes: ['general', 'agri', 'fish'] },
         g3: { name: '高級第三組', short: '高級第三組', field: 'large', craft: 'choose', notes: ['general'] },
+        // 屆期換證（25 公斤以上）：場地依考試機重量級距（級別 II 用圖 12、級別 III 用圖 13），限手動／姿態模式、15 分鐘
+        rn: { name: '屆期換證（25 公斤以上）', short: '屆期換證（無人多旋翼機）', field: 'byCraft', craft: 'heavy', notes: ['general'], limit: 15 },
     };
+    const limitMin = (lv) => (LEVELS[lv] && LEVELS[lv].limit) || 30;   // 應考時限（分鐘）
     const NOTES = {
         general: { name: '一般測驗', desc: '手動／姿態模式（不受定位系統輔助維持水平位置）' },
         position: { name: '定位模式（註記）', desc: '全程以定位模式執行；操作證註記「定位模式」' },
@@ -97,8 +100,8 @@
 
     function startRun(opt) {
         const L = LEVELS[opt.level];
-        EX.fieldKey = L.field;
-        EX.craftKey = L.craft === 'choose' ? opt.craft : L.craft;
+        EX.craftKey = L.craft === 'choose' ? opt.craft : L.craft === 'heavy' ? (opt.craft === 'xheavy' ? 'xheavy' : 'heavy') : L.craft;
+        EX.fieldKey = L.field === 'byCraft' ? EX.craftKey : L.field;   // 屆期換證：級別 II → heavy 場地、級別 III → xheavy 場地
         EX.setWind(opt.wind);
         EX.sunElev = opt.sun || 60;
         EX.voice = opt.voice;
@@ -261,9 +264,9 @@
                     ['pitch', 'roll', 'yaw', 'throttle'].some(a => COACH.owns(a))) EX.major('assist', '需由測驗官從旁協助（教練接管）');
             } catch (e) { /* 沒有教練模組 */ }
             // 應考時限 30 分鐘（設定飛行任務另限 10 分鐘，在規劃畫面計時）
-            if (R.mode === 'exam' && R.t0 && !R.timeUp && performance.now() - R.t0 > 30 * 60 * 1000) {
+            if (R.mode === 'exam' && R.t0 && !R.timeUp && performance.now() - R.t0 > limitMin(R.level) * 60 * 1000) {
                 R.timeUp = true;
-                if (R.item) EX.addFault('超過應考時限 30 分鐘');
+                if (R.item) EX.addFault(`超過應考時限 ${limitMin(R.level)} 分鐘`);
                 R.items.forEach(i => { if (!i.grade && i !== R.item) { i.grade = 'N'; i.note = '超過應考時限未執行'; } });
                 if (R.item && !R.item.grade) R.item.grade = 'U';
                 finishRun();
@@ -295,7 +298,7 @@
         if (EX.hintText) sub = EX.hintText;
         else if (performance.now() - hintAt < 2500 && hintMsg) sub = hintMsg;
         const w = EX.wind, lv = LEVELS[R.level];
-        const timeTxt = R.mode === 'exam' && R.t0 ? `剩餘 ${fmtTime(30 * 60 * 1000 - (performance.now() - R.t0))}` : (R.mode === 'exam' ? '應考時間尚未起算' : '練習模式');
+        const timeTxt = R.mode === 'exam' && R.t0 ? `剩餘 ${fmtTime(limitMin(R.level) * 60 * 1000 - (performance.now() - R.t0))}` : (R.mode === 'exam' ? '應考時間尚未起算' : '練習模式');
         const faults = it && it.faults ? it.faults.slice(-3) : [];
         const mode = EX.positionMode ? '定位模式' : '姿態模式';
         p.innerHTML = `<div class="ex-lv">${esc(lv.name)}・${R.mode === 'exam' ? '模擬考' : '單項練習'}・${mode}</div>` +
@@ -380,11 +383,12 @@
     function closeModal(id) { const m = $(id); if (m) m.hidden = true; }
 
     // ----- 選單 -----
-    const menuState = { level: 'b2', note: 'general', mode: 'exam', item: 'hover4', wind: 'light', craft: 'big', flightMode: 'attitude', voice: true, sun: 60 };
+    const menuState = { level: 'b2', note: 'general', mode: 'exam', item: 'hover4', wind: 'light', craft: 'big', hcraft: 'heavy', flightMode: 'attitude', voice: true, sun: 60 };
     try { Object.assign(menuState, JSON.parse(localStorage.getItem('examMenu1') || '{}')); } catch (e) { /* 沒有記錄 */ }
     function openMenu() {
         setLock(true);
         EX.waitCall = null; EX.countShow = null;
+        if (!LEVELS[menuState.level]) menuState.level = 'b2';
         const S = menuState, L = LEVELS[S.level];
         if (!L.notes.includes(S.note)) S.note = 'general';
         const items = EX.buildItems(S.level, S.note).filter(i => i.kind !== 'na');
@@ -394,13 +398,14 @@
         const html =
             `<h2>多旋翼機術科測驗模擬</h2><p class="muted">依交通部民用航空局 AC 107-005D「遙控無人機術科測驗規範」（114 年 3 月 31 日起適用，115 年 1 月 21 日勘誤）。</p>` +
             `<h3>測驗級別</h3><div class="ex-grid">` +
-            Object.entries(LEVELS).map(([k, v]) => opt('level', k, v.name, k === 'b2' ? '15 m × 15 m 場地' : '30 m × 23 m 場地＋空域', S.level === k)).join('') + `</div>` +
+            Object.entries(LEVELS).map(([k, v]) => opt('level', k, v.name, k === 'b2' ? '15 m × 15 m 場地' : k === 'rn' ? '四面停懸、8 字、矩形、五邊；15 分鐘內完成' : '30 m × 23 m 場地＋空域', S.level === k)).join('') + `</div>` +
             (L.craft === 'choose' ? `<h3>考試機重量級距</h3><div class="ex-grid">${opt('craft', 'mini', '未達 2 公斤（Ia2）', '小型機，反應快', S.craft === 'mini')}${opt('craft', 'big', '2～25 公斤（Ia／Ib）', '軸距 100 公分，慣性大', S.craft === 'big')}</div>` : '') +
+            (L.craft === 'heavy' ? `<h3>持有操作證的重量級距</h3><div class="ex-grid">${opt('hcraft', 'heavy', '級別 II（25～150 公斤）', '軸距 180 公分；45 m × 34 m 場地、120 m × 30 m 空域', S.hcraft !== 'xheavy')}${opt('hcraft', 'xheavy', '級別 III（150 公斤以上）', '軸距 260 公分；60 m × 46 m 場地、160 m × 40 m 空域', S.hcraft === 'xheavy')}</div>` : '') +
             `<h3>測驗註記</h3><div class="ex-grid">` + L.notes.map(n => opt('note', n, NOTES[n].name, NOTES[n].desc, S.note === n)).join('') + `</div>` +
             `<h3>模式</h3><div class="ex-grid">${opt('mode', 'exam', '模擬考', '依正式順序考完，自動評分並產生報告表', S.mode === 'exam')}${opt('mode', 'practice', '單項練習', '顯示航線、即時提示，可重來', S.mode === 'practice')}</div>` +
             (S.mode === 'practice' ? `<h3>練習項目</h3><div class="ex-grid">` + items.map(i => opt('item', i.key, i.title, '', S.item === i.key)).join('') +
                 opt('item', 'free', '自由飛行', '顯示所有航線、不評分', S.item === 'free') + `</div>` +
-                `<h3>飛行模式</h3><div class="ex-grid">${opt('flightMode', 'attitude', '姿態模式', '會定高；放開搖桿會隨風飄、有慣性', S.flightMode === 'attitude')}${opt('flightMode', 'position', '定位模式', '放開搖桿自動煞停懸停', S.flightMode === 'position')}</div>` : '') +
+                (L.limit ? '' : `<h3>飛行模式</h3><div class="ex-grid">${opt('flightMode', 'attitude', '姿態模式', '會定高；放開搖桿會隨風飄、有慣性', S.flightMode === 'attitude')}${opt('flightMode', 'position', '定位模式', '放開搖桿自動煞停懸停', S.flightMode === 'position')}</div>`) : '') +
             `<h3>現場風況</h3><div class="ex-grid">` + Object.entries(EX.WIND).map(([k, v]) => opt('wind', k, v.label, '', S.wind === k)).join('') + `</div>` +
             `<h3>陽光仰角</h3><div class="ex-grid">` + EX.SUN_OPTIONS.map(([d, t]) => opt('sun', String(d), t, d <= 30 ? '陽光偏暖、影子長' : d >= 80 ? '影子幾乎在正下方' : '', +S.sun === d)).join('') + `</div>` +
             `<h3>語音</h3><div class="ex-grid">${opt('voice', '1', '開啟', '監評指示、讀秒、口誦', S.voice)}${opt('voice', '0', '關閉', '', !S.voice)}</div>` +
@@ -416,8 +421,10 @@
         m.querySelector('[data-ex="go"]').onclick = () => {
             closeModal('exMenu');
             const L2 = LEVELS[S.level];
-            const fm = S.mode === 'exam' ? (S.note === 'general' ? 'attitude' : 'position') : S.flightMode;
-            startRun({ level: S.level, note: S.note, mode: S.mode, item: S.item, wind: S.wind, voice: S.voice, flightMode: fm, craft: L2.craft === 'choose' ? S.craft : L2.craft, sun: +S.sun || 60 });
+            // 屆期換證限以手動／姿態模式執行（練習也一樣）
+            const fm = (S.mode === 'exam' || L2.limit) ? (S.note === 'general' ? 'attitude' : 'position') : S.flightMode;
+            const craft = L2.craft === 'choose' ? S.craft : L2.craft === 'heavy' ? (S.hcraft === 'xheavy' ? 'xheavy' : 'heavy') : L2.craft;
+            startRun({ level: S.level, note: S.note, mode: S.mode, item: S.item, wind: S.wind, voice: S.voice, flightMode: fm, craft, sun: +S.sun || 60 });
         };
     }
     EX.openMenu = openMenu;
@@ -435,7 +442,8 @@
             (strong ? `<p class="ng"><b>安全宣告：</b>現場平均風速達 15 節（7.5 m/s）或陣風達 20 節（10 m/s），請自行評估是否繼續測驗。</p>` : '') +
             `<h3>測驗項目（依序執行，各項正式操作以一次為限）</h3><ol>${R.items.map(i => `<li>${esc(i.title)}${i.exempt ? `（${esc(i.exempt)}）` : i.kind === 'na' ? '（第二階段開放）' : ''}</li>`).join('')}</ol>` +
             `<h3>注意事項</h3><ul>` +
-            `<li>應考時間自「設定飛行任務」起算，除飛行前、後檢查外須於 30 分鐘內完成；設定飛行任務限 10 分鐘。</li>` +
+            (R.level === 'rn' ? `<li>屆期換證：除飛行前、後檢查外，四個飛行項目須於 15 分鐘內完成；限以手動／姿態模式執行。</li>` :
+                `<li>應考時間自「設定飛行任務」起算，除飛行前、後檢查外須於 30 分鐘內完成；設定飛行任務限 10 分鐘。</li>`) +
             `<li>每個飛行項目開始前口誦「3、2、1、Go」，完成後口誦「結束」：按 <b>Enter</b>、畫面上的「口誦」按鈕，或手把／控制板的 <b>L2</b>。</li>` +
             `<li>${EX.positionMode ? '本次以定位模式執行（操作證將註記）。' : '以手動／姿態模式執行：無定位輔助，放開搖桿會受風飄移，需隨時修正。'}模擬考需以搖桿手動起降。</li>` +
             `<li>只能以應考人站位目視操控，不得參考螢幕或 FPV（模擬考隱藏遙測資訊、固定應考人視角，可用 [ ] 調整視野）。</li>` +
@@ -463,7 +471,7 @@
     ];
     const STATIONS = ['機頭（前方）', '左側', '機尾（後方）', '右側', '操控位置'];
     function knowledgeQs() {
-        const C = EX.craft().spec, O = EX.CRAFTS[EX.craftKey === 'big' ? 'mini' : 'big'].spec;
+        const C = EX.craft().spec, O = EX.CRAFTS[EX.craftKey === 'big' ? 'mini' : 'big'].spec;   // 重型機以 2～25 公斤機的規格當誘答
         const fields = [['最大起飛總重', 'mtow', ['2.5 公斤', '12 公斤', '0.25 公斤']], ['電池規格', 'battery', ['4S 14.8V 5000mAh 鋰聚合物電池', '12S 44.4V 22000mAh 鋰聚合物電池']],
             ['螺旋槳規格', 'prop', ['15 吋（螺距 5 吋）', '5 吋（螺距 4.5 吋）']], ['動力規格', 'power', ['無刷馬達 2306／1900KV ×4', '有刷空心杯馬達 ×4']],
             ['遙控設備頻率', 'radio', ['5.8 GHz', '433 MHz', '915 MHz']], ['滯空時間', 'endurance', ['約 8 分鐘', '約 45 分鐘']], ['軸距', 'wheelbase', ['60 公分', '150 公分']],
@@ -481,7 +489,7 @@
         const st = { visited: [], marks: {}, order: true, sticks: {}, kq: pre ? knowledgeQs() : [], kans: {} };
         const stickNames = [['thr+', '油門上'], ['thr-', '油門下'], ['yaw-', '偏航左'], ['yaw+', '偏航右'], ['pit+', '俯仰前'], ['pit-', '俯仰後'], ['rol-', '滾轉左'], ['rol+', '滾轉右']];
         function render() {
-            const html = `<h2>${pre ? '飛行前檢查' : '飛行後檢查'}</h2><p class="muted">${esc(EX.craft().label)}・依附件${EX.craftKey === 'big' ? ' 3' : ' 1'}「360 度檢查表」範例</p>` +
+            const html = `<h2>${pre ? '飛行前檢查' : '飛行後檢查'}</h2><p class="muted">${esc(EX.craft().label)}・依附件${EX.isBig() ? ' 3' : ' 1'}「360 度檢查表」範例</p>` +
                 (pre ? `<h3>1. 系統知識</h3>${st.kq.map((q, qi) => `<p>${esc(q.q)}</p><div class="ex-grid">${q.opts.map(o => `<button class="ex-opt${st.kans[qi] === o ? ' on' : ''}" data-k="${qi}" data-v="${esc(o)}"><b>${esc(o)}</b></button>`).join('')}</div>`).join('')}` +
                     `<h3>2. 檢查手持操控器各搖桿及開關功能</h3><p class="muted">把兩支搖桿往每個方向推到底（鍵盤：W S A D ↑ ↓ ← →）。</p><div class="ex-sticks" id="exSticks">${stickNames.map(([k, n]) => `<div data-s="${k}" class="${st.sticks[k] ? 'done' : ''}">${n}</div>`).join('')}</div>` : '') +
                 `<h3>${pre ? '3' : '1'}. 依檢查表實施 360 度檢查（以逆時針方向繞行考試機）</h3>` +
@@ -737,9 +745,9 @@
         const mk = (c) => `<td class="c ${c === 'S' ? 'ok' : c === 'U' ? 'ng' : 'na'}">`;
         const box = (on) => on ? '☑' : '□';
         const fmt = (d) => d ? d.toLocaleString('zh-TW', { hour12: false }) : '';
-        const level = R.level === 'b2' ? '' : R.level === 'b1' ? `測驗級別：${box(true)}I　${box(false)}II　${box(false)}III` :
+        const level = R.level === 'b2' ? '' : R.level === 'rn' ? `測驗級別：□I　${box(EX.craftKey === 'heavy')}II　${box(EX.craftKey === 'xheavy')}III` : R.level === 'b1' ? `測驗級別：${box(true)}I　${box(false)}II　${box(false)}III` :
             `測驗級別：${box(EX.craftKey === 'mini')}Ia2　${box(EX.craftKey === 'big')}Ia　□Ib　□IIc　□IIId`;
-        const noteLine = R.level === 'g3' ? '' : R.level.startsWith('g') ?
+        const noteLine = R.level === 'rn' ? '屆期換證術科測驗（限手動／姿態模式）' : R.level === 'g3' ? '' : R.level.startsWith('g') ?
             `測驗註記：${box(R.note === 'general')}一般測驗　${box(R.note === 'agri')}農用　${box(R.note === 'fish')}漁釣` :
             `${R.level === 'b2' ? '測驗模式' : '測驗註記'}：${box(R.note === 'general')}一般測驗　${box(R.note === 'position')}定位模式`;
         const allFaults = [];

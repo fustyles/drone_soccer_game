@@ -36,7 +36,7 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
     //   lin／quad：空氣阻力（決定最高速度與慣性滑行距離）；vmax：定位模式的最高水平速度
     const CRAFTS = {
         mini: {
-            label: '未達 2 公斤（小型四軸）', r: 0.24, foot: 0.09, gear: 0.07,
+            label: '未達 2 公斤（小型四軸）', r: 0.24, foot: 0.09, gear: 0.07, model: 0.3, drift: 1.0, chase: [3.6, 1.4],
             tilt: 30, climb: 2.0, yaw: 110, yawRamp: 5.5, tau: 0.11, lin: 0.08, quad: 0.012, vmax: 5,
             spec: {
                 type: '無人多旋翼機（四軸 X 型）', model: 'EX-250 練習機', mtow: '0.9 公斤', payload: '無（0 公斤）', cg: '機身幾何中心',
@@ -45,18 +45,39 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
             }
         },
         big: {
-            label: '2 公斤以上（級別 I 考試機）', r: 0.78, foot: 0.26, gear: 0.30,
+            label: '2 公斤以上（級別 I 考試機）', r: 0.78, foot: 0.26, gear: 0.30, model: 1, drift: 1.4, chase: [7, 2.6],
             tilt: 25, climb: 2.5, yaw: 70, yawRamp: 3.0, tau: 0.22, lin: 0.06, quad: 0.012, vmax: 6,
             spec: {
                 type: '無人多旋翼機（四軸 X 型）', model: 'EX-1000 考試機', mtow: '6.5 公斤', payload: '1 公斤', cg: '機身中心（電池置中）',
                 prop: '22 吋（螺距 7.4 吋）', wheelbase: '100 公分', power: '無刷馬達 5010／340KV ×4', battery: '6S 22.2V 16000mAh 鋰聚合物電池',
                 radio: '2.4 GHz', endurance: '約 20 分鐘'
             }
+        },
+        // 屆期換證（25 公斤以上）：級別 II（25～150 公斤）、級別 III（150 公斤以上）考試機
+        //   外型沿用四軸 X 型，依軸距等比放大；越重傾角越小、反應越慢、慣性越大
+        heavy: {
+            label: '25～150 公斤（級別 II 考試機）', r: 1.45, foot: 0.48, gear: 0.55, model: 1.8, drift: 2.0, chase: [11, 3.8],
+            tilt: 20, climb: 2.2, yaw: 50, yawRamp: 2.2, tau: 0.32, lin: 0.05, quad: 0.011, vmax: 7,
+            spec: {
+                type: '無人多旋翼機（四軸 X 型）', model: 'EX-1800 重型考試機', mtow: '32 公斤', payload: '10 公斤', cg: '機身中心（電池置中）',
+                prop: '36 吋（螺距 11.8 吋）', wheelbase: '180 公分', power: '無刷馬達 X8／100KV ×4', battery: '14S 51.8V 30000mAh 鋰聚合物電池 ×2',
+                radio: '2.4 GHz', endurance: '約 15 分鐘'
+            }
+        },
+        xheavy: {
+            label: '150 公斤以上（級別 III 考試機）', r: 2.1, foot: 0.7, gear: 0.8, model: 2.6, drift: 2.6, chase: [15, 5],
+            tilt: 16, climb: 2.0, yaw: 38, yawRamp: 1.8, tau: 0.42, lin: 0.045, quad: 0.010, vmax: 7,
+            spec: {
+                type: '無人多旋翼機（四軸 X 型）', model: 'EX-2600 重型考試機', mtow: '160 公斤', payload: '50 公斤', cg: '機身中心（電池置中）',
+                prop: '62 吋（螺距 20 吋）', wheelbase: '260 公分', power: '無刷馬達 X15／60KV ×4', battery: '18S 66.6V 60000mAh 鋰電池 ×2',
+                radio: '2.4 GHz', endurance: '約 12 分鐘'
+            }
         }
     };
     EX.CRAFTS = CRAFTS;
     EX.craftKey = 'mini';
     EX.craft = () => CRAFTS[EX.craftKey];
+    EX.isBig = () => EX.craftKey !== 'mini';   // 2 公斤以上（含 25 公斤以上重型機）
 
     // ---------------- 場地（附錄 6 場地規範） ----------------
     const FIELDS = {
@@ -73,12 +94,29 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
             pilot: -7.3, helper: -7.9, judge: -8.5, net: -6.7,
             cones: { P1: [-6, 12], P2: [-12, 6], P3: [-6, 0], P4: [0, 6], P5: [6, 12], P6: [12, 6], P7: [6, 0] },
             coneColor: 0xf97316, coneH: 0.45, A: [-13.5, 12.5], B: [13.5, 12.5],
-            airspace: { x0: -40, x1: 40, y0: -6.3, y1: 13.7 }
+            airspace: { x0: -40, x1: 40, y0: -6.3, y1: 13.7 }, k: 1, hr: 1
         }
     };
+    // 25～150 公斤（圖 12）與 150 公斤以上（圖 13）：把未達 25 公斤場地等比放大 1.5 倍、2 倍
+    //   45 m × 34 m／60 m × 46 m 場地；8 字圓半徑 9／12 m；矩形航線 18 m／24 m 見方；
+    //   操作空域 120 m × 30 m（級別 II）／160 m × 40 m（級別 III）；應考人站位距 H 10.5／14 m
+    function scaledField(k, pilot) {
+        const L = FIELDS.large, sc = (p) => [p[0] * k, p[1] * k], cones = {};
+        Object.entries(L.cones).forEach(([n, p]) => { cones[n] = sc(p); });
+        return {
+            w: L.w * k, top: L.top * k, bottom: L.bottom * k, surface: L.surface, line: L.line,
+            pilot: -pilot, helper: -pilot - 0.6, judge: -pilot - 1.2, net: -pilot + 0.6,
+            cones, coneColor: L.coneColor, coneH: 0.45 + 0.2 * (k - 1), A: sc(L.A), B: sc(L.B),
+            airspace: { x0: L.airspace.x0 * k, x1: L.airspace.x1 * k, y0: L.airspace.y0 * k, y1: L.airspace.y1 * k }, k, hr: k
+        };
+    }
+    FIELDS.heavy = scaledField(1.5, 10.5);
+    FIELDS.xheavy = scaledField(2, 14);
     EX.FIELDS = FIELDS;
     EX.fieldKey = 'small';
     EX.field = () => FIELDS[EX.fieldKey];
+    EX.fk = () => EX.field().k || 1;    // 大場地放大倍率（未達 25 公斤＝1）
+    EX.hr = () => EX.field().hr || 1;   // 起降點 H 半徑（公尺）
     EX.pilotPos = () => P(0, EX.field().pilot, 1.53);
 
     let fieldGroup = null, guideGroup = null;
@@ -465,7 +503,7 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
         g.add(grass);
         // 測驗場地鋪面
         const cy = (F.top + F.bottom) / 2, hgt = F.top - F.bottom;
-        const big = EX.fieldKey === 'large';
+        const big = EX.fieldKey !== 'small', k = F.k || 1;
         const st = (big ? concreteTex() : turfTex()).clone(); st.needsUpdate = true;
         st.repeat.set(F.w / (big ? 5 : 3), hgt / (big ? 5 : 3));   // 水泥：5 公尺一塊版；草皮：3 公尺一片
         st.offset.set(big ? ((F.w / 2) % 5) / 5 : 0, 0);             // 伸縮縫對齊中線
@@ -477,36 +515,37 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
         const W = lineMat(0xf8fafc, 1, 0), Y = lineMat(0xfacc15, 1, 2), R = lineMat(0xdc2626, 1, 1), O = lineMat(0xf5b50b, 1, 2);
         rectLine(g, -F.w / 2, F.bottom, F.w / 2, F.top, 0.12, W);
         // 線條依 AC 107-005D 附錄 6 圖 9（小場地）、圖 10／11（大場地）；遇到起降點 H（直徑 2 公尺）就斷開
-        const HR = 1.02;
+        const HR = 1.02 * (F.hr || 1);
         if (EX.fieldKey === 'small') {
             segLine(g, 0, F.bottom, 0, -HR, 0.12, W); segLine(g, 0, HR, 0, F.top, 0.12, W);            // 中線
             segLine(g, -F.w / 2, 0, -HR, 0, 0.12, W); segLine(g, HR, 0, F.w / 2, 0, 0.12, W);          // 通過 P1、H、P4 的橫線
             F.rectBands.forEach(([[x0, y0], [x1, y1]]) => rectLine(g, x0, y0, x1, y1, 0.1, Y));         // 矩形航線標示範圍
         } else {
             segLine(g, 0, HR, 0, F.top, 0.12, W); segLine(g, 0, F.bottom, 0, -HR, 0.12, W);            // 中線：場地頂端經 H 到應考人
-            segLine(g, -F.w / 2, 2, F.w / 2, 2, 0.12, W); segLine(g, -F.w / 2, -2, F.w / 2, -2, 0.12, W);  // 跑道標線（H 前後各 2 公尺）
+            segLine(g, -F.w / 2, 2 * k, F.w / 2, 2 * k, 0.12, W); segLine(g, -F.w / 2, -2 * k, F.w / 2, -2 * k, 0.12, W);  // 跑道標線（H 前後各 2 公尺，重型場地等比放大）
             for (let x = -F.w / 2; x < F.w / 2 - 0.1; x += 1.2) {                                       // P3—H—P7 虛線
                 const x0 = x, x1 = Math.min(F.w / 2, x + 0.7);
                 if (x1 > -HR && x0 < HR) continue;
                 segLine(g, x0, 0, x1, 0, 0.1, W);
             }
             // 8 字航線標示範圍：內圈半徑 4；外圈半徑 8 的兩個圓只畫外側輪廓（上方交會成 V 形凹口，下方接到 H）
-            circleLine(g, -6, 6, 4, 0.12, R); circleLine(g, 6, 6, 4, 0.12, R);
-            const meet = Math.atan2(Math.sqrt(64 - 36), 6);             // 兩外圈交點相對圓心的角度（約 41.4°）
+            //   重型場地（k＝1.5、2）全部等比放大：圓心 ±6k、內圈 4k、外圈 8k
+            circleLine(g, -6 * k, 6 * k, 4 * k, 0.12, R); circleLine(g, 6 * k, 6 * k, 4 * k, 0.12, R);
+            const meet = Math.atan2(Math.sqrt(64 - 36), 6);             // 兩外圈交點相對圓心的角度（約 41.4°，與倍率無關）
             let trim = 0;                                                // 下方交點落在 H 裡面：從交點往外找到離 H 中心 HR 的位置
             while (trim < 1) {
-                const a = -meet - trim, px = -6 + 8 * Math.cos(a), py = 6 + 8 * Math.sin(a);
+                const a = -meet - trim, px = (-6 + 8 * Math.cos(a)) * k, py = (6 + 8 * Math.sin(a)) * k;
                 if (Math.hypot(px, py) >= HR) break;
                 trim += 0.002;
             }
-            circleLine(g, -6, 6, 8, 0.12, R, 0, meet, Math.PI * 2 - 2 * meet - trim);             // 左圈：上交點逆時針繞到 H
-            circleLine(g, 6, 6, 8, 0.12, R, 0, Math.PI + meet + trim, Math.PI * 2 - 2 * meet - trim); // 右圈：H 逆時針繞到上交點
-            // 矩形航線標示範圍（航線 12 m × 12 m，兩側各 2 m）
-            rectLine(g, -8, -2, 8, 14, 0.12, O); rectLine(g, -4, 2, 4, 10, 0.12, O);
+            circleLine(g, -6 * k, 6 * k, 8 * k, 0.12, R, 0, meet, Math.PI * 2 - 2 * meet - trim);             // 左圈：上交點逆時針繞到 H
+            circleLine(g, 6 * k, 6 * k, 8 * k, 0.12, R, 0, Math.PI + meet + trim, Math.PI * 2 - 2 * meet - trim); // 右圈：H 逆時針繞到上交點
+            // 矩形航線標示範圍（航線 12k m 見方，兩側各 2k m）
+            rectLine(g, -8 * k, -2 * k, 8 * k, 14 * k, 0.12, O); rectLine(g, -4 * k, 2 * k, 4 * k, 10 * k, 0.12, O);
             // 興趣點 A、B
             padMesh(g, F.A[0], F.A[1], 1.0, 'A');
             padMesh(g, F.B[0], F.B[1], 1.0, 'B');
-            // 操作空域邊界（80 m × 20 m）旗桿
+            // 操作空域邊界（80 m × 20 m；重型場地 120 × 30／160 × 40）旗桿
             const A = F.airspace;
             [[A.x0, A.y0], [A.x1, A.y0], [A.x0, A.y1], [A.x1, A.y1], [0, A.y1]].forEach(([x, y]) => {
                 const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 4, 8), new THREE.MeshStandardMaterial({ color: 0xe5e7eb }));
@@ -515,8 +554,8 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
                 flag.position.set(x + 0.45, 3.65, -y); g.add(flag);
             });
         }
-        // 起降點 H（直徑 2 公尺）
-        padMesh(g, 0, 0, 1.0, 'H');
+        // 起降點 H（直徑 2 公尺；重型場地等比放大）
+        padMesh(g, 0, 0, F.hr || 1, 'H');
         // 角錐
         Object.entries(F.cones).forEach(([k, [x, y]]) => coneList.push({ key: k, x, y, obj: cone(g, x, y, F.coneColor, F.coneH, k) }));
         // 應考人 P、助手 h、監評人員
@@ -592,10 +631,10 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
     //   螺旋槳：低轉速看得到槳葉，高轉速換成動態模糊圓盤；航行燈有光暈（左紅、右綠、機尾白）
     let craftFx = null;
     function buildCraftModel() {
-        const C = EX.craft(), big = EX.craftKey === 'big';
+        const C = EX.craft(), big = EX.isBig();
         const old = drone.mesh;
         if (old) scene.remove(old);
-        const S = big ? 1 : 0.3;                 // 小機等比縮小
+        const S = C.model || (big ? 1 : 0.3);    // 小機等比縮小；重型機依軸距等比放大
         const gh = C.gear / S, gw = C.foot / S;  // 腳架高度、滑橇半寬（換算回基準尺寸）
         const root = new THREE.Group();
         const inner = new THREE.Group();
@@ -916,7 +955,7 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
         // 超越應考人後方
         if (!EX.locked && d.position.y > 0.2 && d.position.z > -EX.field().pilot + 0.3) EX.major('behind', '飛越應考人後方');
         // 失控：飛離場地太遠
-        if (Math.hypot(d.position.x, d.position.z) > 110) EX.major('lost', '失控（飛出操作空域）');
+        if (Math.hypot(d.position.x, d.position.z) > Math.max(110, (EX.field().airspace ? EX.field().airspace.x1 : 0) * 1.4)) EX.major('lost', '失控（飛出操作空域）');
     };
     function crash(msg) {
         EX.crashed = true;
@@ -974,8 +1013,7 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
         }
         if (camera.fov !== 60) { camera.fov = 60; camera.updateProjectionMatrix(); }
         if (EX.view === 'chase') {
-            const big = EX.craftKey === 'big';
-            const back = big ? 7 : 3.6, up = big ? 2.6 : 1.4;
+            const [back, up] = EX.craft().chase || [7, 2.6];
             const psi = drone.rotation.y;
             const want = new THREE.Vector3(dp.x - Math.sin(psi) * back, dp.y + up, dp.z - Math.cos(psi) * back);
             want.y = Math.max(0.6, want.y);
@@ -985,7 +1023,8 @@ var EXAM = window.EXAM = (function () {   // eslint-disable-line no-var
             return true;
         }
         if (EX.view === 'top') {
-            const want = new THREE.Vector3(dp.x * 0.5, Math.max(26, dp.y + 22), dp.z + 14);
+            const kk = EX.fk();   // 重型場地較大，俯視拉高
+            const want = new THREE.Vector3(dp.x * 0.5, Math.max(26 * kk, dp.y + 22 * kk), dp.z + 14 * kk);
             camState.pos.lerp(want, k);
             camera.position.copy(camState.pos);
             camera.lookAt(dp.x * 0.75, 0, dp.z);
