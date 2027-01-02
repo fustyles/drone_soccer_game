@@ -21,3 +21,27 @@ body.lan-client button[data-motor-kind] { display:none !important; }
 html.touch-device body.lan-client #lanChip { right:auto; bottom:auto; left:50%; top:62px; transform:translateX(-50%); }
 .lan-fields { display:grid; grid-template-columns:2fr 1fr; gap:10px; }
 @media (max-width:520px) { .lan-fields { grid-template-columns:1fr; } }
+
+/* ---------- FPV 眼鏡（只看不操控） ---------- */
+.lan-eye-title { grid-column:1/-1; margin-top:6px; font-size:12px; font-weight:700; color:#f9a8d4; line-height:1.6; }
+.lan-eye-title small { display:block; font-weight:400; color:#94a3b8; font-size:11px; }
+.lan-role.eye { border-color:rgba(244,114,182,.45); color:#fbcfe8; }
+.lan-role.eye.spec { border-color:rgba(250,204,21,.45); color:#fde68a; }
+body.lan-eye > *:not(#perfSharedCanvas):not(#eyeView):not(#eyeOSD):not(#eyeTap):not(#eyeMenu):not(script):not(style) { display:none !important; }
+body.lan-eye { background:#000; cursor:none; }
+#eyeView { position:fixed; inset:0; z-index:1; }
+#eyeOSD { position:fixed; inset:0; z-index:5; pointer-events:none; font-family:Consolas,"Courier New",monospace; color:#f8fafc;
+  text-shadow:0 0 4px #000,0 0 2px #000; font-size:clamp(14px,2.4vw,30px); font-weight:700; }
+#eyeOSD .tl { position:absolute; left:4%; top:5%; } #eyeOSD .tr { position:absolute; right:4%; top:5%; text-align:right; }
+#eyeOSD .bl { position:absolute; left:4%; bottom:6%; } #eyeOSD .br { position:absolute; right:4%; bottom:6%; text-align:right; }
+#eyeOSD .bc { position:absolute; left:0; right:0; bottom:6%; text-align:center; }
+#eyeOSD .mid { position:absolute; left:50%; top:50%; width:4vmin; height:4vmin; margin:-2vmin 0 0 -2vmin; border:2px solid rgba(248,250,252,.55); border-radius:50%; }
+#eyeOSD .red { color:#fda4af; } #eyeOSD .blue { color:#93c5fd; } #eyeOSD .warn { color:#fca5a5; } #eyeOSD .dim { color:#cbd5e1; font-size:.7em; }
+#eyeOSD .msg { position:absolute; left:0; right:0; top:42%; text-align:center; font-size:1.2em; color:#fde68a; }
+#eyeTap { position:fixed; inset:0; z-index:6; }
+#eyeMenu { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:7; display:none; padding:16px 18px; border-radius:14px;
+  background:rgba(2,6,23,.9); border:1px solid rgba(244,114,182,.45); color:#e2e8f0; font-size:16px; text-align:center; cursor:default; min-width:300px; }
+#eyeMenu .row { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:8px 0; }
+#eyeMenu button { min-width:46px; padding:8px 12px; border-radius:8px; border:1px solid #475569; background:#1e293b; color:#e2e8f0; font-size:16px; font-weight:700; cursor:pointer; }
+#eyeMenu .wide { width:100%; margin-top:8px; }
+body.lan-eye #eyeMenu { display:none; } body.lan-eye.eye-menu #eyeMenu { display:block !important; } body.lan-eye.eye-menu { cursor:default; }

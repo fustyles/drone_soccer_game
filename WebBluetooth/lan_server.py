@@ -14,11 +14,17 @@
     玩家 → 伺服器 → 主機：按鍵與指令（起飛／降落）
     主機 → 伺服器 → 玩家：比賽狀態（每秒約 30 次）、通知、特效事件
 · 預設埠號 8790（避開手把橋接程式使用的 8765）。用法：python lan_server.py [埠號]
+· 同時也是網頁伺服器（與手機 App 相同的網址格式）：以本檔所在資料夾的「上一層」為根目錄，
+  例如 http://<IP>:8790/Keyboard/xxx_lan.html、http://<IP>:8790/Blockly/fpv.html。
+  Meta Quest 等 FPV 眼鏡或平板不必另外放檔案，直接用瀏覽器開這些網址即可。
+  伺服器狀態頁：http://<IP>:8790/__status
 """
 import asyncio
 import base64
 import hashlib
 import json
+import mimetypes
+import os
 import re
 import socket
 import struct
@@ -30,6 +36,16 @@ GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 ROLE_RE = re.compile(r'^[a-z0-9-]{1,24}$')   # 'host' 或玩家無人機的編號（例如 b-atk、r-def1）；遊戲代號同樣格式
 IDLE_TIMEOUT = 15   # 秒：這麼久沒收到任何訊息就視為斷線（例如 Wi-Fi 突然中斷），讓位置可以被接回或改由別人使用
 MAX_BUFFER = 512 * 1024   # 某台電腦網路卡住時，暫存超過這個量就先丟掉該台的比賽狀態，避免拖慢其他人
+
+WEB_ROOT = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+MIME = {'.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+        '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
+        '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
+        '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.ico': 'image/x-icon',
+        '.wasm': 'application/wasm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.glb': 'model/gltf-binary',
+        '.gltf': 'model/gltf+json', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.pdf': 'application/pdf',
+        '.xml': 'application/xml; charset=utf-8', '.zip': 'application/zip'}
+HIDDEN = {'.git', '.github', '__pycache__'}   # 不對外提供的資料夾
 
 ROOM_RE = re.compile(r'^[^\x00-\x1f<>&"\']{1,20}$')
 
@@ -141,8 +157,73 @@ def broadcast(room, obj, exclude=None, droppable=False):
             c.send_json(obj, droppable)
 
 
+def status_page():
+    import html
+    lines = ''.join(f'<li>{html.escape(x)}</li>' for x in room_summary()) or '<li>（尚無）</li>'
+    return (f'<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<h3>無人機足球區網伺服器運作中</h3><p>目前進行中的場地：</p><ul>{lines}</ul>'
+            f'<p><a href="/">遊戲網頁列表</a></p>').encode('utf-8')
+
+
+def resolve_path(url_path):
+    """把網址路徑轉成根目錄下的實際檔案路徑；不在根目錄內、隱藏資料夾或找不到時回傳 None。"""
+    from urllib.parse import unquote
+    parts = [p for p in unquote(url_path.split('?', 1)[0].split('#', 1)[0]).replace('\\', '/').split('/') if p not in ('', '.')]
+    if any(p == '..' or p in HIDDEN or '\x00' in p for p in parts):
+        return None
+    full = os.path.realpath(os.path.join(WEB_ROOT, *parts))
+    if full != WEB_ROOT and not full.startswith(WEB_ROOT + os.sep):
+        return None
+    if os.path.isdir(full):
+        idx = os.path.join(full, 'index.html')
+        return idx if os.path.isfile(idx) else full
+    return full if os.path.isfile(full) else None
+
+
+def dir_listing(url_path, full):
+    import html
+    base = '/' + url_path.strip('/')
+    base = '' if base == '/' else base
+    names = sorted(n for n in os.listdir(full) if n not in HIDDEN and not n.startswith('.'))
+    items = ''.join(f'<li><a href="{html.escape(base + "/" + n + ("/" if os.path.isdir(os.path.join(full, n)) else ""))}">'
+                    f'{html.escape(n)}{"/" if os.path.isdir(os.path.join(full, n)) else ""}</a></li>' for n in names)
+    return (f'<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<h3>{html.escape(base or "/")}</h3><ul>{items}</ul>').encode('utf-8')
+
+
+async def serve_http(conn, method, url_path):
+    """一般網頁請求：提供遊戲網頁與其附屬檔案（只允許 GET／HEAD）。"""
+    status, ctype, body, extra = '200 OK', 'text/html; charset=utf-8', b'', ''
+    path_only = url_path.split('?', 1)[0]
+    if method not in ('GET', 'HEAD'):
+        status, body = '405 Method Not Allowed', b'405'
+    elif path_only.rstrip('/') == '/__status':
+        body = status_page()
+    else:
+        full = resolve_path(url_path)
+        if full is None:
+            status, body = '404 Not Found', '<meta charset="utf-8">找不到這個檔案（404）'.encode('utf-8')
+        elif os.path.isdir(full):
+            if not path_only.endswith('/'):
+                status, extra = '301 Moved Permanently', f'Location: {path_only}/\r\n'
+            else:
+                body = dir_listing(path_only, full)
+        else:
+            ext = os.path.splitext(full)[1].lower()
+            ctype = MIME.get(ext) or mimetypes.guess_type(full)[0] or 'application/octet-stream'
+            try:
+                with open(full, 'rb') as f:
+                    body = f.read()
+            except OSError:
+                status, body = '404 Not Found', b'404'
+    conn.writer.write((f'HTTP/1.1 {status}\r\nContent-Type: {ctype}\r\nContent-Length: {len(body)}\r\n'
+                       f'Cache-Control: no-cache\r\nAccess-Control-Allow-Origin: *\r\n{extra}Connection: close\r\n\r\n').encode('latin-1')
+                      + (b'' if method == 'HEAD' else body))
+    await conn.writer.drain()
+
+
 async def handshake(conn):
-    """處理 HTTP 升級請求；一般瀏覽器開啟網址時回傳狀態頁（方便確認連得到）。"""
+    """處理 HTTP 升級請求；一般瀏覽器開啟網址時提供遊戲網頁（/__status 為伺服器狀態頁）。"""
     raw = await conn.reader.readuntil(b'\r\n\r\n')
     lines = raw.decode('latin-1').split('\r\n')
     headers = {}
@@ -152,12 +233,8 @@ async def handshake(conn):
             headers[k.strip().lower()] = v.strip()
     key = headers.get('sec-websocket-key')
     if headers.get('upgrade', '').lower() != 'websocket' or not key:
-        import html
-        lines = ''.join(f'<li>{html.escape(x)}</li>' for x in room_summary()) or '<li>（尚無）</li>'
-        body = f'<meta charset="utf-8"><h3>無人機足球區網伺服器運作中</h3><p>目前進行中的場地：</p><ul>{lines}</ul>'.encode('utf-8')
-        conn.writer.write(b'HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: '
-                          + str(len(body)).encode() + b'\r\nConnection: close\r\n\r\n' + body)
-        await conn.writer.drain()
+        req = lines[0].split(' ')
+        await serve_http(conn, req[0] if req else 'GET', req[1] if len(req) > 1 else '/')
         return False
     accept = base64.b64encode(hashlib.sha1((key + GUID).encode()).digest()).decode()
     conn.writer.write(('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
@@ -306,6 +383,10 @@ async def main():
     else:
         print(f' 找不到區網位址，請用 ipconfig 查詢本機 IPv4 位址，格式為 ws://<IP>:{PORT}')
     print(f' 主機（本機）可直接使用：ws://127.0.0.1:{PORT}')
+    if ips:
+        print(' 同時提供遊戲網頁（FPV 眼鏡、平板直接用瀏覽器開）：')
+        print(f'     http://{ips[0]}:{PORT}/   （網頁列表）')
+        print(f'     http://{ips[0]}:{PORT}/Blockly/fpv.html   （FPV 穿越闖關）')
     print(' 第一次執行時若跳出 Windows 防火牆視窗，請勾選「私人網路」並允許存取。')
     print(' 可同時進行多場比賽：每場的主機與玩家填同一個「場地名稱」即可（不同遊戲互不影響）。')
     print(' 關閉這個視窗即停止伺服器。')
