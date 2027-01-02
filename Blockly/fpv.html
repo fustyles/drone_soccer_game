@@ -177,6 +177,11 @@
         #eyeOSD .pk { color: #f9a8d4; } #eyeOSD .warn { color: #fca5a5; } #eyeOSD .dim { color: #cbd5e1; font-size: .7em; }
         #eyeOSD .msg { position: absolute; left: 6%; right: 6%; top: 40%; text-align: center; font-size: 1.1em; color: #fde68a; }
         #eyeTap { position: absolute; inset: 0; z-index: 6; }
+        /* ---------- 🖥️ 鏡像全螢幕（螢幕鏡像到眼鏡時用：只留 FPV 前鏡頭與 OSD，操控照舊） ---------- */
+        body.mirrorView #topbar { display: none !important; }
+        body.mirrorView #main > *:not(#view):not(#eyeOSD):not(#flash):not(#atagFront):not(#result):not(#toast):not(#takeCount) { display: none !important; }
+        body.mirrorView { background: #000; cursor: none; }
+        #btnMirror.on { background: #fce7f3; border-color: #f472b6; color: #9d174d; }
         #eyeMenu { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 7; display: none; padding: 16px 18px; border-radius: 14px;
             background: rgba(2,6,23,.92); border: 1px solid rgba(244,114,182,.5); color: #e2e8f0; font-size: 16px; text-align: center; min-width: 300px; }
         body.eyeMenu #eyeMenu { display: block; } body.eyeMenu #eyeOSD .msg { display: none; }
@@ -208,6 +213,7 @@
         <button id="btnTrace" class="btn" title="飛行軌跡紀錄（可匯出 CSV）">〰 軌跡</button>
         <button id="btnSound" class="btn" title="引擎音效開關（M）">🔇</button>
         <button id="btnEye" class="btn" title="FPV 眼鏡同步：Meta Quest 或手機戴上眼鏡，看這台的 FPV 畫面">🥽 眼鏡</button>
+        <button id="btnMirror" class="btn" title="鏡像全螢幕（F）：只留 FPV 前鏡頭與 OSD，給 Quest 的 Air Link、Virtual Desktop 或手機鏡像 App 串流到眼鏡；操控照舊，F 或 Esc 離開">🖥️ 鏡像</button>
         <button id="btnHelp" class="btn" title="操作說明">❓ 說明</button>
         <select id="selLang" class="sel" title="介面語言"><option value="zh">繁體中文</option><option value="en">English</option></select>
         <a class="btn" href="index.html" title="回到積木飛控模擬器" style="text-decoration:none">🧩 積木飛控</a>
@@ -231,7 +237,7 @@
             <div><span>V</span> 鏡頭小畫面（前／下）　<span>M</span> 音效</div>
             <div><span>H</span> 最佳軌跡　<span>J</span> 參考軌跡　<span>I</span> AI 伴飛</div>
             <div><span>N</span> 小地圖　<span>P</span> 路線預覽</div>
-            <div><span>K</span> 磁力吸盤（載物）</div>
+            <div><span>K</span> 磁力吸盤（載物）　<span>F</span> 鏡像全螢幕</div>
         </div>
         <div id="camLabel" class="hud"></div>
         <div id="pipLabel" class="hud">前鏡頭 FPV</div>
@@ -5506,7 +5512,9 @@ function setMode(m) {
         AIP.stop();
         MODE = 'edit'; orbit.enabled = true; MAP.closePreview(); RUN.reset(); placeDroneAtStart(); frameCourse();
     }
+    if (MODE !== 'fly' && MIRROR.on) MIRROR.set(false);
     document.body.className = MODE;
+    if (MIRROR.on) document.body.classList.add('mirrorView');
     if (MODE === 'edit') { GHOST.refresh(); PLAN.refresh(); }
     $('mEdit').classList.toggle('on', MODE === 'edit'); $('mFly').classList.toggle('on', MODE === 'fly');
     renderer.domElement.focus && renderer.domElement.focus();
@@ -5593,11 +5601,12 @@ function updateHUD(dt) {
 function render() {
     const w = viewEl.clientWidth, h = viewEl.clientHeight;
     renderer.setScissorTest(false); renderer.setViewport(0, 0, w, h);
-    const fpv = EYE.viewer || (MODE === 'fly' && camMode === 1);
+    const fpv = EYE.viewer || MIRROR.on || (MODE === 'fly' && camMode === 1);
+    if (MIRROR.on) MIRROR.frame();
     drone.visualParts.forEach(o => { o.visible = !fpv; });
     renderer.render(scene, fpv ? fpvCam : camera);
     const showFront = MODE === 'fly' && !fpv && (pipMode === 0 || pipMode === 1);
-    const showDown = MODE === 'fly' && (pipMode === 0 || pipMode === 2);
+    const showDown = MODE === 'fly' && !MIRROR.on && (pipMode === 0 || pipMode === 2);
     const pw = Math.round(Math.min(360, w * 0.28)), ph = Math.round(pw * 9 / 16);
     let top = 10;   // 由上往下排：前鏡頭、下鏡頭（CSS 座標）
     const pip = (cam, x, yTop, cw, chh) => {
@@ -5666,9 +5675,11 @@ function animate() {
 const isTyping = t => t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 function setupKeys() {
     window.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && MIRROR.on) { MIRROR.set(false); return; }
         if (e.key === 'Escape') { ['settings', 'serialPanel', 'tracePanel', 'help', 'boardPanel', 'sharePanel', 'pacePanel', 'anaPanel', 'eyePanel'].forEach(id => { $(id).hidden = true; }); MAP.closePreview(); }
         if (isTyping(e.target)) return;
         const k = e.key.toLowerCase();
+        if (!e.repeat && k === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); MIRROR.toggle(); return; }
         // 路線預覽開著：Enter、空白鍵或 T 關掉預覽，其他鍵不動作
         if (MAP.previewOpen) { if (k === 'enter' || k === ' ' || k === 't') { e.preventDefault(); if (MODE !== 'fly') setMode('fly'); MAP.closePreview(); } return; }
         if (!e.repeat && k === 'm') { SOUND.toggle(); return; }
@@ -6035,6 +6046,64 @@ const EYE = (function () {
     return { viewer, setup, viewFrame, onCourseChange, onToast, get state() { return st; } };
 })();
 
+// ============================================================
+// 🖥️ 鏡像全螢幕：飛手自己戴眼鏡，用 Air Link、Virtual Desktop 或手機鏡像 App 把桌機畫面串流過去時使用
+//   畫面只留 FPV 前鏡頭與 OSD（排列和 🥽 眼鏡頁相同），工具列、小地圖、子畫面、按鍵說明都隱藏；操控照舊
+// ============================================================
+const MIRROR = (function () {
+    let on = false, el = null, at = 0, since = 0, wasFs = false;
+    function ensure() {
+        if (el) return;
+        el = document.createElement('div'); el.id = 'eyeOSD'; el.hidden = true;
+        el.innerHTML = '<div class="tl"></div><div class="tr"></div><div class="bl"></div><div class="br"></div><div class="bc"></div><div class="mid"></div><div class="msg"></div>';
+        $('main').appendChild(el);
+    }
+    function set(v) {
+        if (EYE.viewer || v === on) return;
+        ensure();
+        if (v) {
+            ['settings', 'serialPanel', 'tracePanel', 'help', 'boardPanel', 'sharePanel', 'pacePanel', 'anaPanel', 'eyePanel'].forEach(id => { $(id).hidden = true; });
+            on = true;                       // 先設好，setMode 重設 body class 時會保留 mirrorView
+            if (MODE !== 'fly') setMode('fly');
+            MAP.closePreview(); REPLAY.close();
+            document.body.classList.add('mirrorView');
+            since = performance.now(); at = 0;
+            try { const d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen; if (f && !document.fullscreenElement) { const p = f.call(d); wasFs = true; if (p && p.catch) p.catch(() => { wasFs = false; }); } } catch (e) { wasFs = false; }
+        } else {
+            on = false;
+            document.body.classList.remove('mirrorView');
+            if (wasFs && document.fullscreenElement) { try { document.exitFullscreen(); } catch (e) { } }
+            wasFs = false;
+        }
+        el.hidden = !on;
+        $('btnMirror').classList.toggle('on', on);
+        resize();
+        toast(on ? L('🖥️ 鏡像全螢幕：只留 FPV 畫面，按 F 或 Esc 離開') : L('🖥️ 已離開鏡像全螢幕'));
+    }
+    function frame() {
+        const now = performance.now();
+        if (!el || now - at < 100) return; at = now;
+        const put = (sel, html) => { const e = el.querySelector(sel); if (e && e.__h !== html) { e.innerHTML = html; e.__h = html; } };
+        const tg = totalGates();
+        const gates = !tg ? '' : RUN.nextGate > tg ? LX('✅ 關卡完成 → 降落', '✅ All gates → land') : LX(LT`關卡 ${RUN.nextGate - 1}/${tg}　下一個 ${RUN.nextGate} 號門`, `Gates ${RUN.nextGate - 1}/${tg}  next #${RUN.nextGate}`);
+        put('.tl', `<span class="pk">${escapeHtml(course.name || '')}</span><br><span class="dim">${gates}</span>`);
+        const phase = RUN.phase === 'air' ? LX('計時中', 'Timing') : RUN.phase === 'done' ? LX('已結束', 'Finished') : LX('待命', 'Ready');
+        put('.tr', `${fmtTime(RUN.phase === 'ground' ? 0 : RUN.elapsed)}<br><span class="dim">${phase}</span>`);
+        const p = drone.position, agl = Math.max(0, p.y - DRONE_R - groundW(p.x, p.z));
+        put('.bl', `ALT ${agl.toFixed(1)} m<br>SPD ${(drone.velocity.length() * 3.6).toFixed(0)} km/h`);
+        const bat = Math.max(0, Math.round(100 * (1 - (drone.flightTime || 0) / 180))), col = RUN.phase === 'air' ? COLL.count - RUN.collisions0 : 0;
+        put('.br', `<span class="${bat < 20 ? 'warn' : ''}">BAT ${bat}%</span><br>${LX('碰撞', 'HIT')} ${col}`);
+        put('.bc', now - since < 5000 ? `<span class="dim">${LX('F 或 Esc 離開鏡像全螢幕', 'F or Esc to leave mirror view')}</span>` : '');
+    }
+    function setup() {
+        if (EYE.viewer) { $('btnMirror').hidden = true; return; }
+        $('btnMirror').addEventListener('click', () => set(!on));
+        // 用瀏覽器的方式離開全螢幕（例如按住 Esc）時，也一起離開鏡像
+        document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && on && wasFs) { wasFs = false; set(false); } });
+    }
+    return { get on() { return on; }, set, toggle: () => set(!on), frame, setup };
+})();
+
 function init() {
     initScene();
     buildDrone();
@@ -6048,7 +6117,7 @@ function init() {
     frameCourse();
     updateGateLabels();
     animate();
-    EYE.setup();
+    EYE.setup(); MIRROR.setup();
     const q = new URLSearchParams(location.search);
     if (q.get('mode') === 'fly' && !EYE.viewer) setMode('fly');
 }

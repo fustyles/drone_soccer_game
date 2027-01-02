@@ -85,6 +85,28 @@ A standalone page for designing your own FPV gate course and flying it against t
 * **Course files**: "💾 Export" saves a `.fpv.json`, "📂 Open" loads it; the current course is auto-saved in the browser. "🔗 Share" compresses the course into a **share code** starting with `FPV1.`; you can also copy a link (`fpv.html#c=<code>`, which loads the course when opened) or scan a QR code (`lib/qrcode`, Kazuhiko Arase, MIT license). 10 built-in competition courses: Beginner three straight gates, S-shaped slalom, Figure 8, Oval track, Ups and downs, Tunnel and window, Drag race, Drone soccer goals, Valley cross-country, Championship mix.
 * All the code is in the single file `fpv.html` (not minified); it shares `lib/three` and `lang/` (the English dictionary) with `index.html`, and uses the same motor module, drone models and controller code as the simulator.
 
+### Using VR goggles: mirror view (🖥️ Mirror) and goggles sync (🥽 Goggles)
+
+The difference between the two is who wears the goggles:
+
+| | A. Screen mirroring + 🖥️ mirror view | B. 🥽 Goggles sync |
+|---|---|---|
+| Who wears them | The pilot | Spectators; several at once |
+| What you need | A streaming or mirroring app (Quest Air Link, Virtual Desktop, or a phone mirroring app) | `lan_server.py` on the computer, goggles on the same LAN |
+| Latency and image | Depend on the stream and Wi-Fi | The goggles draw the scene themselves, so the image is sharp |
+| Best for | An immersive flying experience | One flies while the group watches |
+
+**A. Mirror view**: press "🖥️ Mirror" in the toolbar or F, and the screen switches to the full-screen FPV front camera; the toolbar, minimap, insets and key help are hidden, leaving only the OSD (gate progress, time, height, speed, battery, hits). The keyboard, gamepad and PS2 board control the drone as usual; F or Esc leaves. Pressing F in design mode goes straight to flying and skips the course preview. Then watch this screen through the goggles' streaming or mirroring app.
+
+**B. Goggles sync**:
+
+- The pilot keeps flying on the computer (keyboard, gamepad and PS2 board work as before); a Meta Quest browser or a phone in a cardboard viewer only watches, locked to the drone's front camera. Several goggles can watch at once.
+- The server is the LAN-match `lan_server.py` (port 8790): run `start_lan_server.bat` from any version folder, and preferably open this page from `http://LAN-IP:8790/Blockly/fpv.html` (the GitHub https version cannot reach a LAN server).
+- Press "🥽 Goggles", enter the server address and room name, and press Connect to get the goggles link (`fpv.html?eye=1&room=…&server=…`) and a QR code.
+- The goggles show the front camera full screen with an OSD for gate progress, time, height, speed, battery and hits; tap for full screen, tap again to adjust field of view, camera uptilt (follows the pilot by default) and sound.
+- Gate and collision sounds, messages, cargo positions and the AI wingman are synced; about 0.6 s after the course is edited or switched, the goggles follow.
+- The phone app currently serves only the four version folders, so use `lan_server.py` on a computer for the FPV Gate Challenge.
+
 ## Multiple scripts at once (asynchronous)
 
 The workspace can hold several "▶ When Run is pressed" blocks. Each one is an independent script; they all start together when you press "Run" and run on their own without waiting for each other. For example, script 1 walks a person image back and forth while script 2 uses YOLO to detect and track the person (examples 15, 16).
