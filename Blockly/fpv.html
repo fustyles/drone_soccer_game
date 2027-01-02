@@ -156,6 +156,32 @@
         body.edit .hud { display: none; }
         @media (max-width: 1500px) { #topbar { gap: 4px; } .btn { padding: 4px 7px; } #topbar h1 { font-size: 13px; } }
         @media (max-width: 900px) { #palette { width: 170px; } #props { width: 210px; } #topbar h1 { display: none; } }
+
+        /* ---------- 🥽 FPV 眼鏡同步 ---------- */
+        #btnEye.on { background: #fce7f3; border-color: #f472b6; color: #9d174d; }
+        #eyePanel input.txt { width: 100%; box-sizing: border-box; margin: 2px 0 6px; }
+        #eyePanel .row2 { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+        #eyePanel .ok { color: #16a34a; } #eyePanel .err { color: #dc2626; }
+        #eyeQr { margin-top: 6px; text-align: center; } #eyeQr canvas { max-width: 200px; }
+        body.eyeView #topbar { display: none !important; }
+        body.eyeView #main > *:not(#view):not(#eyeOSD):not(#eyeTap):not(#eyeMenu) { display: none !important; }
+        body.eyeView { background: #000; cursor: none; }
+        body.eyeView.eyeMenu { cursor: default; }
+        #eyeOSD { position: absolute; inset: 0; z-index: 5; pointer-events: none; font-family: Consolas, "Courier New", monospace; color: #f8fafc;
+            text-shadow: 0 0 4px #000, 0 0 2px #000; font-size: clamp(14px, 2.4vw, 30px); font-weight: 700; }
+        #eyeOSD .tl { position: absolute; left: 4%; top: 5%; } #eyeOSD .tr { position: absolute; right: 4%; top: 5%; text-align: right; }
+        #eyeOSD .bl { position: absolute; left: 4%; bottom: 6%; } #eyeOSD .br { position: absolute; right: 4%; bottom: 6%; text-align: right; }
+        #eyeOSD .bc { position: absolute; left: 0; right: 0; bottom: 6%; text-align: center; }
+        #eyeOSD .mid { position: absolute; left: 50%; top: 50%; width: 4vmin; height: 4vmin; margin: -2vmin 0 0 -2vmin; border: 2px solid rgba(248,250,252,.5); border-radius: 50%; }
+        #eyeOSD .pk { color: #f9a8d4; } #eyeOSD .warn { color: #fca5a5; } #eyeOSD .dim { color: #cbd5e1; font-size: .7em; }
+        #eyeOSD .msg { position: absolute; left: 6%; right: 6%; top: 40%; text-align: center; font-size: 1.1em; color: #fde68a; }
+        #eyeTap { position: absolute; inset: 0; z-index: 6; }
+        #eyeMenu { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 7; display: none; padding: 16px 18px; border-radius: 14px;
+            background: rgba(2,6,23,.92); border: 1px solid rgba(244,114,182,.5); color: #e2e8f0; font-size: 16px; text-align: center; min-width: 300px; }
+        body.eyeMenu #eyeMenu { display: block; } body.eyeMenu #eyeOSD .msg { display: none; }
+        #eyeMenu .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; }
+        #eyeMenu button { min-width: 46px; padding: 8px 12px; border-radius: 8px; border: 1px solid #475569; background: #1e293b; color: #e2e8f0; font-size: 16px; font-weight: 700; cursor: pointer; }
+        #eyeMenu .wide { width: 100%; margin-top: 8px; } #eyeMenu .muted { color: #94a3b8; font-size: 12px; }
     </style>
 </head>
 <body class="edit">
@@ -180,6 +206,7 @@
         <button id="btnGamepad" class="btn" title="藍牙／USB 手把（Gamepad）：設定與校正">🕹 手把</button>
         <button id="btnTrace" class="btn" title="飛行軌跡紀錄（可匯出 CSV）">〰 軌跡</button>
         <button id="btnSound" class="btn" title="引擎音效開關（M）">🔇</button>
+        <button id="btnEye" class="btn" title="FPV 眼鏡同步：Meta Quest 或手機戴上眼鏡，看這台的 FPV 畫面">🥽 眼鏡</button>
         <button id="btnHelp" class="btn" title="操作說明">❓ 說明</button>
         <select id="selLang" class="sel" title="介面語言"><option value="zh">繁體中文</option><option value="en">English</option></select>
         <a class="btn" href="index.html" title="回到積木飛控模擬器" style="text-decoration:none">🧩 積木飛控</a>
@@ -306,6 +333,26 @@
             <textarea id="shareInput" placeholder="把分享碼（FPV1. 開頭）或分享連結貼在這裡"></textarea>
             <div class="pbtns"><button id="shareLoad" class="btn pri">📥 載入分享碼</button></div>
             <div class="muted">分享碼包含整個場景（物件、關卡順序、限高限遠、罰秒規則）。用了「自訂圖片」的場景分享碼會很長，可能做不成 QR Code。載入前，目前的場景會先備份在瀏覽器。</div>
+        </div>
+
+        <div id="eyePanel" class="panel dlg" hidden>
+            <h3>🥽 FPV 眼鏡同步<button class="btn x" data-close="eyePanel">✕</button></h3>
+            <div class="muted">這台電腦照常飛行，Meta Quest（或手機戴 VR 眼鏡盒）用瀏覽器開下面的網址，就會同步看到無人機的 FPV 前鏡頭畫面與 OSD；眼鏡只看不操控，可以同時好幾副。</div>
+            <div class="muted" style="margin-top:6px">① 在電腦執行任一版本資料夾的 <b>start_lan_server.bat</b>（lan_server.py），伺服器視窗會顯示區網位址。<br>② 本頁最好也從伺服器開啟：<b>http://區網IP:8790/Blockly/fpv.html</b>（伺服器位址會自動填好）；直接開電腦上的檔案也可以，但 GitHub 網站（https）上的版本無法連區網伺服器。<br>③ 按「連線」，再用眼鏡掃 QR Code 或輸入網址。</div>
+            <div class="row2" style="margin-top:8px">
+                <div><div class="muted">伺服器位址</div><input id="eyeServer" class="txt" type="text" spellcheck="false" autocomplete="off"></div>
+                <div><div class="muted">場地名稱</div><input id="eyeRoom" class="txt" type="text" spellcheck="false" autocomplete="off" maxlength="20"></div>
+            </div>
+            <div class="pbtns"><button id="eyeConnect" class="btn pri">連線</button></div>
+            <div id="eyeStatus" class="muted"></div>
+            <div id="eyeLinkBox" hidden>
+                <div style="margin-top:8px;font-weight:900;color:#be185d;font-size:13px">眼鏡開這個網址</div>
+                <div id="eyeWarn" class="muted err" hidden></div>
+                <input id="eyeLink" class="txt" type="text" readonly>
+                <div class="pbtns"><button id="eyeCopy" class="btn">📋 複製網址</button></div>
+                <div id="eyeQr"></div>
+                <div class="muted">眼鏡上點一下畫面進入全螢幕，再點一下可調視野、鏡頭上仰角與音效。手機 App 目前只提供四個版本資料夾的網頁，FPV 穿越闖關請用電腦上的 lan_server.py。</div>
+            </div>
         </div>
 
         <div id="preview" class="panel" hidden>
@@ -3163,7 +3210,7 @@ function commit(before) {
     ED.dirty = true; autosave();
 }
 let saveTimer = null;
-function autosave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(course)); } catch (e) { } }, 300); }
+function autosave() { EYE.onCourseChange(); if (EYE.viewer) return; clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(course)); } catch (e) { } }, 300); }
 function restore(json) {
     const keepSel = ED.sel;
     course = JSON.parse(json); rebuildAll(); placeDroneAtStart();
@@ -5411,7 +5458,7 @@ let camMode = 0, pipMode = 0, userView = false;   // pipMode：0＝前＋下鏡�
 const PIP_NAMES = [L('前鏡頭＋下鏡頭'), L('只有前鏡頭'), L('只有下鏡頭'), L('關閉鏡頭小畫面')];
 const CAM_NAMES = [L('跟隨'), L('FPV 第一人稱'), L('高空'), L('自由')];
 let toastTimer = null;
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200); }
+function toast(msg) { EYE.onToast(msg); const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200); }
 
 function initScene() {
     renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -5545,7 +5592,7 @@ function updateHUD(dt) {
 function render() {
     const w = viewEl.clientWidth, h = viewEl.clientHeight;
     renderer.setScissorTest(false); renderer.setViewport(0, 0, w, h);
-    const fpv = MODE === 'fly' && camMode === 1;
+    const fpv = EYE.viewer || (MODE === 'fly' && camMode === 1);
     drone.visualParts.forEach(o => { o.visible = !fpv; });
     renderer.render(scene, fpv ? fpvCam : camera);
     const showFront = MODE === 'fly' && !fpv && (pipMode === 0 || pipMode === 1);
@@ -5585,6 +5632,7 @@ let tAll = 0;
 function animate() {
     requestAnimationFrame(animate);
     const dt = Math.min(clock.getDelta(), 0.05); tAll += dt;
+    if (EYE.viewer) { EYE.viewFrame(dt); return; }   // FPV 眼鏡：只顯示飛手傳來的畫面，不跑物理與編輯器
     if (MODE === 'fly' && !MAP.previewOpen && TAKE.freeze > 0) {
         // 接手重飛的倒數：無人機停在空中
         TAKE.tick(dt); syncDroneMesh(); updateCamera(dt); updateHUD(dt);
@@ -5617,7 +5665,7 @@ function animate() {
 const isTyping = t => t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 function setupKeys() {
     window.addEventListener('keydown', e => {
-        if (e.key === 'Escape') { ['settings', 'serialPanel', 'tracePanel', 'help', 'boardPanel', 'sharePanel', 'pacePanel', 'anaPanel'].forEach(id => { $(id).hidden = true; }); MAP.closePreview(); }
+        if (e.key === 'Escape') { ['settings', 'serialPanel', 'tracePanel', 'help', 'boardPanel', 'sharePanel', 'pacePanel', 'anaPanel', 'eyePanel'].forEach(id => { $(id).hidden = true; }); MAP.closePreview(); }
         if (isTyping(e.target)) return;
         const k = e.key.toLowerCase();
         // 路線預覽開著：Enter、空白鍵或 T 關掉預覽，其他鍵不動作
@@ -5648,7 +5696,7 @@ function setupKeys() {
 function setupTopbar() {
     $('mEdit').addEventListener('click', () => setMode('edit'));
     $('mFly').addEventListener('click', () => setMode('fly'));
-    const dlg = id => { const show = $(id).hidden; ['settings', 'serialPanel', 'tracePanel', 'help', 'boardPanel', 'sharePanel', 'pacePanel', 'anaPanel'].forEach(x => { $(x).hidden = true; }); $(id).hidden = !show; };
+    const dlg = id => { const show = $(id).hidden; ['settings', 'serialPanel', 'tracePanel', 'help', 'boardPanel', 'sharePanel', 'pacePanel', 'anaPanel', 'eyePanel'].forEach(x => { $(x).hidden = true; }); $(id).hidden = !show; };
     $('btnSettings').addEventListener('click', () => dlg('settings'));
     $('btnSerial').addEventListener('click', () => { dlg('serialPanel'); updateSerialUI(); });
     $('btnTrace').addEventListener('click', () => { dlg('tracePanel'); TRACE.renderPanel(); });
@@ -5669,6 +5717,323 @@ function setupTopbar() {
     document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && MODE === 'fly') b.blur(); });
 }
 
+// ============================================================
+// 🥽 FPV 眼鏡同步（Meta Quest 瀏覽器、手機、平板）
+//   · 飛手（這台電腦）：連到區網伺服器（lan_server.py 或手機 App），把場景與每秒約 30 次的飛行狀態送給眼鏡
+//   · 眼鏡（網址加 ?eye=1）：只看不操控，畫面鎖在無人機的 FPV 前鏡頭，角落顯示 OSD
+//   · 協定與區網對戰相同：飛手＝房間的 host，眼鏡＝eye-xxxx；遊戲代號 fpv，預設場地名稱 fpv
+// ============================================================
+const EYE = (function () {
+    const Q = new URLSearchParams(location.search);
+    const viewer = Q.get('eye') === '1';
+    const GAME = 'fpv', HZ = 30, INTERP = 80, MAX_JSON = 3.5 * 1024 * 1024;
+    const PREF_KEY = 'fpvEyePref', SRV_KEY = 'fpvEyeServer', ROOM_KEY = 'fpvEyeRoom';
+    const st = {
+        ws: null, url: '', room: 'fpv', role: viewer ? 'eye-' + Math.random().toString(36).slice(2, 8) : 'host',
+        connected: false, want: false, everConnected: false, fatal: '', retry: null,
+        roster: { host: false, players: {} }, lastSend: 0, lastPing: 0, rtt: null,
+        courseDirtyAt: 0, gotCourse: false, lastNeed: 0,
+        snaps: [], lastSnapAt: 0, msg: '', msgUntil: 0, osdAt: 0, frames: 0, fps: 0, fpsAt: 0, woke: false, prevNg: 1, prevCol: 0, prevPh: ''
+    };
+    const isLoop = (h) => /^(127\.|localhost$|\[?::1\]?$|0\.0\.0\.0$)/i.test(h || '');
+    const servedLocal = location.protocol.startsWith('http') && location.host && !/\.github\.io$/i.test(location.hostname);
+    function cid() {
+        try { let v = sessionStorage.getItem('fpvEyeCid'); if (!v) { v = Math.random().toString(36).slice(2, 12); sessionStorage.setItem('fpvEyeCid', v); } return v; }
+        catch (e) { return Math.random().toString(36).slice(2, 12); }
+    }
+    function normUrl(u) {
+        u = String(u || '').trim(); if (!u) return '';
+        if (!/^wss?:\/\//i.test(u)) u = 'ws://' + u;
+        if (!/:\d+(\/|$)/.test(u.replace(/^wss?:\/\//i, ''))) u += /^wss:/i.test(u) ? ':8791' : ':8790';
+        return u;
+    }
+    function send(o) { if (st.ws && st.ws.readyState === 1) { try { st.ws.send(JSON.stringify(o)); } catch (e) { } } }
+    function eyeCount() { const p = st.roster.players || {}; return Object.keys(p).filter(k => p[k] && k.startsWith('eye-')).length; }
+
+    // ---------- 連線（飛手與眼鏡共用；斷線 2 秒後自動重連） ----------
+    function connect() {
+        clearTimeout(st.retry);
+        if (!st.want) return;
+        let ws;
+        try { ws = new WebSocket(st.url); } catch (e) { st.fatal = LX('伺服器位址格式不對', 'Invalid server address'); status(); return; }
+        st.ws = ws;
+        ws.onopen = () => send({ t: 'hello', role: st.role, game: GAME, room: st.room, cid: cid(), name: viewer ? LX('FPV 眼鏡', 'FPV goggles') : LX('FPV 飛手', 'FPV pilot'), title: 'FPV 穿越闖關' });
+        ws.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } onMessage(m); };
+        ws.onclose = () => {
+            if (st.ws !== ws) return;
+            st.connected = false; st.ws = null; status();
+            if (st.want && !st.fatal) st.retry = setTimeout(connect, 2000);
+        };
+        ws.onerror = () => { };
+    }
+    function disconnect() { st.want = false; clearTimeout(st.retry); if (st.ws) { const w = st.ws; st.ws = null; try { w.close(); } catch (e) { } } st.connected = false; status(); }
+    function onMessage(m) {
+        switch (m.t) {
+            case 'welcome': st.connected = true; st.everConnected = true; st.fatal = ''; status(); if (viewer) need(true); else sendCourse(); break;
+            case 'roster': st.roster = m; status(); if (viewer && m.host && !st.gotCourse) need(); break;
+            case 'pong': st.rtt = performance.now() - m.c; break;
+            case 'error': if (m.fatal) { st.fatal = m.msg; st.want = false; try { st.ws.close(); } catch (e) { } } else st.hint = m.msg; status(); break;
+            // ---- 飛手收到 ----
+            case 'join': if (!viewer && String(m.from).startsWith('eye-')) sendCourse(m.from); break;
+            case 'need': if (!viewer) sendCourse(m.from); break;
+            // ---- 眼鏡收到 ----
+            case 'course': if (viewer) applyCourse(m.c); break;
+            case 's': if (viewer) { st.snaps.push({ at: performance.now(), m }); if (st.snaps.length > 30) st.snaps.shift(); st.lastSnapAt = performance.now(); } break;
+            case 'n': if (viewer) { st.msg = m.text; st.msgUntil = performance.now() + 2500; } break;
+        }
+    }
+
+    // ============================================================
+    // 飛手端
+    // ============================================================
+    function stripBig(o) {   // 場景太大（多半是自訂圖片）：先拿掉很長的圖片資料再送
+        if (Array.isArray(o)) return o.map(stripBig);
+        if (o && typeof o === 'object') { const r = {}; Object.keys(o).forEach(k => { r[k] = stripBig(o[k]); }); return r; }
+        return typeof o === 'string' && o.length > 20000 && /^data:/.test(o) ? '' : o;
+    }
+    function sendCourse(to) {
+        if (viewer || !st.connected) return;
+        let c = course, s = JSON.stringify(c);
+        if (s.length > MAX_JSON) { c = stripBig(course); s = JSON.stringify(c); }
+        if (s.length > MAX_JSON) { toast(LX('場景太大，無法傳給眼鏡', 'Scene too large to send to goggles')); return; }
+        const o = { t: 'course', c }; if (to) o.to = to;
+        send(o);
+    }
+    function uptilt() { const e = $('setTilt'); return e ? (+e.value || 0) : 0; }
+    const r3 = (v) => Math.round(v * 1000) / 1000, r4 = (v) => Math.round(v * 10000) / 10000;
+    function hostTick() {
+        const now = performance.now();
+        if (!st.connected) return;
+        if (now - st.lastPing > 4000) { send({ t: 'ping', c: now }); st.lastPing = now; }   // 沒有眼鏡時也要定時 ping，伺服器才不會當成斷線
+        if (st.courseDirtyAt && now - st.courseDirtyAt > 600) { st.courseDirtyAt = 0; if (eyeCount()) sendCourse(); }
+        if (!eyeCount() || now - st.lastSend < 1000 / HZ) return;
+        st.lastSend = now;
+        const p = drone.position, fly = MODE === 'fly';
+        const o = {
+            t: 's', f: fly ? 1 : 0, p: [r3(p.x), r3(p.y), r3(p.z)], q: [r4(drone.currentPitch), r4(drone.rotation.y), r4(drone.currentRoll)],
+            th: r3(drone.motorThrust || 0), v: r3(drone.velocity.length()), ph: RUN.phase, el: Math.round((RUN.elapsed || 0) * 100) / 100,
+            ng: RUN.nextGate, ps: RUN.passed, tg: totalGates(), col: fly && RUN.phase === 'air' ? COLL.count - RUN.collisions0 : 0,
+            bat: Math.max(0, Math.round(100 * (1 - (drone.flightTime || 0) / 180))), ut: uptilt()
+        };
+        if (CG.has()) o.cg = CG.cargos().map(c => { const g = c.group; return [c.it.id, r3(g.position.x), r3(g.position.y), r3(g.position.z), r4(g.rotation.x), r4(g.rotation.y), r4(g.rotation.z), g.visible ? 1 : 0]; });
+        if (AIP.mesh && AIP.mesh.visible && AIP.e) { const e = AIP.e; o.ai = [r3(e.position.x), r3(e.position.y), r3(e.position.z), r4(e.currentPitch), r4(e.rotation.y), r4(e.currentRoll)]; }
+        send(o);
+    }
+    function onCourseChange() { if (!viewer && st.connected) st.courseDirtyAt = performance.now(); }
+    function onToast(text) { if (!viewer && st.connected && eyeCount()) send({ t: 'n', text: String(text).slice(0, 120) }); }
+    function viewerLink() {
+        const u = (() => { try { return new URL(st.url.replace(/^ws/i, 'http')); } catch (e) { return null; } })();
+        let host = u && !isLoop(u.hostname) ? u.hostname : servedLocal && !isLoop(location.hostname) ? location.hostname : '';
+        const port = u ? (u.port || '8790') : '8790';
+        const path = servedLocal ? location.pathname : '/Blockly/fpv.html';
+        if (!host) return { link: '', warn: LX('伺服器位址是本機（127.0.0.1），眼鏡連不到：請改填伺服器視窗上顯示的區網位址，例如 ws://192.168.1.10:8790', 'The server address is loopback (127.0.0.1); use the LAN address shown by the server, e.g. ws://192.168.1.10:8790') };
+        const http = /^wss:/i.test(st.url) ? 'https' : 'http';
+        return { link: `${http}://${host}:${port === '8791' && http === 'http' ? '8790' : port}${path}?eye=1&room=${encodeURIComponent(st.room)}&server=${encodeURIComponent(st.url.replace(/^wss?:\/\/[^/:]+/i, (/^wss:/i.test(st.url) ? 'wss://' : 'ws://') + host))}`, warn: '' };
+    }
+    function status() {
+        if (viewer) return;
+        const el = $('eyeStatus'); if (!el) return;
+        const n = eyeCount();
+        el.textContent = st.fatal ? '⚠ ' + st.fatal : st.connected ? LX(`已連線（場地「${st.room}」）・眼鏡 ${n} 副`, `Connected (room "${st.room}") · ${n} goggles`)
+            : st.want ? (st.everConnected ? LX('斷線，正在重新連線…', 'Disconnected, reconnecting…') : LX('連線中…（請確認伺服器已啟動）', 'Connecting… (is the server running?)')) : LX('未連線', 'Not connected');
+        el.className = 'muted ' + (st.fatal ? 'err' : st.connected ? 'ok' : '');
+        $('eyeConnect').textContent = st.want ? LX('中斷連線', 'Disconnect') : LX('連線', 'Connect');
+        $('btnEye').classList.toggle('on', st.connected);
+        $('btnEye').textContent = st.connected ? `🥽 ${n}` : LX('🥽 眼鏡', '🥽 Goggles');
+        const L2 = $('eyeLink'), qr = $('eyeQr');
+        if (st.connected) {
+            const v = viewerLink();
+            if (L2.__v !== v.link + v.warn) {
+                L2.__v = v.link + v.warn;
+                L2.value = v.link || ''; $('eyeWarn').textContent = v.warn; $('eyeWarn').hidden = !v.warn;
+                qr.innerHTML = '';
+                if (v.link && typeof qrcode === 'function') {
+                    try {
+                        const q = qrcode(0, 'L'); q.addData(v.link, 'Byte'); q.make();
+                        const nm = q.getModuleCount(), cell = Math.max(2, Math.floor(200 / (nm + 8))), size = (nm + 8) * cell;
+                        const cv = document.createElement('canvas'); cv.width = cv.height = size; const c = cv.getContext('2d');
+                        c.fillStyle = '#fff'; c.fillRect(0, 0, size, size); c.fillStyle = '#000';
+                        for (let r = 0; r < nm; r++) for (let k = 0; k < nm; k++) if (q.isDark(r, k)) c.fillRect((k + 4) * cell, (r + 4) * cell, cell, cell);
+                        qr.appendChild(cv);
+                    } catch (e) { }
+                }
+            }
+        } else if (L2.__v) { L2.__v = ''; L2.value = ''; qr.innerHTML = ''; $('eyeWarn').hidden = true; }
+        $('eyeLinkBox').hidden = !st.connected;
+    }
+    function setupPilot() {
+        let srv = '', room = '';
+        try { srv = localStorage.getItem(SRV_KEY) || ''; room = localStorage.getItem(ROOM_KEY) || ''; } catch (e) { }
+        $('eyeServer').value = srv || (servedLocal && location.protocol === 'http:' ? 'ws://' + location.host : 'ws://127.0.0.1:8790');
+        $('eyeRoom').value = room || 'fpv';
+        $('eyeConnect').addEventListener('click', () => {
+            if (st.want) { disconnect(); return; }
+            if (location.protocol === 'https:' && !/^wss:/i.test($('eyeServer').value.trim())) {
+                st.fatal = LX('這個網頁是 https 開啟的，瀏覽器不允許連到區網的 ws:// 伺服器：請改用伺服器提供的網址開啟本頁（例如 http://192.168.1.10:8790/Blockly/fpv.html），或直接開啟電腦上的檔案', 'This page was opened over https, so the browser blocks ws:// LAN servers. Open this page from the server (e.g. http://192.168.1.10:8790/Blockly/fpv.html) or from a local file.');
+                status(); return;
+            }
+            st.url = normUrl($('eyeServer').value); st.room = ($('eyeRoom').value.trim() || 'fpv').slice(0, 20);
+            $('eyeServer').value = st.url; $('eyeRoom').value = st.room;
+            try { localStorage.setItem(SRV_KEY, st.url); localStorage.setItem(ROOM_KEY, st.room); } catch (e) { }
+            st.fatal = ''; st.want = true; status(); connect();
+        });
+        $('eyeCopy').addEventListener('click', async () => { const v = $('eyeLink').value; if (!v) return; try { await navigator.clipboard.writeText(v); toast(LX('已複製眼鏡網址', 'Goggles link copied')); } catch (e) { $('eyeLink').select(); } });
+        $('btnEye').addEventListener('click', () => {
+            const show = $('eyePanel').hidden;
+            ['settings', 'serialPanel', 'tracePanel', 'help', 'boardPanel', 'sharePanel', 'pacePanel', 'anaPanel', 'eyePanel'].forEach(x => { $(x).hidden = true; });
+            $('eyePanel').hidden = !show; status();
+        });
+        setInterval(hostTick, 1000 / HZ / 2);   // 與畫面更新分開：切到別的分頁時瀏覽器會暫停畫面更新，計時器仍會跑
+        status();
+    }
+
+    // ============================================================
+    // 眼鏡端
+    // ============================================================
+    function pref() {
+        let p = {}; try { p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); } catch (e) { }
+        return { fov: +p.fov || 110, tilt: p.tilt == null || p.tilt === '' ? null : +p.tilt };
+    }
+    const P = viewer ? pref() : null;
+    function savePref() { try { localStorage.setItem(PREF_KEY, JSON.stringify(P)); } catch (e) { } }
+    function need(force) {
+        const now = performance.now();
+        if (!st.connected || st.gotCourse && !force || now - st.lastNeed < 1500) return;
+        st.lastNeed = now; send({ t: 'need' });
+    }
+    function applyCourse(c) {
+        try {
+            course = normalizeCourse(c);
+            rebuildAll(); MAP.shapes = null; refreshPlacement();
+            st.gotCourse = true; st.prevNg = 1;
+            updateGateLabels();
+        } catch (e) { console.warn('course', e); }
+    }
+    function setupViewer() {
+        document.body.classList.add('eyeView'); resize();   // 上方工具列隱藏後，畫面改成整個視窗
+        MODE = 'fly'; document.body.classList.remove('edit'); pipMode = 3; GUIDE.on = true;
+        try { select(null); } catch (e) { }
+        const u = Q.get('server');
+        st.url = normUrl(u || (servedLocal ? (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host : 'ws://127.0.0.1:8790'));
+        st.room = (Q.get('room') || 'fpv').slice(0, 20);
+        const main = $('main');
+        const osd = document.createElement('div'); osd.id = 'eyeOSD';
+        osd.innerHTML = '<div class="tl"></div><div class="tr"></div><div class="bl"></div><div class="br"></div><div class="bc"></div><div class="mid"></div><div class="msg"></div>';
+        main.appendChild(osd);
+        const tap = document.createElement('div'); tap.id = 'eyeTap'; main.appendChild(tap);
+        const menu = document.createElement('div'); menu.id = 'eyeMenu';
+        menu.innerHTML = `<div style="font-weight:900;color:#f9a8d4;margin-bottom:6px">🥽 ${LX('FPV 眼鏡', 'FPV goggles')}</div>
+            <div class="row"><span>${LX('視野', 'Field of view')}</span><span><button data-e="fov-">－</button> <b data-v="fov"></b> <button data-e="fov+">＋</button></span></div>
+            <div class="row"><span>${LX('鏡頭上仰', 'Camera uptilt')}</span><span><button data-e="tilt-">－</button> <b data-v="tilt"></b> <button data-e="tilt+">＋</button></span></div>
+            <div class="row"><span></span><span><button data-e="tiltF">${LX('跟隨飛手設定', 'Follow pilot')}</button></span></div>
+            <div class="row"><span>${LX('音效', 'Sound')}</span><span><button data-e="snd">${LX('開／關', 'On/Off')}</button> <b data-v="snd"></b></span></div>
+            <button class="wide" data-e="full">${LX('全螢幕', 'Full screen')}</button><button class="wide" data-e="close">${LX('關閉設定', 'Close')}</button>
+            <div class="muted" style="margin-top:8px">${LX('點畫面任一處可再開啟這個設定', 'Tap anywhere to open this menu again')}</div>`;
+        main.appendChild(menu);
+        let first = true;
+        tap.addEventListener('click', () => {
+            wake();
+            if (first) { first = false; fullscreen(); return; }
+            menuOpen(true);
+        });
+        menu.addEventListener('click', (e) => {
+            const b = e.target.closest('button'); if (!b) return;
+            const k = b.dataset.e, t = P.tilt == null ? lastTilt() : P.tilt;
+            if (k === 'fov-') P.fov = Math.max(70, P.fov - 5);
+            else if (k === 'fov+') P.fov = Math.min(150, P.fov + 5);
+            else if (k === 'tilt-') P.tilt = Math.max(0, t - 5);
+            else if (k === 'tilt+') P.tilt = Math.min(60, t + 5);
+            else if (k === 'tiltF') P.tilt = null;
+            else if (k === 'snd') { wake(); SOUND.toggle(); }
+            else if (k === 'full') fullscreen();
+            else if (k === 'close') { menuOpen(false); return; }
+            savePref(); renderMenu();
+        });
+        document.addEventListener('visibilitychange', () => { if (!document.hidden && st.woke) wakeLock(); });
+        setInterval(() => { if (st.connected && performance.now() - st.lastPing > 2000) { st.lastPing = performance.now(); send({ t: 'ping', c: st.lastPing }); } need(); }, 500);
+        st.want = true; connect();
+    }
+    function lastTilt() { const s = st.snaps[st.snaps.length - 1]; return s ? +s.m.ut || 0 : 20; }
+    function menuOpen(on) { document.body.classList.toggle('eyeMenu', on); if (on) renderMenu(); }
+    function renderMenu() {
+        const set = (k, t) => { const e = document.querySelector(`#eyeMenu [data-v="${k}"]`); if (e) e.textContent = t; };
+        set('fov', P.fov + '°'); set('tilt', (P.tilt == null ? lastTilt() : P.tilt) + '°' + (P.tilt == null ? LX('（跟隨飛手）', ' (pilot)') : '')); set('snd', SOUND.on ? LX('開', 'On') : LX('關', 'Off'));
+    }
+    function fullscreen() { const el = document.documentElement; try { const f = el.requestFullscreen || el.webkitRequestFullscreen; if (f) f.call(el).catch(() => { }); } catch (e) { } }
+    function wakeLock() { try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => { }); } catch (e) { } }
+    function wake() { if (st.woke) return; st.woke = true; wakeLock(); if (!SOUND.on) SOUND.toggle(); }
+    const lerp = (a, b, t) => a + (b - a) * t, lerpAng = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
+    function sample() {
+        const S = st.snaps; if (!S.length) return null;
+        const at = performance.now() - INTERP;
+        while (S.length > 2 && S[1].at <= at) S.shift();
+        if (S.length === 1 || at <= S[0].at) return { a: S[0].m, b: S[0].m, k: 0 };
+        const a = S[0], b = S[1];
+        return { a: a.m, b: b.m, k: Math.min(1, (at - a.at) / Math.max(1, b.at - a.at)) };
+    }
+    function viewFrame(dt) {
+        const s = sample(), now = performance.now();
+        if (s) {
+            const { a, b, k } = s, m = b;
+            drone.position.set(lerp(a.p[0], b.p[0], k), lerp(a.p[1], b.p[1], k), lerp(a.p[2], b.p[2], k));
+            drone.currentPitch = lerpAng(a.q[0], b.q[0], k); drone.rotation.y = lerpAng(a.q[1], b.q[1], k); drone.currentRoll = lerpAng(a.q[2], b.q[2], k);
+            drone.motorThrust = m.th; drone.input.throttle = m.th;
+            syncDroneMesh();
+            drone.rotors.forEach((r, i) => { r.rotation.y += (i % 2 ? -1 : 1) * m.th * 60 * dt; });
+            RUN.phase = m.ph; RUN.elapsed = m.el;
+            if (m.ng !== RUN.nextGate || (m.ps || []).length !== RUN.passed.length) { RUN.nextGate = m.ng; RUN.passed = m.ps || []; updateGateLabels(); }
+            if (m.ng > st.prevNg && m.ph === 'air') SOUND.ding();
+            if (m.col > st.prevCol) SOUND.thud();
+            st.prevNg = m.ng; st.prevCol = m.col;
+            if (m.cg) {
+                const byId = new Map(CG.cargos().map(c => [c.it.id, c]));
+                m.cg.forEach(c => { const o = byId.get(c[0]); if (!o) return; o.group.position.set(c[1], c[2], c[3]); o.group.rotation.set(c[4], c[5], c[6]); o.group.visible = !!c[7]; });
+            }
+            if (m.ai) {
+                AIP.build(); const x = m.ai; AIP.mesh.visible = true;
+                AIP.mesh.position.set(x[0], x[1], x[2]); AIP.mesh.rotation.set(x[3], x[4], x[5], 'YXZ');
+            } else if (AIP.mesh) AIP.mesh.visible = false;
+        }
+        // 鏡頭：視野與上仰角（預設跟隨飛手的設定）
+        const tilt = P.tilt == null ? (s ? +s.b.ut || 0 : 20) : P.tilt;
+        if (fpvCam.fov !== P.fov) { fpvCam.fov = P.fov; fpvCam.updateProjectionMatrix(); }
+        if (Math.abs(fpvCam.rotation.x - tilt * DEG) > 1e-6) setUptilt(tilt);
+        st.frames++; if (now - st.fpsAt >= 1000) { st.fps = Math.round(st.frames * 1000 / (now - st.fpsAt)); st.frames = 0; st.fpsAt = now; }
+        if (now - st.osdAt > 100) { st.osdAt = now; osd(now, s && s.b); }
+        itemRoot.traverse(o => { if (o.userData.wave) o.rotation.y = Math.sin(tAll * 3 + o.id) * 0.25; });
+        updateNextMarker(tAll);
+        if (boundary) { const d = Math.hypot(drone.position.x, drone.position.z), wall = boundary.userData.wall; wall.material.opacity = clamp(0.03 + (1 - (course.limits.radius - d) / 3) * 0.25, 0.03, 0.28); }
+        SOUND.update();
+        render();
+    }
+    function osd(now, m) {
+        const el = $('eyeOSD'); if (!el) return;
+        const set = (sel, html) => { const e = el.querySelector(sel); if (e && e.__h !== html) { e.innerHTML = html; e.__h = html; } };
+        const tg = totalGates();
+        const gates = !tg ? '' : RUN.nextGate > tg ? LX('✅ 關卡完成 → 降落', '✅ All gates → land') : LX(`關卡 ${RUN.nextGate - 1}/${tg}　下一個 ${RUN.nextGate} 號門`, `Gates ${RUN.nextGate - 1}/${tg}  next #${RUN.nextGate}`);
+        set('.tl', `<span class="pk">${escapeHtml(course.name || '')}</span><br><span class="dim">${gates}</span>`);
+        const phase = RUN.phase === 'air' ? LX('計時中', 'Timing') : RUN.phase === 'done' ? LX('已結束', 'Finished') : LX('待命', 'Ready');
+        set('.tr', `${fmtTime(RUN.phase === 'ground' ? 0 : RUN.elapsed)}<br><span class="dim">${phase}</span>`);
+        if (m && m.f) {
+            const p = drone.position, agl = Math.max(0, p.y - DRONE_R - groundW(p.x, p.z));
+            set('.bl', `ALT ${agl.toFixed(1)} m<br>SPD ${(m.v * 3.6).toFixed(0)} km/h`);
+            set('.br', `<span class="${m.bat < 20 ? 'warn' : ''}">BAT ${m.bat}%</span><br>${LX('碰撞', 'HIT')} ${m.col}`);
+        } else { set('.bl', ''); set('.br', ''); }
+        set('.bc', `<span class="dim">${LX('延遲', 'Ping')} ${st.rtt != null ? Math.round(st.rtt) + ' ms' : '--'}　${st.fps} fps　${LX('點畫面開設定', 'Tap for menu')}</span>`);
+        let msg = '';
+        if (st.fatal) msg = '⚠ ' + st.fatal;
+        else if (!st.connected) msg = st.everConnected ? LX('與伺服器斷線，正在重新連線…', 'Disconnected, reconnecting…') : LX('連線中…', 'Connecting…') + `<br><span class="dim">${escapeHtml(st.url)}</span>`;
+        else if (!st.roster.host) msg = LX(`等待飛手的電腦連上（場地「${escapeHtml(st.room)}」）…`, `Waiting for the pilot (room "${escapeHtml(st.room)}")…`);
+        else if (!st.gotCourse) msg = LX('正在接收場景…', 'Receiving scene…');
+        else if (!m || now - st.lastSnapAt > 2000) msg = LX('收不到飛行狀態', 'No flight data');
+        else if (!m.f) msg = LX('飛手正在設計場景，按「開始飛行」後就會同步', 'Pilot is editing; waiting for fly mode');
+        else if (now < st.msgUntil) msg = escapeHtml(st.msg);
+        set('.msg', msg);
+    }
+    function setup() { if (viewer) setupViewer(); else setupPilot(); }
+    return { viewer, setup, viewFrame, onCourseChange, onToast, get state() { return st; } };
+})();
+
 function init() {
     initScene();
     buildDrone();
@@ -5677,13 +6042,14 @@ function init() {
     try { course = saved ? normalizeCourse(saved) : normalizeCourse(BUILTIN_COURSES[0]); } catch (e) { course = normalizeCourse(BUILTIN_COURSES[0]); }
     $('courseName').value = course.name;
     rebuildAll(); placeDroneAtStart();
-    setupEditorUI(); setupTopbar(); setupKeys(); setupSerial(); GPAD.init({ button: $('btnGamepad'), onButton: k => serialButton(k), notify: t => toast(t) }); setupRace(); setupPace(); ANA.setup(); AT.init();
+    setupEditorUI(); setupTopbar(); if (!EYE.viewer) setupKeys(); setupSerial(); GPAD.init({ button: $('btnGamepad'), onButton: k => serialButton(k), notify: t => toast(t) }); setupRace(); setupPace(); ANA.setup(); AT.init();
     MOTOR.setup({ mode: 'single' });
     frameCourse();
     updateGateLabels();
     animate();
+    EYE.setup();
     const q = new URLSearchParams(location.search);
-    if (q.get('mode') === 'fly') setMode('fly');
+    if (q.get('mode') === 'fly' && !EYE.viewer) setMode('fly');
 }
 window.addEventListener('load', init);
 
